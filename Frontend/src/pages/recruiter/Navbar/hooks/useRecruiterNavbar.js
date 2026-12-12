@@ -8,12 +8,14 @@ import { useLogout } from "../../../../hooks/useLogout";
 /**
  * Custom hook to encapsulate recruiter navbar logic:
  * - Recruiter signup information
- * - Unread notification count
+ * - Unread notification count (when enabled for the current portal)
  * - Notification drawer state
  * - Logout modal and sign-out handler via useLogout
  */
-export function useRecruiterNavbar() {
-  const unreadCount = useUnreadNotificationCount(getRecruiterUnreadNotificationCount);
+export function useRecruiterNavbar({ showNotifications = true } = {}) {
+  const unreadCount = useUnreadNotificationCount(
+    showNotifications ? getRecruiterUnreadNotificationCount : null
+  );
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   // Safely initialize recruiter info from tokenStorage
