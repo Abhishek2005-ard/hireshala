@@ -3,9 +3,7 @@ import { Menu } from "lucide-react";
 
 import logoImg from "../../../assets/icons/Company/hireshala_logo.svg";
 
-import NotificationBell from "./components/NotificationBell";
 import RecruiterProfileDropdown from "./components/RecruiterProfileDropdown";
-import NotificationDrawer from "../Notifications/components/NotificationDrawer";
 import LogoutModal from "../../../components/Common_ui/Logout/LogoutModal";
 import { useRecruiterNavbar } from "./hooks/useRecruiterNavbar";
 
@@ -14,9 +12,8 @@ import { useRecruiterNavbar } from "./hooks/useRecruiterNavbar";
  *
  * @param {Object} props
  * @param {Function} [props.toggleSidebar] - Callback to toggle the sidebar drawer on mobile
- * @param {boolean} [props.isSidebarCollapsed] - Current collapse state of sidebar
  */
-export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = false }) {
+export default function RecuriterNavbar({ toggleSidebar }) {
   const location = useLocation();
   const basePath = location.pathname.startsWith("/premium-hr-recruiter")
     ? "/premium-hr-recruiter"
@@ -24,15 +21,11 @@ export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = fa
 
   const {
     recruiterInfo,
-    unreadCount,
-    isNotificationOpen,
-    openNotifications,
-    closeNotifications,
     isLogoutModalOpen,
     openLogoutModal,
     closeLogoutModal,
     handleSignOut,
-  } = useRecruiterNavbar();
+  } = useRecruiterNavbar({ showNotifications: false });
 
   return (
     <header
@@ -52,7 +45,7 @@ export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = fa
 
       {/* Brand Logo - links to manage hiring dashboard */}
       <Link
-to={`${basePath}/dashboard`}
+        to={`${basePath}/dashboard`}
         className="absolute left-1/2 -translate-x-1/2 -ml-10 md:static md:translate-x-0 shrink-0"
       >
         <img
@@ -62,13 +55,8 @@ to={`${basePath}/dashboard`}
         />
       </Link>
 
-      {/* Right side: Notifications & Profile Dropdown */}
+      {/* Right side: Profile Dropdown */}
       <div className="flex items-center justify-end gap-2 md:gap-6 shrink-0">
-        <NotificationBell
-          unreadCount={unreadCount}
-          onClick={openNotifications}
-        />
-
         <RecruiterProfileDropdown
           recruiterInfo={recruiterInfo}
           onSignOutClick={openLogoutModal}
@@ -81,12 +69,6 @@ to={`${basePath}/dashboard`}
         onClose={closeLogoutModal}
         onConfirm={handleSignOut}
         panelName="the Recruiter Manage Hiring portal"
-      />
-
-      <NotificationDrawer
-        isOpen={isNotificationOpen}
-        onClose={closeNotifications}
-        userName={recruiterInfo?.firstName || "Recruiter"}
       />
     </header>
   );
