@@ -19,12 +19,12 @@ import { useRecruiterNavbar } from "./hooks/useRecruiterNavbar";
  *
  * @param {Object} props
  * @param {Function} [props.toggleSidebar] - Callback to toggle the sidebar drawer on mobile
- * @param {boolean} [props.isSidebarCollapsed] - Current collapse state of sidebar
  */
-export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = false }) {
+export default function RecuriterNavbar({ toggleSidebar }) {
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
-  const ProfileDropdown = isManagedHiringPortalPath(location.pathname)
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
+  const ProfileDropdown = isManagedPortal
     ? ManagedRecruiterProfileDropdown
     : RecruiterProfileDropdown;
   const {
@@ -37,7 +37,7 @@ export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = fa
     openLogoutModal,
     closeLogoutModal,
     handleSignOut,
-  } = useRecruiterNavbar();
+  } = useRecruiterNavbar({ showNotifications: !isManagedPortal });
 
   return (
     <header
@@ -69,10 +69,12 @@ export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = fa
 
       {/* Right side: Notifications & Profile Dropdown */}
       <div className="flex items-center justify-end gap-2 md:gap-6 shrink-0">
-        <NotificationBell
-          unreadCount={unreadCount}
-          onClick={openNotifications}
-        />
+        {!isManagedPortal && (
+          <NotificationBell
+            unreadCount={unreadCount}
+            onClick={openNotifications}
+          />
+        )}
 
         <ProfileDropdown
           recruiterInfo={recruiterInfo}
@@ -88,11 +90,13 @@ export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = fa
         panelName="the Recruiter portal"
       />
 
-      <NotificationDrawer
-        isOpen={isNotificationOpen}
-        onClose={closeNotifications}
-        userName={recruiterInfo?.firstName || "Recruiter"}
-      />
+      {!isManagedPortal && (
+        <NotificationDrawer
+          isOpen={isNotificationOpen}
+          onClose={closeNotifications}
+          userName={recruiterInfo?.firstName || "Recruiter"}
+        />
+      )}
     </header>
   );
 }

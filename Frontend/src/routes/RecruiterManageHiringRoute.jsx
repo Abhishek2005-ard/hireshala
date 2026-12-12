@@ -49,9 +49,6 @@ const UnderReviewListings = lazy(
 const JobDetails = lazy(
   () => import("../pages/recruiter-manage-hiring/Jobs/JobDetails/JobDetails"),
 );
-const NotificationPage = lazy(
-  () => import("../pages/recruiter-manage-hiring/Notifications/NotificationPage"),
-);
 
 const RecruiterManageHiringRoute = () => {
   return (
@@ -86,7 +83,6 @@ const RecruiterManageHiringRoute = () => {
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="profile" element={<RecruiterProfile />} />
             <Route path="dashboard" element={<RecuriterDashboard />} />
-            <Route path="notifications" element={<NotificationPage />} />
             <Route path="jobs" element={<PostOpportunity listType="all" />} />
             <Route path="jobs/details" element={<JobDetails />} />
 
@@ -103,6 +99,7 @@ const RecruiterManageHiringRoute = () => {
             <Route path="communication-logs" element={<CommunicationLogs />} />
 
             {/* Explicit redirect away from excluded routes */}
+            <Route path="notifications" element={<Navigate to="../dashboard" replace />} />
             <Route path="help-support" element={<Navigate to="dashboard" replace />} />
             <Route path="pricing" element={<Navigate to="dashboard" replace />} />
 
