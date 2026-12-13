@@ -252,10 +252,12 @@ export const getPlans = asyncHandler(async (req, res) => {
     );
   }
 
-  const [freePricing, paidPricing] = await Promise.all([
+  const [freePricing, jobPostingDoc, paidJobPostDoc] = await Promise.all([
     PricingModel.findOne({ key: "FREE_JOB_POST" }),
+    PricingModel.findOne({ key: "JOB_POSTING" }),
     PricingModel.findOne({ key: "PAID_JOB_POST" }),
   ]);
+  const paidPricing = jobPostingDoc || paidJobPostDoc || null;
 
   const { getEffectiveRecruiterPlan } = await import("../helper/recruiterPlan.helper.js");
   const effPlan = getEffectiveRecruiterPlan(recruiter, freePricing);
@@ -268,7 +270,11 @@ export const getPlans = asyncHandler(async (req, res) => {
 
   const starterPrice = paidPricing?.price ?? 2999;
   const starterVisibility = paidPricing?.visibilityDuration ?? 30;
-  const starterApps = paidPricing?.applicationsPerJob || "unlimited";
+  const isStarterUnlimited =
+    String(paidPricing?.applicationCapacity || "").trim().toLowerCase() === "unlimited";
+  const starterApps = isStarterUnlimited
+    ? "unlimited"
+    : (paidPricing?.applicationsPerJob || "unlimited");
 
   const plans = [
     {
@@ -376,10 +382,12 @@ export const getQuota = asyncHandler(async (req, res) => {
     );
   }
 
-  const [freePricing, paidPricing] = await Promise.all([
+  const [freePricing, jobPostingDoc, paidJobPostDoc] = await Promise.all([
     PricingModel.findOne({ key: "FREE_JOB_POST" }),
+    PricingModel.findOne({ key: "JOB_POSTING" }),
     PricingModel.findOne({ key: "PAID_JOB_POST" }),
   ]);
+  const paidPricing = jobPostingDoc || paidJobPostDoc || null;
 
   const { getEffectiveRecruiterPlan } = await import("../helper/recruiterPlan.helper.js");
   const effPlan = getEffectiveRecruiterPlan(recruiter, freePricing);

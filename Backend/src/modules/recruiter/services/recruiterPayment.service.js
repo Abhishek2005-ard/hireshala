@@ -24,9 +24,15 @@ export const getStarterFee = async () => {
 
   try {
     pricing = await PricingModel.findOne({
-      key: { $in: ["PAID_JOB_POST", "JOB_POSTING"] },
+      key: "JOB_POSTING",
       isActive: true,
     }).lean();
+    if (!pricing) {
+      pricing = await PricingModel.findOne({
+        key: "PAID_JOB_POST",
+        isActive: true,
+      }).lean();
+    }
   } catch (error) {
     throw new ApiError(
       503,
@@ -41,9 +47,9 @@ export const getStarterFee = async () => {
     Number(pricing.price) <= 0
   ) {
     // Check without isActive filter just in case
-    pricing = await PricingModel.findOne({
-      key: { $in: ["PAID_JOB_POST", "JOB_POSTING"] },
-    }).lean();
+    pricing =
+      (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+      (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
   }
 
   if (
