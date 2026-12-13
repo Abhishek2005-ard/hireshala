@@ -437,7 +437,9 @@ test("email change auth routes authenticate only change-email OTP purposes", asy
   });
   const { default: router } = await import("../src/modules/auth/routes/auth.routes.js");
   const route = router.stack.find((layer) => layer.route?.path === "/send-otp").route;
-  const authHandler = route.stack[1].handle;
+  const authHandler = route.stack.find(
+    (layer) => layer.name === "authenticateChangeEmailOtp"
+  ).handle;
 
   authHandler(
     { body: { purpose: OTP_PURPOSE.CHANGE_EMAIL_CURRENT } },
