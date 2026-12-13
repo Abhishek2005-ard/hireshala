@@ -150,8 +150,6 @@ const UpdatePassword = ({
       confirmPassword,
     });
 
-    console.log("Change password response:", response);
-
     if (!response.success) {
       setError(
         response.message ||

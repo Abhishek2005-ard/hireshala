@@ -166,19 +166,12 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     "Job details must be at least 20 characters";
 }
 
-    if (Object.keys(errs).length > 0) {
-      console.warn("⚠️ [TalkToHiringTeamModal] Validation failed for fields:", errs);
-    } else {
-      console.log("✅ [TalkToHiringTeamModal] All fields valid!");
-    }
-
     setErrors(errs);
     return errs;
   };
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    console.log("🚀 [TalkToHiringTeamModal] Submit button clicked! Form data:", formData);
 
     const errs = validate();
     const errorKeys = Object.keys(errs);
@@ -217,9 +210,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
         hiringRequirement: (formData.jobDetails || "").trim(),
       };
 
-      console.log("📤 [TalkToHiringTeamModal] Calling submitManagedHiring API with payload:", payload);
       const res = await submitManagedHiring(payload);
-      console.log("📥 [TalkToHiringTeamModal] API Response:", res);
 
       if (res?.success) {
         setIsSubmitted(true);

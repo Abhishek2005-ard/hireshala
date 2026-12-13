@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { Clock, ArrowLeft } from "lucide-react";
-import doodleGirl from "../../../assets/images/Doodle girl.svg";
 import LeftPanel from "../CandidateLogin/components/LeftPanel";
 import AuthDivider from "../CandidateLogin/components/AuthDivider";
 import OtpInputGroup from "./OtpInputGroup";
@@ -65,15 +64,7 @@ useEffect(() => {
       className="flex min-h-screen w-full flex-col bg-white lg:flex-row"
       style={{ fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" }}
     >
-      <LeftPanel
-        widthClassName="w-full lg:w-[48%] min-h-[550px] sm:min-h-[650px] lg:min-h-screen"
-        paddingClassName="px-6 pt-9 pb-48 lg:px-16 lg:pb-0 lg:pt-12"
-        headlineClassName="mt-8 mb-2 max-w-[520px] font-['Manrope'] font-semibold text-[18px] leading-[30px] tracking-normal align-middle text-left lg:text-[36px] lg:leading-[48px] lg:mt-12"
-      >
-        <div className="pointer-events-none absolute bottom-0 lg:bottom-[14px] left-1/2 -translate-x-1/2 lg:translate-x-0 lg:left-10 z-[2] w-[85%] sm:w-[70%] max-w-[360px] lg:max-w-[560px]">
-          <img src={doodleGirl} alt="illustration" className="block h-auto w-full object-contain" />
-        </div>
-      </LeftPanel>
+      <LeftPanel widthClassName="w-full lg:w-[48%] min-h-[550px] sm:min-h-[650px] lg:min-h-screen" />
 
       <main className="relative z-10 flex w-full items-center lg:items-start justify-center bg-white px-5 py-9 lg:w-1/2 lg:px-[72px] lg:py-12 rounded-t-[24px] lg:rounded-none -mt-[40px] lg:mt-0 border-t-[3px] border-t-[#0070FF] lg:border-t-0 shadow-[0_-8px_20px_rgba(0,0,0,0.1)] lg:shadow-none">
         <div className="w-full max-w-[520px] mt-6 lg:mt-[50px] flex flex-col items-center">
