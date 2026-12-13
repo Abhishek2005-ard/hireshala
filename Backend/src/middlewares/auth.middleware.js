@@ -67,12 +67,6 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
       throw new ApiError(401, "Invalid session", "SESSION_INVALID");
     }
 
-  // For recruiter: Auto-logout if Managed Hiring portal access has expired
-  if (user.role === ROLES.RECRUITER) {
-    await verifyRecruiterPortalExpiry(user._id);
-  }
-
-
     const session = await Session.findOne({
       _id: String(decoded.sessionId),
       isActive: true,
@@ -85,6 +79,11 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
     // Update session activity
     session.lastActivityAt = new Date();
     session.save().catch(() => {});
+  }
+
+  // For recruiter: Auto-logout if Managed Hiring portal access has expired
+  if (user.role === ROLES.RECRUITER) {
+    await verifyRecruiterPortalExpiry(user._id);
   }
 
   // Attach user to request
