@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 
-import doodleGirl from "../../../assets/images/Doodle girl.svg";
 import LeftPanel from "../CandidateLogin/components/LeftPanel";
 import AuthInput from "../CandidateLogin/components/AuthInput";
 import GoogleButton from "../CandidateLogin/components/GoogleButton";
@@ -111,7 +110,6 @@ export default function CandidateSignup() {
 
     try {
       // Step 1: Send OTP before signup
-      console.log("🚀 [CANDIDATE SIGNUP] Sending OTP...");
       const otpResult = await sendOtpHandler(normalizedEmail, "REGISTER");
 
       if (!otpResult.success) {
@@ -127,8 +125,6 @@ export default function CandidateSignup() {
         toast.error(errorMessage);
         return;
       }
-
-      console.log("✅ [CANDIDATE SIGNUP] OTP sent successfully");
 
       // Store signup info for UI purposes
       tokenStorage.setCandidateSignupInfo(trimmedFirstName, trimmedLastName, normalizedEmail);
@@ -166,19 +162,7 @@ export default function CandidateSignup() {
 
   return (
     <div className="flex min-h-dvh min-h-screen lg:h-screen lg:max-h-screen w-full flex-col bg-white lg:flex-row overflow-x-hidden lg:overflow-hidden">
-      <LeftPanel
-        widthClassName="w-full lg:w-1/2 min-h-[550px] sm:min-h-[650px] lg:min-h-screen"
-        paddingClassName="px-6 pt-9 pb-48 lg:px-[80px] lg:pb-0 lg:pt-24"
-        headlineClassName="mt-8 mb-2 max-w-[520px] font-semibold text-[18px] leading-[30px] tracking-normal align-middle text-left lg:text-[36px] lg:leading-[48px] lg:mt-12"
-      >
-        <div className="pointer-events-none absolute bottom-0 lg:bottom-[14px] left-1/2 -translate-x-1/2 lg:translate-x-0 lg:left-10 z-[2] w-[85%] sm:w-[70%] max-w-[360px] lg:max-w-[560px]">
-          <img
-            src={doodleGirl}
-            alt="illustration"
-            className="block h-auto w-full object-contain"
-          />
-        </div>
-      </LeftPanel>
+      <LeftPanel widthClassName="w-full lg:w-1/2 min-h-[550px] sm:min-h-[650px] lg:min-h-screen" />
 
       <main className="relative z-10 flex w-full justify-center bg-white px-5 py-9 lg:w-1/2 lg:px-12 lg:py-10 lg:h-screen lg:overflow-y-auto rounded-t-[24px] lg:rounded-none -mt-[40px] lg:mt-0 border-t-[3px] border-t-[#0070FF] lg:border-t-0 shadow-[0_-8px_20px_rgba(0,0,0,0.1)] lg:shadow-none">
         <BackButton

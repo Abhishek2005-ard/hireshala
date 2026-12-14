@@ -1,7 +1,6 @@
 import PaymentApprovalModal from "../../../../../components/Common_ui/Modal/PaymentApprovalModal";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-// import { X, ArrowRight, Loader2 } from "lucide-react";
 import {Loader2} from "lucide-react"
 import toast from "react-hot-toast";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
@@ -12,7 +11,7 @@ import {
   verifyCareerLaunchpadPayment,
 } from "../../../../../services/student/corporateLaunchpadPayment.service";
 import {
-  formatRupees,
+  formatLaunchpadPricing,
   mergeLaunchpadQuote,
 } from "../utils/launchpadPricing";
 
@@ -93,10 +92,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   const pricing = mergeLaunchpadQuote(quote, programData);
   const isPricingReady = pricing.isConfigured && pricing.amount > 0;
 
-  const formattedProgramFee = pricing.isConfigured ? formatRupees(pricing.programFee) : "—";
-  const formattedReg = pricing.isConfigured ? formatRupees(pricing.registrationCharge) : "—";
-  const formattedAmount = pricing.isConfigured ? formatRupees(pricing.amount) : "—";
-  const formattedRemaining = pricing.isConfigured ? formatRupees(pricing.remainingFee) : "—";
+  const {
+    formattedTotal: formattedProgramFee,
+    formattedReg,
+    formattedAmount,
+    formattedRemaining,
+  } = formatLaunchpadPricing(pricing);
   const programName = programData?.name || "Corporate Launchpad";
   const profiles = useMemo(() => readProfiles(programData), [programData]);
   const candidateTypes = useMemo(

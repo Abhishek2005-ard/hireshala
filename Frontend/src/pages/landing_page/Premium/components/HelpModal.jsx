@@ -8,7 +8,6 @@ import {
   Smile,
   Send,
   HelpCircle,
-  ChevronDown,
 } from "lucide-react";
 
 import Modal from "../../../../components/Common_ui/Modal/Modal";
@@ -163,56 +162,34 @@ const HelpModal = ({
   // SUBMIT
   // =========================================================
   const onSubmit = async (data) => {
-    try {
-      const payload = {
-        fullName: candidateName || (data.email ? data.email.split("@")[0] : "Candidate"),
-        email: data.email.trim(),
-        whatsappNumber: data.phone.trim(),
-        subject: data.name.trim(),
-        interest: `Subject: ${data.name.trim()} | Query: ${data.message.trim()}`,
-        program: data.program,
-      };
-  
-      const response = await submitNeedHelp(
-        payload,
-        isLoggedIn
-      );
-  
-      if (!response?.success) {
-        toast.error(
-          response?.message ||
-            "Something went wrong. Please try again."
-        );
-        return;
-      }
-  
-      setIsSubmitted(true);
-  
-      toast.success(
-        response?.message ||
-          "Help request submitted successfully."
-      );
-    } catch (error) {
-      console.error("Help request failed:", error);
-  
-      const status = error?.response?.status;
-      const backendMessage =
-        error?.response?.data?.message ||
-        error?.message;
-  
-      if (status === 409) {
-        toast.error(
-          backendMessage ||
-            "You already have an active enquiry for this program."
-        );
-        return;
-      }
-  
+    const payload = {
+      fullName: candidateName || (data.email ? data.email.split("@")[0] : "Candidate"),
+      email: data.email.trim(),
+      whatsappNumber: data.phone.trim(),
+      subject: data.name.trim(),
+      interest: `Subject: ${data.name.trim()} | Query: ${data.message.trim()}`,
+      program: data.program,
+    };
+
+    const response = await submitNeedHelp(
+      payload,
+      isLoggedIn
+    );
+
+    if (!response?.success) {
       toast.error(
-        backendMessage ||
+        response?.message ||
           "Something went wrong. Please try again."
       );
+      return;
     }
+
+    setIsSubmitted(true);
+
+    toast.success(
+      response?.message ||
+        "Help request submitted successfully."
+    );
   };
 
   // =========================================================
