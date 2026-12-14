@@ -196,7 +196,6 @@ export default function StudentPostLoginDashboard() {
     void fetchProgress();
   }, []);
 
-  const isProfileComplete = profile.isComplete;
   const firstName = isProfileLoading
     ? "Loading..."
     : profileError || !profile.firstName
@@ -288,17 +287,7 @@ export default function StudentPostLoginDashboard() {
         />
       </div>
 
-       {/* Separate Full-Width Stretched Container for Complete Your Profile Card */}
-       {isProfileComplete &&
-         completionPercentage !== null &&
-         !showTopCard && (
-<div className={`w-full mb-6 ${isProfileComplete ? "order-last mt-6" : ""}`}>
-  <ProfileCompletionCard
-    percentage={completionPercentage}
-    dashboardData={dashboardData}
-  />
-</div>
-       )}
+ 
     </div>
   );
 }
