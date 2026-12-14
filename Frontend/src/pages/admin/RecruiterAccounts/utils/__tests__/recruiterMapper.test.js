@@ -58,7 +58,7 @@ describe('mapBackendRecruiter', () => {
     const r = mapBackendRecruiter(row());
     expect(r).toMatchObject({
       id: '64f0c0ffee0000000000abcd',
-      uniqueId: 'HSR-00ABCD',
+      uniqueId: 'HSR00ABCD',
       name: 'Asha Rao',
       company: 'Acme Corp',
       companyInitials: 'AC',
