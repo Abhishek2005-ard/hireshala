@@ -245,14 +245,12 @@ useEffect(() => {
       </div>
 
       {/* Separate Full-Width Stretched Container for Complete Your Profile Card */}
-      {/* {(!isProfileComplete || showTopCard) && (
       <div className="w-full mb-6">
         <ProfileCompletionCard
           percentage={completionPercentage}
           dashboardData={dashboardData}
         />
       </div>
-      )} */}
 
       {/* Separate Full-Width Stretched Container for Promotional Banner */}
       <div className="w-full mb-6">
