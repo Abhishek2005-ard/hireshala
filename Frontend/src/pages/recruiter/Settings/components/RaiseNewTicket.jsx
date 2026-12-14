@@ -43,7 +43,7 @@ const CATEGORIES = [
   },
 ];
 
-const RaiseNewTicket = ({ onTicketCreated }) => {
+const RaiseNewTicket = ({ onTicketCreated, showSuccessModal = true }) => {
   const [openSuccess, setOpenSuccess] = useState(false);
   const [submittedTicket, setSubmittedTicket] = useState(null);
 
@@ -113,10 +113,12 @@ const RaiseNewTicket = ({ onTicketCreated }) => {
       
     };
    
-setSubmittedTicket(ticketData);
 reset();
-setOpenSuccess(true);
-onTicketCreated?.();
+if (showSuccessModal) {
+  setSubmittedTicket(ticketData);
+  setOpenSuccess(true);
+}
+onTicketCreated?.(ticket, data, ticketData);
   } catch (error) {
     console.error(
       "Failed to create support ticket:",
@@ -249,7 +251,7 @@ onTicketCreated?.();
       </section>
 
       {/* Success Modal */}
-      {openSuccess && (
+      {showSuccessModal && openSuccess && (
         <SupportRequestSuccess
           ticket={submittedTicket}
           onClose={() => setOpenSuccess(false)}

@@ -9,9 +9,6 @@ import { ADMIN_LOGIN_ROUTE } from "../utils/helper/recruiterBasePath";
 // Lazy-loaded pages
 const Selected = lazy(() => import("../pages/recruiter-manage-hiring/selected/Selected"));
 const Setings = lazy(() => import("../pages/recruiter-manage-hiring/Settings/Setings"));
-const CommunicationLogs = lazy(
-  () => import("../pages/recruiter-manage-hiring/CommunicationLogs/CommunicationLogs"),
-);
 const InternshipDetails = lazy(
   () => import("../pages/recruiter-manage-hiring/Internships/InternshipDetails/InternshipDetails"),
 );
@@ -96,7 +93,6 @@ const RecruiterManageHiringRoute = () => {
             <Route path="candidates" element={<Navigate to="/premium-hr-recruiter/shortlisted" replace />} />
             <Route path="applications" element={<Applications />} />
             <Route path="settings" element={<Setings />} />
-            <Route path="communication-logs" element={<CommunicationLogs />} />
 
             {/* Explicit redirect away from excluded routes */}
             <Route path="notifications" element={<Navigate to="../dashboard" replace />} />
