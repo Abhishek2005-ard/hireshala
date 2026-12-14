@@ -25,9 +25,12 @@ export const applicationSubmittedTemplate = ({
   const company = normalizeText(companyName);
   const type = normalizeText(opportunityType, "Job");
   const code = normalizeText(applicationCode);
-  const applicationsUrl = `${(
-    process.env.FRONTEND_URL || "http://localhost:5173"
-  ).replace(/\/+$/, "")}/student/applications`;
+  const rawFrontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  let baseFrontendUrl = rawFrontendUrl;
+  while (baseFrontendUrl.endsWith("/")) {
+    baseFrontendUrl = baseFrontendUrl.slice(0, -1);
+  }
+  const applicationsUrl = `${baseFrontendUrl}/student/applications`;
 
   return {
     subject: "Your HireShala application was submitted",
