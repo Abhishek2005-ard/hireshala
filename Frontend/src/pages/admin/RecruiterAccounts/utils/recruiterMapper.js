@@ -84,7 +84,7 @@ export const mapBackendRecruiter = (item) => {
 
   return {
     id,
-    uniqueId: `HSR-${id.slice(-6).toUpperCase()}`,
+    uniqueId: `HSR${id.slice(-6).toUpperCase()}`,
     name: item.recruiterName || "",
     company,
     companyInitials: getInitials(company),

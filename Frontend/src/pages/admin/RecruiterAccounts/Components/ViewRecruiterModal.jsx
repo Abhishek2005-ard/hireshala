@@ -57,7 +57,7 @@ export default function ViewRecruiterModal({
       label: 'Employee ID',
       value:
         recruiter.employeeId ||
-        `EMP-${recruiter.uniqueId?.replace('HSR-', '') || '743579'}`,
+        `EMP-${recruiter.uniqueId?.replace(/^HSR-?/, '') || '743579'}`,
     },
     {
       label: 'LinkedIn Profile',
