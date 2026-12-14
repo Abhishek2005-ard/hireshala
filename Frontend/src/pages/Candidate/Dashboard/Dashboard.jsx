@@ -196,7 +196,6 @@ export default function StudentPostLoginDashboard() {
     void fetchProgress();
   }, []);
 
-  const isProfileComplete = profile.isComplete;
   const firstName = isProfileLoading
     ? "Loading..."
     : profileError || !profile.firstName
