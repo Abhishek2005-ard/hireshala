@@ -61,6 +61,17 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
     );
   }
 
+  if (user.passwordChangedAt && decoded.iat) {
+    const changedAtSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+    if (decoded.iat < changedAtSec) {
+      throw new ApiError(
+        401,
+        "Password was recently changed. Please log in again.",
+        "PASSWORD_CHANGED"
+      );
+    }
+  }
+
   // For admin/sub-admin: Validate session
   if (user.role === ROLES.ADMIN || user.role === ROLES.SUB_ADMIN) {
     if (!decoded.sessionId || typeof decoded.sessionId !== "string") {
