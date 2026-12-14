@@ -2333,13 +2333,34 @@ test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and name
       (err) => err instanceof ApiError && err.statusCode === 400
     );
     await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { firstName: "A" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
       () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "31/02/2001" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "15/13/2001" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "05 Foo 1999" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "not-a-date" }),
       (err) => err instanceof ApiError && err.statusCode === 400
     );
     await assert.rejects(
       () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { passingYear: "1900" }),
       (err) => err instanceof ApiError && err.statusCode === 400
     );
+
+    const clearedDob = await candidateManagementService.updateStudentProfile(mockCandidateDoc._id, {
+      dob: "",
+    });
+    assert.strictEqual(clearedDob.personal.dateOfBirth, undefined);
 
     // Mongoose ValidationError during save surfaces as 400 ApiError instead of 500
     mockCandidateDoc.save = async () => {
@@ -2351,6 +2372,15 @@ test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and name
     await assert.rejects(
       () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { currentCity: "Surat" }),
       (err) => err instanceof ApiError && err.statusCode === 400
+    );
+
+    // Non-validation persistence errors are rethrown without masking
+    mockCandidateDoc.save = async () => {
+      throw new Error("Database connection lost");
+    };
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { currentCity: "Surat" }),
+      /Database connection lost/
     );
   } finally {
     Candidate.findById = originalFindById;

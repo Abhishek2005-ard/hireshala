@@ -1101,9 +1101,6 @@ const MONTH_NAME_MAP = new Map([
 
 const buildValidatedUtcDate = (year, month, day) => {
   const currentYear = new Date().getUTCFullYear();
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    return null;
-  }
   if (year < 1900 || year > currentYear || month < 1 || month > 12 || day < 1) {
     return null;
   }
@@ -1143,39 +1140,37 @@ const parseUtcDateInput = (rawDate) => {
   return null;
 };
 
+const FULL_NAME_ERROR =
+  "Full name must include first and last name (at least 2 characters each)";
+
+const requireMinNameLength = (value, errorMessage) => {
+  const trimmed = String(value).trim();
+  if (trimmed.length < 2) {
+    throw new ApiError(400, errorMessage);
+  }
+  return trimmed;
+};
+
 const applyNameUpdates = (candidate, updateData) => {
   if (updateData.firstName !== undefined) {
-    const first = String(updateData.firstName).trim();
-    if (first.length < 2) {
-      throw new ApiError(400, "First name must be at least 2 characters");
-    }
-    candidate.firstName = first;
+    candidate.firstName = requireMinNameLength(
+      updateData.firstName,
+      "First name must be at least 2 characters"
+    );
   }
   if (updateData.lastName !== undefined) {
-    const last = String(updateData.lastName).trim();
-    if (last.length < 2) {
-      throw new ApiError(400, "Last name must be at least 2 characters");
-    }
-    candidate.lastName = last;
+    candidate.lastName = requireMinNameLength(
+      updateData.lastName,
+      "Last name must be at least 2 characters"
+    );
   }
   if (updateData.name !== undefined && typeof updateData.name === "string") {
     const parts = updateData.name.trim().split(/\s+/).filter(Boolean);
     if (parts.length < 2) {
-      throw new ApiError(
-        400,
-        "Full name must include first and last name (at least 2 characters each)"
-      );
+      throw new ApiError(400, FULL_NAME_ERROR);
     }
-    const firstName = parts[0];
-    const lastName = parts.slice(1).join(" ");
-    if (firstName.length < 2 || lastName.length < 2) {
-      throw new ApiError(
-        400,
-        "Full name must include first and last name (at least 2 characters each)"
-      );
-    }
-    candidate.firstName = firstName;
-    candidate.lastName = lastName;
+    candidate.firstName = requireMinNameLength(parts[0], FULL_NAME_ERROR);
+    candidate.lastName = requireMinNameLength(parts.slice(1).join(" "), FULL_NAME_ERROR);
   }
 };
 
@@ -1197,42 +1192,51 @@ const applyEmailUpdate = async (candidate, email) => {
   await user.save();
 };
 
+const applyDobUpdate = (candidate, dobInput) => {
+  if (dobInput === undefined) return;
+
+  const trimmedDob = dobInput === null ? "" : String(dobInput).trim();
+  if (!trimmedDob) {
+    candidate.personal.dateOfBirth = undefined;
+    return;
+  }
+
+  const parsedDob = parseUtcDateInput(trimmedDob);
+  if (!parsedDob) {
+    throw new ApiError(400, "Please enter a valid Date of Birth");
+  }
+  candidate.personal.dateOfBirth = parsedDob;
+};
+
+const applyBirthplaceUpdate = (candidate, birthplaceState) => {
+  if (birthplaceState === undefined) return;
+
+  const nextBirthplaceState = String(birthplaceState).trim();
+  candidate.personal.permanentAddress = candidate.personal.permanentAddress || {};
+  candidate.personal.permanentAddress.address =
+    candidate.personal.permanentAddress.address || {};
+  candidate.personal.permanentAddress.address.state = nextBirthplaceState;
+  if (
+    candidate.personal.permanentAddress.sameAsCurrent &&
+    nextBirthplaceState !== (candidate.personal.currentAddress?.state || "")
+  ) {
+    candidate.personal.permanentAddress.sameAsCurrent = false;
+  }
+};
+
 const applyPersonalUpdates = (candidate, updateData) => {
   candidate.personal = candidate.personal || {};
   if (updateData.gender !== undefined) {
     candidate.personal.gender = String(updateData.gender).trim();
   }
-  const dobInput = updateData.dob ?? updateData.dateOfBirth;
-  if (dobInput !== undefined) {
-    const trimmedDob = dobInput === null ? "" : String(dobInput).trim();
-    if (trimmedDob) {
-      const parsedDob = parseUtcDateInput(trimmedDob);
-      if (!parsedDob) {
-        throw new ApiError(400, "Please enter a valid Date of Birth");
-      }
-      candidate.personal.dateOfBirth = parsedDob;
-    } else {
-      candidate.personal.dateOfBirth = undefined;
-    }
-  }
+  applyDobUpdate(candidate, updateData.dob ?? updateData.dateOfBirth);
+
   const contactInput = updateData.mobileNo ?? updateData.contactNumber ?? updateData.phone;
   if (contactInput !== undefined) {
     candidate.personal.contactNumber = String(contactInput).trim();
   }
 
-  if (updateData.birthplaceState !== undefined) {
-    const nextBirthplaceState = String(updateData.birthplaceState).trim();
-    candidate.personal.permanentAddress = candidate.personal.permanentAddress || {};
-    candidate.personal.permanentAddress.address =
-      candidate.personal.permanentAddress.address || {};
-    candidate.personal.permanentAddress.address.state = nextBirthplaceState;
-    if (
-      candidate.personal.permanentAddress.sameAsCurrent &&
-      nextBirthplaceState !== (candidate.personal.currentAddress?.state || "")
-    ) {
-      candidate.personal.permanentAddress.sameAsCurrent = false;
-    }
-  }
+  applyBirthplaceUpdate(candidate, updateData.birthplaceState);
 
   const hasAddressUpdate =
     updateData.currentCity !== undefined ||
@@ -1250,6 +1254,22 @@ const applyPersonalUpdates = (candidate, updateData) => {
   if (updateData.address !== undefined) {
     candidate.personal.currentAddress.addressLine1 = String(updateData.address).trim();
   }
+};
+
+const applyPassingYearUpdate = (candidate, passingYear) => {
+  if (passingYear === undefined) return;
+
+  const trimmedYear = passingYear === null ? "" : String(passingYear).trim();
+  if (!trimmedYear) {
+    candidate.academics.higherEducation.passingYear = undefined;
+    return;
+  }
+
+  const parsedYear = Number(trimmedYear);
+  if (!Number.isInteger(parsedYear) || parsedYear < 1950 || parsedYear > 2100) {
+    throw new ApiError(400, "Please enter a valid passing year (1950-2100)");
+  }
+  candidate.academics.higherEducation.passingYear = parsedYear;
 };
 
 const applyAcademicUpdates = (candidate, updateData) => {
@@ -1274,18 +1294,7 @@ const applyAcademicUpdates = (candidate, updateData) => {
   if (updateData.degree !== undefined) {
     candidate.academics.higherEducation.degree = String(updateData.degree).trim();
   }
-  if (updateData.passingYear !== undefined) {
-    const trimmedYear = updateData.passingYear === null ? "" : String(updateData.passingYear).trim();
-    if (!trimmedYear) {
-      candidate.academics.higherEducation.passingYear = undefined;
-    } else {
-      const parsedYear = Number(trimmedYear);
-      if (!Number.isInteger(parsedYear) || parsedYear < 1950 || parsedYear > 2100) {
-        throw new ApiError(400, "Please enter a valid passing year (1950-2100)");
-      }
-      candidate.academics.higherEducation.passingYear = parsedYear;
-    }
-  }
+  applyPassingYearUpdate(candidate, updateData.passingYear);
 
   if (ALLOWED_SCHOOL_RANGES.has(updateData.tenthPercentage)) {
     candidate.academics.schoolEducation = candidate.academics.schoolEducation || {};
