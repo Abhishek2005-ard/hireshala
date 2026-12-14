@@ -8,6 +8,7 @@ import {
   INITIAL_HR_DATA,
   INITIAL_TARGET_HISTORY,
   formatTargetHistoryDateTime,
+  validateSinglePortalDate,
 } from '../data/managedHiringPortalData';
 
 /**
@@ -78,11 +79,13 @@ export function useManagedHiringData() {
         setError(null);
 
         const currentMgrId = getStoredManagerId();
+        const validFrom = dateFrom && validateSinglePortalDate(dateFrom).valid ? dateFrom : undefined;
+        const validTo = dateTo && validateSinglePortalDate(dateTo).valid ? dateTo : undefined;
         const data = await getManagerPortalDashboard({
           managerId: currentMgrId,
           period: reportPeriod,
-          from: dateFrom || undefined,
-          to: dateTo || undefined,
+          from: validFrom,
+          to: validTo,
         });
 
         applyDashboardData(data, selectedHrId, {

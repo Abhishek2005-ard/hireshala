@@ -5,6 +5,11 @@ import {
 } from 'lucide-react';
 import { useManagedHiringData } from './hooks/useManagedHiringData';
 import {
+  MIN_PORTAL_DATE,
+  formatLocalYyyyMmDd,
+  validateSinglePortalDate,
+} from './data/managedHiringPortalData';
+import {
   StatsCards,
   MonthlyHRPerformanceTable,
   IndividualHRPerformance,
@@ -114,25 +119,38 @@ export default function ManagedHiringDashboard() {
               />
             </div>
 
-            {reportPeriod === 'Custom date range' && (
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  aria-label="Report from date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 font-medium"
-                />
-                <span className="text-xs text-slate-400">to</span>
-                <input
-                  type="date"
-                  aria-label="Report to date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 font-medium"
-                />
-              </div>
-            )}
+            {reportPeriod === 'Custom date range' && (() => {
+              const todayStr = formatLocalYyyyMmDd();
+              const isFromInvalid = Boolean(dateFrom) && !validateSinglePortalDate(dateFrom, todayStr).valid;
+              const isToInvalid = Boolean(dateTo) && !validateSinglePortalDate(dateTo, todayStr).valid;
+              return (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    aria-label="Report from date"
+                    min={MIN_PORTAL_DATE}
+                    max={todayStr}
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    className={`px-2 py-1 text-xs border rounded-lg bg-white text-slate-700 font-medium ${
+                      isFromInvalid ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
+                  />
+                  <span className="text-xs text-slate-400">to</span>
+                  <input
+                    type="date"
+                    aria-label="Report to date"
+                    min={dateFrom && !isFromInvalid ? dateFrom : MIN_PORTAL_DATE}
+                    max={todayStr}
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className={`px-2 py-1 text-xs border rounded-lg bg-white text-slate-700 font-medium ${
+                      isToInvalid ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
+                  />
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
