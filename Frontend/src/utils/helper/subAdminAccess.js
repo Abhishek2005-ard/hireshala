@@ -172,3 +172,25 @@ export function getFirstAllowedAdminPath(grantedModuleIds) {
   );
   return item?.path || "/admin/profile";
 }
+
+/**
+ * Returns true if the current user can perform "edit" actions for the given
+ * frontend module id (full admins always can; sub-admins require "edit").
+ */
+export function canCurrentUserEditModule(moduleId, user = getStoredAuthUser()) {
+  if (!isStoredSubAdmin(user)) return true;
+  if (!moduleId || !hasKnownPermissions(user)) return false;
+
+  const permissions = user.permissions;
+  if (Array.isArray(permissions)) {
+    const backendModule = FRONTEND_TO_BACKEND_MODULE_MAP[moduleId] || moduleId;
+    return permissions.some(
+      (entry) =>
+        (entry?.module === backendModule || entry?.module === moduleId) &&
+        Array.isArray(entry.actions) &&
+        entry.actions.includes("edit")
+    );
+  }
+
+  return Boolean(permissions?.[moduleId]?.edit);
+}

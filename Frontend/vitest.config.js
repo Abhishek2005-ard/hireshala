@@ -109,6 +109,7 @@ export default defineConfig({
       "src/hooks/useManagedHiringData.js",
       "src/pages/landing_page/managedhiring/ManagedHiringList.jsx",
       "src/utils/helper/resumeUrlValidator.js",
+      "src/utils/helper/subAdminAccess.js",
       "src/pages/Candidate/Onboarding/steps/ResumeUpload.jsx",
 
     ],

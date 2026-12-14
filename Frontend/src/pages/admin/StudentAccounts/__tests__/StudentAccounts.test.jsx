@@ -657,4 +657,76 @@ describe("StudentAccounts - Recent Login filter", () => {
     await waitFor(() => expect(openSpy).toHaveBeenCalledWith("https://example.com/export.xlsx", "_blank"));
     openSpy.mockRestore();
   });
+
+  it("updates the student row smoothly when CandidateViewModal saves edited student details", async () => {
+    const nowIso = new Date().toISOString();
+    candidateApi.getCandidatesList.mockResolvedValueOnce({
+      success: true,
+      data: {
+        students: [
+          {
+            _id: "cand-edit-1",
+            candidateId: "cand-edit-1",
+            userId: "user-edit-1",
+            firstName: "Aditi",
+            lastName: "Sharma",
+            email: "aditi@example.com",
+            collegeName: "Old College",
+            currentCity: "Pune",
+            currentState: "Maharashtra",
+            birthplaceState: "Maharashtra",
+            lastLogin: nowIso,
+            profileCompleted: false,
+            profileCompletionPercentage: 60,
+          },
+        ],
+        pagination: { total: 1, totalPages: 1 },
+      },
+    });
+    candidateApi.getStudentById.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          _id: "cand-edit-1",
+          userId: { _id: "user-edit-1", email: "aditi@example.com" },
+          firstName: "Aditi",
+          lastName: "Sharma",
+          personal: {
+            currentAddress: { city: "Pune", state: "Maharashtra" },
+            permanentAddress: { address: { state: "Maharashtra" } },
+          },
+          academics: { higherEducation: { collegeName: "Old College" } },
+          programEnrollments: [],
+          paidServices: [],
+          applications: [],
+        },
+      },
+    });
+    candidateApi.updateStudentProfile.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          _id: "cand-edit-1",
+          userId: { _id: "user-edit-1", email: "aditi@example.com" },
+          firstName: "Aditi",
+          lastName: "Sharma",
+          academics: { higherEducation: { collegeName: "IIT Delhi" } },
+        },
+      },
+    });
+
+    render(<StudentAccounts />);
+    fireEvent.click((await screen.findAllByRole("button", { name: /View/i }))[0]);
+    fireEvent.click(await screen.findByRole("button", { name: /^edit$/i }));
+    fireEvent.change(screen.getByLabelText("College"), { target: { value: "IIT Delhi" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(candidateApi.updateStudentProfile).toHaveBeenCalledWith("cand-edit-1", {
+        collegeName: "IIT Delhi",
+      });
+    });
+    const updatedCollegeNodes = await screen.findAllByText("IIT Delhi");
+    expect(updatedCollegeNodes.length).toBeGreaterThanOrEqual(2);
+  });
 });
