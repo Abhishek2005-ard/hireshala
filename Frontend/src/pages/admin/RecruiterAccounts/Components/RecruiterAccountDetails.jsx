@@ -1530,7 +1530,7 @@ export default function RecruiterAccountDetails({
             <div className="space-y-2 text-xs pt-2.5">
               <div className="flex justify-between items-center">
                 <span className="text-slate-400 text-[11px] font-normal">Unique ID</span>
-                <span className="font-medium text-slate-700">{recruiter.uniqueId || 'HSR-001'}</span>
+                <span className="font-medium text-slate-700">{recruiter.uniqueId || 'HSR001'}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-400 text-[11px] font-normal">Account Type</span>

@@ -36,8 +36,8 @@ const formatRecruiterTicket = (t, index) => {
     t.recruiterId?._id ||
     (typeof t.recruiterId === "string" ? t.recruiterId : "");
   const recruiterUniqueId = rawRecruiterId
-    ? `HSR-${String(rawRecruiterId).slice(-6).toUpperCase()}`
-    : t.ticketNumber || `HSR-TKT-${index + 1}`;
+    ? `HSR${String(rawRecruiterId).slice(-6).toUpperCase()}`
+    : t.ticketNumber || `HSR-TKT${index + 1}`;
 
   return {
     id: t._id,
