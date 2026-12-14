@@ -1,17 +1,32 @@
 import { ArrowRight } from "lucide-react";
-import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
+import { formatLaunchpadPricing, readLaunchpadPricing } from "../utils/launchpadPricing";
+
+const REVIEW_PAYMENT_TERMS_DESC =
+  "The timing of the remaining fee, refund process and eligibility must be provided in writing before payment.";
 
 export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegistered = false }) {
   const pricing = readLaunchpadPricing(programData);
-  const { isConfigured, programFee, registrationCharge, amount, remainingFee } = pricing;
+  const { isConfigured, registrationCharge } = pricing;
   const deploymentCommitment = programData?.deploymentCommitment ?? 60;
   const isAvailable = programData ? programData.isActive !== false : true;
   const canRegister = isAvailable && isConfigured;
 
-  const formattedTotal = isConfigured ? formatRupees(programFee) : "—";
-  const formattedReg = isConfigured ? formatRupees(registrationCharge) : "—";
-  const formattedAmount = isConfigured ? formatRupees(amount) : "—";
-  const formattedRemaining = isConfigured ? formatRupees(remainingFee) : "—";
+  const {
+    formattedTotal,
+    formattedReg,
+    formattedAmount,
+    formattedRemaining,
+  } = formatLaunchpadPricing(pricing);
+
+  const feeSummaryRows = [
+    { label: "Total program fee", value: formattedTotal, valueClass: "text-slate-900" },
+    { label: "Pay at registration", value: formattedAmount, valueClass: "text-slate-900" },
+    {
+      label: "Registration fee adjustment",
+      value: registrationCharge > 0 ? `− ${formattedReg}` : "—",
+      valueClass: "text-emerald-700",
+    },
+  ];
 
   const steps = isConfigured
     ? [
@@ -31,7 +46,7 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
         {
           num: "3",
           title: "Review payment terms before proceeding",
-          desc: "The timing of the remaining fee, refund process and eligibility must be provided in writing before payment.",
+          desc: REVIEW_PAYMENT_TERMS_DESC,
         },
       ]
     : [
@@ -48,7 +63,7 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
         {
           num: "3",
           title: "Review payment terms before proceeding",
-          desc: "The timing of the remaining fee, refund process and eligibility must be provided in writing before payment.",
+          desc: REVIEW_PAYMENT_TERMS_DESC,
         },
       ];
 
@@ -100,20 +115,12 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
             {isConfigured ? (
               <>
                 <div className="mt-4 space-y-2.5 text-xs sm:text-[13px] text-slate-600 font-normal">
-                  <div className="flex items-center justify-between">
-                    <span>Total program fee</span>
-                    <span className="font-bold text-slate-900">{formattedTotal}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span>Pay at registration</span>
-                    <span className="font-bold text-slate-900">{formattedAmount}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span>Registration fee adjustment</span>
-                    <span className="font-bold text-emerald-700">
-                      {registrationCharge > 0 ? `− ${formattedReg}` : "—"}
-                    </span>
-                  </div>
+                  {feeSummaryRows.map((row) => (
+                    <div key={row.label} className="flex items-center justify-between">
+                      <span>{row.label}</span>
+                      <span className={`font-bold ${row.valueClass}`}>{row.value}</span>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="border-t border-slate-200/80 my-4" />
