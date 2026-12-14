@@ -33,6 +33,7 @@ const PartnerCompanies = lazy(() => import("../pages/admin/PartnerCompanies/Part
 const PaymentManagement = lazy(() => import("../pages/admin/PaymentManagement/PaymentManagement"));
 const PricingManagement = lazy(() => import("../pages/admin/PricingManagement/PricingManagement"));
 const SubAdminManagement = lazy(() => import("../pages/admin/SubAdminManagement/SubAdminManagement"));
+const SecurityLogs = lazy(() => import("../pages/admin/SecurityLogs/SecurityLogs"));
 const Settings = lazy(() => import("../pages/admin/Settings/Settings"));
 
 const RecruiterManagement = lazy(() => import("../pages/admin/RecruiterManagement/RecruiterManagement"));
@@ -109,6 +110,7 @@ const AdminRouter = () => {
           <Route path="payment-management" element={withSuspense(<PaymentManagement />)} />
           <Route path="pricing-management" element={withSuspense(<PricingManagement />)} />
           <Route path="sub-admin-management" element={withSuspense(<SubAdminManagement />)} />
+          <Route path="security-logs" element={withSuspense(<SecurityLogs />)} />
 
           {/* Settings & Secondary Admin Routes */}
           <Route path="settings" element={withSuspense(<Settings />)} />

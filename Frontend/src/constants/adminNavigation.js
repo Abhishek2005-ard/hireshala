@@ -306,6 +306,11 @@ export const ADMIN_MANAGEMENT_GROUPS = [
           "/admin/total-sub-admin",
         ],
       },
+      {
+        id: "security_logs",
+        name: "Security Logs",
+        path: "/admin/security-logs",
+      },
     ],
   },
 ];
