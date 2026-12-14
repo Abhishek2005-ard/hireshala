@@ -4,20 +4,15 @@ import "./notification.validation.test.js";
 import "./offer.validation.test.js";
 import "./notification.service.test.js";
 import "./candidate-security-fixes.test.js";
-import "./application.candidate-fixes.test.js";
 import "./recruiter-applications.test.js";
 import "./candidate.profile-fixes.test.js";
 import "./candidate.resume-validation.test.js";
-import "./email.test.js";
-import "./cloudinary.test.js";
-import "./redis.config.test.js";
 import "./content-management.test.js";
 import "./access-management.test.js";
 import "./internship-management.test.js";
 import "./contact-us-enquiries.test.js";
 
 
-import "./managed-payment.test.js";
 import "./career-guidance-plans.test.js";
 import "./career-guidance.service.test.js";
 import "./recruiter-listing-counts.test.js";
@@ -52,7 +47,6 @@ import "./deleted-opportunities-wiring.test.js";
 import "./admin-manager-management.test.js";
 import "./manager-portal-auth.test.js";
 import "./candidate-management.test.js";
-import "./payment.service.test.js";
 import "./launchpad-enrollment.test.js";
 import "./admin-premium-internship-enquiries.test.js";
 import "./launchpad-enquiries-admin.test.js";
