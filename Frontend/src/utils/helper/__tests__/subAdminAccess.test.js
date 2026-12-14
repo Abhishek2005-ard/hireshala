@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   FRONTEND_TO_BACKEND_MODULE_MAP,
+  canCurrentUserEditModule,
   canSubAdminAccessAdminPath,
   getFirstAllowedAdminPath,
   getFrontendModuleIdForAdminPath,
@@ -92,5 +93,42 @@ describe("admin path access", () => {
       "/admin/payment-management"
     );
     expect(getFirstAllowedAdminPath(new Set())).toBe("/admin/profile");
+  });
+});
+
+describe("canCurrentUserEditModule", () => {
+  it("allows full admins and checks edit action for sub-admins", () => {
+    localStorage.clear();
+    expect(canCurrentUserEditModule("user_management")).toBe(true);
+
+    localStorage.setItem("userRole", "subadmin");
+    expect(
+      canCurrentUserEditModule("user_management", {
+        role: "subadmin",
+        permissions: [{ module: "student-account-status", actions: ["view"] }],
+      })
+    ).toBe(false);
+
+    expect(
+      canCurrentUserEditModule("user_management", {
+        role: "subadmin",
+        permissions: [{ module: "student-account-status", actions: ["view", "edit"] }],
+      })
+    ).toBe(true);
+
+    expect(
+      canCurrentUserEditModule("user_management", {
+        role: "subadmin",
+        permissions: { user_management: { page: true, view: true, edit: true } },
+      })
+    ).toBe(true);
+
+    expect(
+      canCurrentUserEditModule("user_management", {
+        role: "subadmin",
+      })
+    ).toBe(false);
+
+    localStorage.clear();
   });
 });

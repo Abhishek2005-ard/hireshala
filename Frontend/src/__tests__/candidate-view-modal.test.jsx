@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 
 const apiMocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -217,6 +217,7 @@ describe("CandidateViewModal", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
@@ -717,5 +718,165 @@ describe("CandidateViewModal", () => {
     expect(normalized.totalExp).toBe("2 years");
     expect(normalized.internshipExp).toBe("Yes");
     expect(normalized.fullTimeExp).toBe("Yes");
+  });
+
+  it("handles N/A defaults, birthplaceState & DD/MM/YYYY DOB edits, dirty-only PATCH, and same-student parent updates without refetching", async () => {
+    const onUpdateUser = vi.fn();
+    apiMocks.patch.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          _id: "cand-na",
+          firstName: "Single",
+          lastName: "Student",
+          personal: {
+            gender: "Female",
+            dateOfBirth: "2001-03-14T00:00:00.000Z",
+            currentAddress: { city: "Jaipur", state: "Rajasthan", addressLine1: "" },
+            permanentAddress: { sameAsCurrent: false, address: { state: "Gujarat" } },
+          },
+          academics: {
+            schoolEducation: {
+              tenth: { percentageRange: "Above 60%" },
+              twelfthOrDiploma: { percentageRange: "Above 60%" },
+            },
+          },
+        },
+      },
+    });
+    apiMocks.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          _id: "cand-na",
+          userId: { _id: "u-na", email: "single@example.com" },
+          firstName: "Single",
+          lastName: "Student",
+          programEnrollments: [
+            {
+              id: "prog-keep",
+              type: "CAREER_SUPPORT",
+              programName: "Career Support Program",
+              planName: "Pro",
+              status: "Active",
+              rawStatus: "ACTIVE",
+            },
+          ],
+          paidServices: [],
+          applications: [],
+        },
+      },
+    });
+
+    const initialStudent = {
+      ...baseStudent,
+      _id: "cand-na",
+      candidateId: "cand-na",
+      name: "Single",
+      email: "single@example.com",
+      dob: "N/A",
+      gender: "N/A",
+      birthplaceState: "N/A",
+      tenthPercentage: "N/A",
+      twelfthPercentage: "N/A",
+    };
+
+    const { rerender } = render(
+      <CandidateViewModal user={initialStudent} onClose={vi.fn()} onUpdateUser={onUpdateUser} />
+    );
+
+    expect(await screen.findByLabelText("1 program enrollments")).toBeInTheDocument();
+
+    // No-op save exits edit mode cleanly without PATCH
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(apiMocks.patch).not.toHaveBeenCalled();
+
+    // Invalid name (1 word) and invalid DOB show clear validation errors
+    fireEvent.click(screen.getByRole("button", { name: "Personal Details" }));
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+    expect(screen.getByLabelText("Date of Birth")).toHaveValue("");
+    expect(screen.getByLabelText("Birthplace State")).toHaveValue("Madhya Pradesh");
+
+    fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "OnlyOne" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(toastMocks.error).toHaveBeenCalledWith(
+      "Full name must include first and last name (at least 2 characters each)"
+    );
+
+    fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "Single Student" } });
+    fireEvent.change(screen.getByLabelText("Date of Birth"), { target: { value: "31/02/2001" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(toastMocks.error).toHaveBeenCalledWith(
+      "Please enter a valid Date of Birth (e.g. YYYY-MM-DD or DD/MM/YYYY)"
+    );
+
+    // Fix DOB to DD/MM/YYYY and update birthplaceState cleanly
+    fireEvent.change(screen.getByLabelText("Date of Birth"), { target: { value: "14/03/2001" } });
+    fireEvent.change(screen.getByLabelText("Birthplace State"), { target: { value: "Gujarat" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(apiMocks.patch).toHaveBeenCalledWith(
+        "/admin/candidate-management/students/cand-na",
+        {
+          dob: "14/03/2001",
+          birthplaceState: "Gujarat",
+        }
+      );
+    });
+
+    // Simulate parent table updating same candidate prop -> no refetch & enrollments preserved
+    rerender(
+      <CandidateViewModal
+        user={{ ...initialStudent, birthplaceState: "Gujarat" }}
+        onClose={vi.fn()}
+        onUpdateUser={onUpdateUser}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(screen.getByLabelText("1 program enrollments")).toBeInTheDocument();
+    expect(apiMocks.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables Edit and Replace for view-only sub-admins and allows sub-admins with edit permission", async () => {
+    localStorage.setItem("userRole", "subadmin");
+    localStorage.setItem(
+      "user",
+      JSON.stringify({
+        role: "subadmin",
+        permissions: [{ module: "student-account-status", actions: ["view"] }],
+      })
+    );
+
+    const { rerender } = render(<CandidateViewModal user={baseStudent} onClose={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /^edit$/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Work Experience & Resume" }));
+    expect(screen.getByRole("button", { name: /replace/i })).toBeDisabled();
+
+    // Update to edit permission and verify error fallback on API failure
+    localStorage.setItem(
+      "user",
+      JSON.stringify({
+        role: "subadmin",
+        permissions: [{ module: "student-account-status", actions: ["view", "edit"] }],
+      })
+    );
+    rerender(<CandidateViewModal user={{ ...baseStudent }} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    const editBtn = screen.getByRole("button", { name: /^edit$/i });
+    expect(editBtn).not.toBeDisabled();
+
+    apiMocks.patch.mockRejectedValueOnce(new Error("Permission denied on edit"));
+    fireEvent.click(editBtn);
+    fireEvent.change(screen.getByLabelText("College"), { target: { value: "IIT Bombay" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(toastMocks.error).toHaveBeenCalledWith("Permission denied on edit");
+    });
+
+    localStorage.clear();
   });
 });

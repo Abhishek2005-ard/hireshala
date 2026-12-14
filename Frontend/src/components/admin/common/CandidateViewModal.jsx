@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useRef } from "react";
+﻿import { memo, useState, useEffect, useRef } from "react";
 import { X, ExternalLink, Pencil, UploadCloud, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -8,9 +8,10 @@ import {
   fetchStudentResumeBlob,
   getStudentPaymentHistory,
 } from "../../../services/admin/candidate-management";
+import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
 
 const formatInrAmount = (amount) =>
-  `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+  `\u20B9${Number(amount || 0).toLocaleString("en-IN")}`;
 
 const formatYesNoFlag = (flag, fallback) => {
   if (flag === undefined) return fallback;
@@ -34,11 +35,34 @@ const resolveResumeName = (nextUrl, prevUrl, fallbackName) => {
 
 const formatDob = (dateOfBirth, fallbackDob) => {
   if (!dateOfBirth) return fallbackDob;
-  return new Date(dateOfBirth).toLocaleDateString("en-GB", {
+  const date = new Date(dateOfBirth);
+  if (Number.isNaN(date.getTime())) return fallbackDob;
+  return date.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
+};
+
+const getCandidateIdentity = (record) =>
+  String(record?.candidateId || record?._id || record?.id || "");
+
+const normalizeSchoolRangeValue = (value, fallback) => {
+  if (!value || value === "N/A") return fallback;
+  if (value === "Above 60%" || value === "Below 60%") return value;
+  const numeric = Number.parseFloat(String(value).replace("%", ""));
+  if (Number.isNaN(numeric)) return fallback;
+  return numeric >= 60 ? "Above 60%" : "Below 60%";
+};
+
+const resolveSelectInitialValue = (rawValue, options = [], defaultValue = "") => {
+  const cleaned = cleanDisplayValue(rawValue);
+  if (!cleaned) return defaultValue;
+  const matched = options.find(
+    (opt) => opt.toLowerCase() === String(cleaned).trim().toLowerCase()
+  );
+  return matched || defaultValue;
 };
 
 const formatRecordDate = (value) => {
@@ -85,6 +109,10 @@ function normalizeProfileResponse(profile, fallback = {}) {
   const higherEd = profile.academics?.higherEducation;
   const schoolEd = profile.academics?.schoolEducation;
   const currentAddr = profile.personal?.currentAddress;
+  const permanentState = profile.personal?.permanentAddress?.address?.state;
+  const hasPersonal = Boolean(profile.personal && typeof profile.personal === "object");
+  const hasHigherEd = Boolean(higherEd && typeof higherEd === "object");
+  const hasPrefs = Boolean(profile.preferences && typeof profile.preferences === "object");
 
   return {
     ...fallback,
@@ -92,25 +120,63 @@ function normalizeProfileResponse(profile, fallback = {}) {
     candidateId: profile._id || fallback.candidateId,
     userId: userObj?._id || profile.userId || fallback.userId,
     uniqueId: profile.uniqueId || fallback.uniqueId,
-    firstName: profile.firstName || fallback.firstName,
-    lastName: profile.lastName || fallback.lastName,
+    firstName: profile.firstName ?? fallback.firstName,
+    lastName: profile.lastName ?? fallback.lastName,
     name: fullName || fallback.name || fallback.fullName,
     fullName: fullName || fallback.fullName || fallback.name,
     email: userObj?.email || profile.email || fallback.email,
     mobileNo:
-      profile.personal?.contactNumber || fallback.mobileNo || fallback.phone,
-    gender: profile.personal?.gender || fallback.gender,
-    dob: formatDob(profile.personal?.dateOfBirth, fallback.dob || fallback.dateOfBirth),
-    currentCity: currentAddr?.city || fallback.currentCity,
-    currentState: currentAddr?.state || fallback.currentState,
-    address: currentAddr?.addressLine1 || fallback.address,
-    collegeName: higherEd?.collegeName || fallback.collegeName,
-    collegeState: higherEd?.collegeState || fallback.collegeState,
-    degree: higherEd?.degree || fallback.degree,
-    passingYear: higherEd?.passingYear ?? fallback.passingYear,
-    tenthPercentage: schoolEd?.tenth?.percentageRange || fallback.tenthPercentage,
-    twelfthPercentage:
-      schoolEd?.twelfthOrDiploma?.percentageRange || fallback.twelfthPercentage,
+      hasPersonal && profile.personal.contactNumber !== undefined
+        ? profile.personal.contactNumber || "N/A"
+        : fallback.mobileNo || fallback.phone,
+    gender:
+      hasPersonal && profile.personal.gender !== undefined
+        ? profile.personal.gender || "N/A"
+        : fallback.gender,
+    dob:
+      hasPersonal && profile.personal.dateOfBirth === undefined
+        ? fallback.dob || fallback.dateOfBirth
+        : formatDob(profile.personal?.dateOfBirth, fallback.dob || fallback.dateOfBirth),
+    currentCity:
+      currentAddr && currentAddr.city !== undefined
+        ? currentAddr.city || "N/A"
+        : fallback.currentCity,
+    currentState:
+      currentAddr && currentAddr.state !== undefined
+        ? currentAddr.state || "N/A"
+        : fallback.currentState,
+    birthplaceState:
+      permanentState !== undefined
+        ? permanentState || currentAddr?.state || "N/A"
+        : profile.birthplaceState ?? fallback.birthplaceState,
+    address:
+      currentAddr && currentAddr.addressLine1 !== undefined
+        ? currentAddr.addressLine1 || ""
+        : fallback.address,
+    collegeName:
+      hasHigherEd && higherEd.collegeName !== undefined
+        ? higherEd.collegeName || "N/A"
+        : fallback.collegeName,
+    collegeState:
+      hasHigherEd && higherEd.collegeState !== undefined
+        ? higherEd.collegeState || "N/A"
+        : fallback.collegeState,
+    degree:
+      hasHigherEd && higherEd.degree !== undefined
+        ? higherEd.degree || "N/A"
+        : fallback.degree,
+    passingYear:
+      hasHigherEd && "passingYear" in higherEd
+        ? higherEd.passingYear ?? "N/A"
+        : fallback.passingYear,
+    tenthPercentage: normalizeSchoolRangeValue(
+      schoolEd?.tenth?.percentageRange,
+      fallback.tenthPercentage
+    ),
+    twelfthPercentage: normalizeSchoolRangeValue(
+      schoolEd?.twelfthOrDiploma?.percentageRange,
+      fallback.twelfthPercentage
+    ),
     internshipExp: formatYesNoFlag(
       profile.experience?.hasInternshipExperience,
       fallback.internshipExp
@@ -127,17 +193,20 @@ function normalizeProfileResponse(profile, fallback = {}) {
       profile.workingExperience ||
       profile.totalExperience ||
       fallback.totalExp,
-    whichRoleLookingFor: joinArrayField(
-      profile.preferences?.preferredRoles,
-      fallback.whichRoleLookingFor
-    ),
-    opportunities: joinArrayField(
-      profile.preferences?.preferredJobTypes,
-      fallback.opportunities
-    ),
-    workMode: profile.preferences?.workMode || fallback.workMode,
+    whichRoleLookingFor: hasPrefs && Array.isArray(profile.preferences.preferredRoles)
+      ? profile.preferences.preferredRoles.join(", ") || "N/A"
+      : joinArrayField(profile.preferences?.preferredRoles, fallback.whichRoleLookingFor),
+    opportunities: hasPrefs && Array.isArray(profile.preferences.preferredJobTypes)
+      ? profile.preferences.preferredJobTypes.join(", ") || "N/A"
+      : joinArrayField(profile.preferences?.preferredJobTypes, fallback.opportunities),
+    workMode:
+      hasPrefs && "workMode" in profile.preferences
+        ? profile.preferences.workMode || "N/A"
+        : fallback.workMode,
     availability:
-      profile.preferences?.availabilityToJoin || fallback.availability,
+      hasPrefs && profile.preferences.availabilityToJoin !== undefined
+        ? profile.preferences.availabilityToJoin || "N/A"
+        : fallback.availability,
     openToWork: formatYesNoFlag(
       profile.preferences?.openToWork,
       fallback.openToWork
@@ -282,17 +351,79 @@ const SECTION_FIELD_CONFIGS = {
   ],
 };
 
-const cleanDisplayValue = (value) => (value === "N/A" ? "" : value);
+const cleanDisplayValue = (value) => (value === "N/A" || value === undefined || value === null ? "" : value);
+
+const DOB_MONTH_MAP = new Map([
+  ["jan", 1], ["january", 1],
+  ["feb", 2], ["february", 2],
+  ["mar", 3], ["march", 3],
+  ["apr", 4], ["april", 4],
+  ["may", 5],
+  ["jun", 6], ["june", 6],
+  ["jul", 7], ["july", 7],
+  ["aug", 8], ["august", 8],
+  ["sep", 9], ["sept", 9], ["september", 9],
+  ["oct", 10], ["october", 10],
+  ["nov", 11], ["november", 11],
+  ["dec", 12], ["december", 12],
+]);
+
+const isValidCalendarYmd = (year, month, day) => {
+  const currentYear = new Date().getUTCFullYear();
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < 1900 || year > currentYear || month < 1 || month > 12 || day < 1) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    date.getTime() <= Date.now()
+  );
+};
+
+const isValidDobInput = (rawDob) => {
+  const trimmed = String(rawDob || "").trim();
+  if (!trimmed) return true;
+
+const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(trimmed);
+  if (isoMatch) {
+    return isValidCalendarYmd(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  }
+const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed);
+  if (dmyMatch) {
+    return isValidCalendarYmd(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]));
+  }
+
+  const namedMatch = /^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/.exec(trimmed);
+  if (namedMatch) {
+    const month = DOB_MONTH_MAP.get(namedMatch[2].toLowerCase());
+    return month ? isValidCalendarYmd(Number(namedMatch[3]), month, Number(namedMatch[1])) : false;
+  }
+
+  return false;
+};
+
+const getEditButtonTitle = (canEdit, isEditableTab, tabName) => {
+  if (!canEdit) return "Edit permission is required to modify student details";
+  if (isEditableTab) return `Edit ${tabName}`;
+  return "Select a profile section to edit";
+};
 
 function validateSectionForm(sectionForm) {
-  if (sectionForm.name !== undefined && String(sectionForm.name).trim().length < 2) {
-    return "Full name must be at least 2 characters";
+  if (sectionForm.name !== undefined) {
+    const parts = String(sectionForm.name).trim().split(/\s+/).filter(Boolean);
+    if (parts.length < 2 || parts[0].length < 2 || parts.slice(1).join(" ").length < 2) {
+      return "Full name must include first and last name (at least 2 characters each)";
+    }
   }
   if (sectionForm.email !== undefined) {
     const trimmedEmail = String(sectionForm.email).trim();
     if (!trimmedEmail || !/^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/.test(trimmedEmail)) {
       return "Please enter a valid email address";
     }
+  }
+  if (sectionForm.dob !== undefined && !isValidDobInput(sectionForm.dob)) {
+    return "Please enter a valid Date of Birth (e.g. YYYY-MM-DD or DD/MM/YYYY)";
   }
   if (sectionForm.passingYear !== undefined && String(sectionForm.passingYear).trim() !== "") {
     const year = Number(sectionForm.passingYear);
@@ -332,27 +463,35 @@ function buildSectionInitialValues(activeTab, ctx) {
     }),
     "Personal Details": () => ({
       name: candidateName,
-      dob: candidateData.dob || "",
-      gender: candidateData.gender || "Female",
+      dob: cleanDisplayValue(candidateData.dob),
+      gender: resolveSelectInitialValue(candidateData.gender, ["Female", "Male", "Other"], "Female"),
       email: cleanDisplayValue(email),
       mobileNo: cleanDisplayValue(mobile),
       currentCity: cleanDisplayValue(city),
       currentState: cleanDisplayValue(state),
-      birthplaceState: candidateData.birthplaceState || state,
-      address: candidateData.address || "",
+      birthplaceState: cleanDisplayValue(candidateData.birthplaceState) || cleanDisplayValue(state),
+      address: cleanDisplayValue(candidateData.address),
     }),
     "Education Details": () => ({
       collegeName: cleanDisplayValue(college),
       degree: cleanDisplayValue(education),
       passingYear: cleanDisplayValue(passingYear),
-      tenthPercentage: candidateData.tenthPercentage || "Above 60%",
-      twelfthPercentage: candidateData.twelfthPercentage || "Above 60%",
-      collegeState: candidateData.collegeState || cleanDisplayValue(state),
+      tenthPercentage: resolveSelectInitialValue(
+        normalizeSchoolRangeValue(candidateData.tenthPercentage, ""),
+        ["Above 60%", "Below 60%"],
+        "Above 60%"
+      ),
+      twelfthPercentage: resolveSelectInitialValue(
+        normalizeSchoolRangeValue(candidateData.twelfthPercentage, ""),
+        ["Above 60%", "Below 60%"],
+        "Above 60%"
+      ),
+      collegeState: cleanDisplayValue(candidateData.collegeState) || cleanDisplayValue(state),
     }),
     "Work Experience & Resume": () => ({
-      internshipExp: candidateData.internshipExp || "Yes",
-      fullTimeExp: candidateData.fullTimeExp || "No",
-      totalExp: candidateData.totalExp || "Fresher",
+      internshipExp: resolveSelectInitialValue(candidateData.internshipExp, ["Yes", "No"], "Yes"),
+      fullTimeExp: resolveSelectInitialValue(candidateData.fullTimeExp, ["Yes", "No"], "No"),
+      totalExp: cleanDisplayValue(candidateData.totalExp) || "Fresher",
     }),
     "Career Preferences": () => ({
       opportunities: cleanDisplayValue(lookingFor),
@@ -360,7 +499,7 @@ function buildSectionInitialValues(activeTab, ctx) {
       workMode: cleanDisplayValue(workMode),
       currentCity: cleanDisplayValue(city),
       openToWork: isOpenToWork ? "Yes" : "No",
-      availability: candidateData.availability || "Immediate",
+      availability: cleanDisplayValue(candidateData.availability) || "Immediate",
     }),
   };
 
@@ -570,7 +709,7 @@ function OverviewTabContent({
               {paidServicesLoading
                 ? "..."
                 : paidServicesError
-                  ? "—"
+                  ? "â€”"
                   : paidServiceCount}
             </span>
             <span className="text-[11px] text-slate-400 mt-0.5 block">Successful payments</span>
@@ -590,7 +729,7 @@ function OverviewTabContent({
               {programEnrollmentsLoading
                 ? "..."
                 : programEnrollmentsError
-                  ? "—"
+                  ? "â€”"
                   : programEnrollmentCount}
             </span>
             <span className="text-[11px] text-slate-400 mt-0.5 block">Career + Internship</span>
@@ -610,7 +749,7 @@ function OverviewTabContent({
               {paidServicesLoading
                 ? "..."
                 : paidServicesError
-                  ? "—"
+                  ? "â€”"
                   : formatInrAmount(totalPaidAmount)}
             </span>
             <span className="text-[11px] text-slate-400 mt-0.5 block">Successful payments</span>
@@ -687,6 +826,7 @@ function WorkExperienceResumeTab({
   onSaveResume,
   resumePreviewUrl,
   onCloseResumePreview,
+  canEdit = true,
 }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
@@ -752,8 +892,9 @@ function WorkExperienceResumeTab({
             <button
               type="button"
               onClick={onOpenReplaceResume}
-              disabled={uploadingResume || savingResume}
-              className="px-3.5 py-1.5 bg-white hover:bg-blue-50 text-[#0A58D0] border border-blue-200 rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 disabled:opacity-60"
+              disabled={uploadingResume || savingResume || !canEdit}
+              title={!canEdit ? "Edit permission is required to replace resume" : undefined}
+              className="px-3.5 py-1.5 bg-white hover:bg-blue-50 text-[#0A58D0] border border-blue-200 rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <UploadCloud size={13} />
               <span>Replace</span>
@@ -841,13 +982,16 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   onUpdateUser,
 }) {
   const [activeTab, setActiveTab] = useState("Overview");
+  const candidateIdentity = getCandidateIdentity(user);
   const [prevUserRef, setPrevUserRef] = useState(user);
+  const [prevCandidateId, setPrevCandidateId] = useState(candidateIdentity);
   const [candidateData, setCandidateData] = useState(() => user || {});
   const [localBlocked, setLocalBlocked] = useState(
     Boolean(user?.isBlocked || user?.status === "Blocked")
   );
   const [editingSection, setEditingSection] = useState(null);
   const [sectionForm, setSectionForm] = useState({});
+  const [sectionBaseline, setSectionBaseline] = useState({});
   const [savingSection, setSavingSection] = useState(false);
 
   const [paymentHistory, setPaymentHistory] = useState([]);
@@ -885,41 +1029,44 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
   if (user && user !== prevUserRef) {
     setPrevUserRef(user);
-    setCandidateData(user);
     setLocalBlocked(Boolean(user.isBlocked || user.status === "Blocked"));
-    setEditingSection(null);
-    setSectionForm({});
-    setIsReplacingResume(false);
-    setResumeDraftUrl("");
-    setResumeDraftName("");
-    setResumePreviewUrl("");
-    setPaymentHistory([]);
-    setPaymentHistoryLoading(activeTab === "Payment History");
-    setPaymentHistoryError("");
-    setProgramEnrollments([]);
-    setProgramEnrollmentsLoading(
-      Boolean(user.candidateId || user._id || user.id) &&
-        (activeTab === "Overview" || activeTab === "Program Enrollments")
-    );
-    setProgramEnrollmentsError("");
-    setPaidServices([]);
-    setPaidServicesLoading(Boolean(user.candidateId || user._id || user.id));
-    setPaidServicesError("");
-    setApplications(user.applications || []);
-    setApplicationsLoading(Boolean(user.candidateId || user._id || user.id));
-    setApplicationsError("");
+
+    if (candidateIdentity !== prevCandidateId) {
+      setPrevCandidateId(candidateIdentity);
+      setCandidateData(user);
+      setEditingSection(null);
+      setSectionForm({});
+      setSectionBaseline({});
+      setIsReplacingResume(false);
+      setResumeDraftUrl("");
+      setResumeDraftName("");
+      setResumePreviewUrl("");
+      setPaymentHistory([]);
+      setPaymentHistoryLoading(activeTab === "Payment History");
+      setPaymentHistoryError("");
+      setProgramEnrollments([]);
+      setProgramEnrollmentsLoading(
+        Boolean(candidateIdentity) &&
+          (activeTab === "Overview" || activeTab === "Program Enrollments")
+      );
+      setProgramEnrollmentsError("");
+      setPaidServices([]);
+      setPaidServicesLoading(Boolean(candidateIdentity));
+      setPaidServicesError("");
+      setApplications(user.applications || []);
+      setApplicationsLoading(Boolean(candidateIdentity));
+      setApplicationsError("");
+    }
   }
 
   const resolvedCandidateId =
     candidateData?.candidateId || candidateData?._id || candidateData?.id;
 
   useEffect(() => {
-    if (!user) return;
-    const idToFetch = user.candidateId || user._id || user.id;
-    if (!idToFetch) return;
+    if (!candidateIdentity) return;
 
     let cancelled = false;
-    getStudentById(idToFetch)
+    getStudentById(candidateIdentity)
       .then((res) => {
         if (cancelled) return;
         if (!res?.success) {
@@ -996,7 +1143,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [candidateIdentity]);
 
   useEffect(() => () => {
     if (resumePreviewUrl) {
@@ -1092,7 +1239,11 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
     const res = await updateStudentProfile(resolvedCandidateId, payload);
     if (!res?.success) {
-      toast.error(res?.error?.message || "Failed to update student profile");
+      const apiErrMsg =
+        res?.error?.message && res.error.message !== "No response message"
+          ? res.error.message
+          : res?.message;
+      toast.error(apiErrMsg || "Failed to update student profile");
       return false;
     }
 
@@ -1112,29 +1263,46 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     return true;
   };
 
-  const startSectionEdit = (section, initialValues) => {
+  const startSectionEdit = (section, initialValues, rawBaseline = {}) => {
     setEditingSection(section);
     setSectionForm(initialValues);
+    setSectionBaseline(rawBaseline);
   };
 
   const cancelSectionEdit = () => {
     setEditingSection(null);
     setSectionForm({});
+    setSectionBaseline({});
   };
 
   const saveSectionEdit = async () => {
-    const validationError = validateSectionForm(sectionForm);
+    const dirtyPayload = Object.entries(sectionForm).reduce((acc, [key, value]) => {
+      if (String(value ?? "") !== String(sectionBaseline[key] ?? "")) {
+        acc[key] = value;
+      }
+      return acc;
+    }, {});
+
+    if (Object.keys(dirtyPayload).length === 0) {
+      setEditingSection(null);
+      setSectionForm({});
+      setSectionBaseline({});
+      return;
+    }
+
+    const validationError = validateSectionForm(dirtyPayload);
     if (validationError) {
       toast.error(validationError);
       return;
     }
 
     setSavingSection(true);
-    const ok = await persistProfileChanges(sectionForm, sectionForm);
+    const ok = await persistProfileChanges(dirtyPayload, dirtyPayload);
     setSavingSection(false);
     if (ok) {
       setEditingSection(null);
       setSectionForm({});
+      setSectionBaseline({});
     }
   };
 
@@ -1364,9 +1532,14 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     String(candidateData.openToWork || "").trim().toLowerCase() !== "no" &&
     String(candidateData.openToWork || "").trim().toLowerCase() !== "false";
 
+  const canEditStudent = canCurrentUserEditModule("user_management");
   const isCurrentTabEditable = EDITABLE_TABS.has(activeTab);
 
   const handleEditActiveSection = () => {
+    if (!canEditStudent) {
+      toast.error("You do not have permission to edit student details");
+      return;
+    }
     const sectionKey = SECTION_TAB_KEY_MAP[activeTab];
     const initialValues = buildSectionInitialValues(activeTab, {
       candidateName,
@@ -1387,9 +1560,8 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       toast.error("Editing is not available for this section");
       return;
     }
-    startSectionEdit(sectionKey, initialValues);
+   startSectionEdit(sectionKey, initialValues, initialValues);
   };
-
   return (
     <>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-['Inter',sans-serif] animate-in fade-in duration-200">
@@ -1427,10 +1599,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       {candidateName}
                     </h3>
                     <p className="text-xs text-slate-500 font-normal mt-1">
-                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> Â· Candidate Â· {city}, {state}
+                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> Ã‚Â· Candidate Ã‚Â· {city}, {state}
                     </p>
                     <p className="text-xs text-slate-400 font-normal mt-0.5">
-                      Account created: {accountCreated} Â· Last login: {lastLogin}
+                      Account created: {accountCreated} Ã‚Â· Last login: {lastLogin}
                     </p>
 
                     {/* Status Badges */}
@@ -1464,12 +1636,8 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                   <button
                     type="button"
                     onClick={handleEditActiveSection}
-                    disabled={!isCurrentTabEditable}
-                    title={
-                      isCurrentTabEditable
-                        ? `Edit ${activeTab}`
-                        : "Select a profile section to edit"
-                    }
+                    disabled={!isCurrentTabEditable || !canEditStudent}
+                    title={getEditButtonTitle(canEditStudent, isCurrentTabEditable, activeTab)}
                     className="px-4 py-2 bg-[#0A58D0] hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-all active:scale-95 cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Pencil size={13} />
@@ -1757,6 +1925,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                     onSaveResume={handleSaveResume}
                     resumePreviewUrl={resumePreviewUrl}
                     onCloseResumePreview={handleCloseResumePreview}
+                    canEdit={canEditStudent}
                   />
                 )}
 
@@ -1893,13 +2062,13 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                                 className="hover:bg-slate-50/60"
                               >
                                 <td className="px-4 py-3 font-mono font-medium text-slate-800">
-                                  {row.transactionId || "â€”"}
+                                  {row.transactionId || "Ã¢â‚¬â€"}
                                 </td>
                                 <td className="px-4 py-3 text-slate-700">
-                                  {row.serviceName || row.enrollmentType || "â€”"}
+                                  {row.serviceName || row.enrollmentType || "Ã¢â‚¬â€"}
                                 </td>
                                 <td className="px-4 py-3 font-mono font-bold text-slate-900">
-                                  {row.formattedAmount || "â€”"}
+                                  {row.formattedAmount || "Ã¢â‚¬â€"}
                                 </td>
                                 <td className="px-4 py-3">
                                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -1907,7 +2076,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-slate-600">
-                                  {row.paymentDate || "â€”"}
+                                  {row.paymentDate || "Ã¢â‚¬â€"}
                                 </td>
                               </tr>
                             ))
