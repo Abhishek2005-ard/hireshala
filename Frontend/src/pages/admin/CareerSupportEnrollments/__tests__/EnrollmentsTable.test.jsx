@@ -41,6 +41,8 @@ const makeRows = () => [
   {
     id: 1,
     uniqueId: "UID-001",
+    enrollmentId: "UID-001",
+    studentId: "STU-001",
     name: "Alice",
     email: "alice@example.com",
     mobile: "9000000001",
@@ -52,6 +54,8 @@ const makeRows = () => [
   {
     id: 2,
     uniqueId: "UID-002",
+    enrollmentId: "UID-002",
+    studentId: "STU-002",
     name: "Bob",
     email: "bob@example.com",
     mobile: "9000000002",
@@ -90,8 +94,9 @@ describe("EnrollmentsTable", () => {
       renderTable();
       [
         "S.No.",
-        "Unique ID",
+        "Enrollment ID",
         "Name",
+        "Student ID",
         "Email ID",
         "Mobile No.",
         "Subscription Plan",
@@ -133,6 +138,25 @@ describe("EnrollmentsTable", () => {
         screen.getByText("No enrollments found matching your criteria.")
       ).toBeInTheDocument();
       expect(screen.getByTestId("pagination")).toBeInTheDocument();
+    });
+
+    it("keeps Enrollment ID blank and formats 24-hex uniqueId as HS Student ID", () => {
+      renderTable({
+        enrollments: [
+          {
+            ...makeRows()[0],
+            enrollmentId: undefined,
+            studentId: undefined,
+            uniqueId: "6b02d76841d84df9563e91ac",
+          },
+        ],
+        totalItems: 1,
+      });
+
+      const cells = within(screen.getAllByRole("row")[1]).getAllByRole("cell");
+      expect(cells[1]).toHaveTextContent("");
+      expect(cells[2]).toHaveTextContent("Alice");
+      expect(cells[3]).toHaveTextContent("HS3E91AC");
     });
 
     it("falls back to uniqueId-index key when row has no id", () => {
@@ -177,8 +201,9 @@ describe("EnrollmentsTable", () => {
   describe("sorting", () => {
     it.each([
       ["S.No.", "sNo"],
-      ["Unique ID", "uniqueId"],
+      ["Enrollment ID", "enrollmentId"],
       ["Name", "name"],
+      ["Student ID", "studentId"],
       ["Email ID", "email"],
       ["Mobile No.", "mobile"],
       ["Subscription Plan", "subscriptionPlan"],

@@ -33,6 +33,7 @@ const sampleStudentDue = {
   sNo: 1,
   uniqueId: "LPE-2026-0005",
   enrollmentId: "LPE-2026-0005",
+  studentId: "HS-STU-0005",
   name: "Kisan Sonawane",
   email: "kisansonawane700@gmail.com",
   phone: "9307342318",
@@ -411,7 +412,7 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
       />
     );
 
-    ["Unique ID", "Name", "Email", "Phone", "Job Role", "Registration Date", "Approved Date", "Payment Details", "Payment Complete Date", "Current Status"].forEach((col) => {
+    ["Enrollment ID", "Name", "Student ID", "Email", "Phone", "Job Role", "Registration Date", "Approved Date", "Payment Details", "Payment Complete Date", "Current Status"].forEach((col) => {
       const headers = screen.getAllByText(col);
       fireEvent.click(headers[headers.length - 1]);
     });

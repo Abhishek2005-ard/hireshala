@@ -1,5 +1,7 @@
 import { AVATAR_COLORS } from "./launchpadEnrollmentsData";
 
+import { resolveStudentDisplayId } from "../../StudentAccounts/utils/studentAccountUtils";
+
 export const DEFAULT_TOTAL_FEE = 120000;
 export const DEFAULT_PORTAL_FEE = 1000;
 
@@ -160,6 +162,7 @@ export const mapBackendToStudent = (item, idx = 0) => {
   const createdAt = item.createdAt ? new Date(item.createdAt) : new Date();
   const registrationDate = formatDisplayDate(createdAt);
   const uniqueId = item.enrollmentId || `HLCP${String(idx + 1).padStart(5, "0")}`;
+  const studentId = resolveStudentDisplayId(item);
 
   const totalFee = Number(item.totalFee) > 0 ? Number(item.totalFee) : DEFAULT_TOTAL_FEE;
   const rawPayments = Array.isArray(item.payments) ? item.payments : [];
@@ -255,6 +258,7 @@ export const mapBackendToStudent = (item, idx = 0) => {
     sNo: idx + 1,
     uniqueId,
     enrollmentId: item.enrollmentId || uniqueId,
+    studentId,
     applicationId:
       item.application?._id?.toString?.() ||
       (typeof item.applicationId === "object"

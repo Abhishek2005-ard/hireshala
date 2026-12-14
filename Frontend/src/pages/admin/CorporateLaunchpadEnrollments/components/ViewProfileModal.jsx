@@ -444,6 +444,11 @@ export default function ViewProfileModal({
               <h2 className="text-base font-bold text-slate-900">
                 {student.name}
               </h2>
+              {student.studentId && (
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                  {student.studentId}
+                </span>
+              )}
               <span className="text-xs font-bold text-[#1D4ED8]">
                 {student.uniqueId}
               </span>
@@ -477,7 +482,7 @@ export default function ViewProfileModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-              Unique ID
+              Enrollment ID
             </p>
             <p className="text-xs font-bold text-[#1D4ED8] mt-1">{student.uniqueId}</p>
           </div>
@@ -486,6 +491,12 @@ export default function ViewProfileModal({
               Full Name
             </p>
             <p className="text-xs font-bold text-slate-900 mt-1">{student.name}</p>
+          </div>
+          <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+              Student ID
+            </p>
+            <p className="text-xs font-bold text-slate-700 mt-1">{student.studentId || "—"}</p>
           </div>
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">

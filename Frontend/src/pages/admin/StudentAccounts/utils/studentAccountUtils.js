@@ -224,6 +224,59 @@ export const resolveUniqueId = (s = {}) => {
   return "N/A";
 };
 
+export const formatStudentIdValue = (val) => {
+  if (val === undefined || val === null) return "";
+  const str = String(val).trim();
+  if (!str || str === "N/A") return "";
+  if (/^[a-fA-F0-9]{24}$/.test(str)) {
+    return `HS${str.slice(-6).toUpperCase()}`;
+  }
+  return str;
+};
+
+/**
+ * Resolves the Student ID (`HS...` / `uniqueId` / `studentId`) from an enrollment record
+ * using the linked student/candidate/user reference, matching Student Accounts formatting.
+ */
+export const resolveStudentDisplayId = (item = {}) => {
+  if (!item || typeof item !== "object") return "";
+  const rawCandidate = item.candidate && typeof item.candidate === "object" ? item.candidate : {};
+  const rawUser = item.user && typeof item.user === "object" ? item.user : {};
+  const rawUserIdObj = item.userId && typeof item.userId === "object" ? item.userId : null;
+  const rawCandidateIdObj =
+    item.candidateId && typeof item.candidateId === "object" ? item.candidateId : null;
+
+  const explicit =
+    item.studentId ||
+    rawCandidate.studentId ||
+    rawCandidate.uniqueId ||
+    rawUser.studentId ||
+    rawUser.uniqueId ||
+    rawUserIdObj?.studentId ||
+    rawUserIdObj?.uniqueId ||
+    rawCandidateIdObj?.studentId ||
+    rawCandidateIdObj?.uniqueId ||
+    "";
+  const formattedExplicit = formatStudentIdValue(explicit);
+  if (formattedExplicit) {
+    return formattedExplicit;
+  }
+
+  const refId =
+    rawUserIdObj?._id ||
+    (typeof item.userId === "string" ? item.userId : "") ||
+    rawUser._id ||
+    rawCandidateIdObj?._id ||
+    (typeof item.candidateId === "string" ? item.candidateId : "") ||
+    rawCandidate.candidateId ||
+    rawCandidate._id ||
+    "";
+  if (refId) {
+    return `HS${String(refId).slice(-6).toUpperCase()}`;
+  }
+  return "";
+};
+
 const resolveExperienceFlag = (nestedValue, flatValue) => {
   if (nestedValue === undefined || nestedValue === null) {
     return flatValue || "No";

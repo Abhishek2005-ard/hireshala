@@ -57,6 +57,12 @@ const resolveSortValue = (candidate, key) => {
   if (key === "sNo" || key === "id") {
     return Number(candidate[key]) || 0;
   }
+  if (key === "studentId") {
+    return String(candidate.studentId || candidate.uniqueId || "").toLowerCase();
+  }
+  if (key === "enrollmentId") {
+    return String(candidate.enrollmentId || "").toLowerCase();
+  }
   const raw = candidate[key] ?? "";
   if (typeof raw === "string") {
     return raw.toLowerCase();
@@ -148,8 +154,9 @@ const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
 
   return [
     (currentPage - 1) * rowsPerPage + index + 1,
+    candidate.enrollmentId || "",
     candidate.name || "",
-    candidate.uniqueId || "",
+    candidate.studentId || candidate.uniqueId || "",
     candidate.email || "",
     candidate.mobile || candidate.phone || "",
     candidate.enrollmentDate || "",
@@ -402,8 +409,9 @@ export default function EnrollInternshipProgram() {
 
     const headers = [
       "S.No.",
+      "Enrollment ID",
       "Name",
-      "Unique ID",
+      "Student ID",
       "Email ID",
       "Mobile No.",
       "Enrollment Date",

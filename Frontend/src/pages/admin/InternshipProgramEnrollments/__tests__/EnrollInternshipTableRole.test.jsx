@@ -58,9 +58,11 @@ describe("Internship enrollments Role column", () => {
     expect(within(second).getAllByText("—").length).toBeGreaterThan(0);
   });
 
-  it("keeps the Internship Profile column as it was", () => {
+  it("keeps Enrollment ID, Name, and Student ID in the requested column order", () => {
     renderTable();
 
+    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent.trim());
+    expect(headers.slice(0, 4)).toEqual(["S.No.", "Enrollment ID", "Name", "Student ID"]);
     expect(screen.getByText("Internship Profile")).toBeInTheDocument();
     expect(screen.getByText("PREMIUM_INTERNSHIP_PROGRAM")).toBeInTheDocument();
   });
@@ -83,6 +85,22 @@ describe("Internship enrollments Role column", () => {
       <EnrollInternshipTable candidates={[]} onView={vi.fn()} onSort={vi.fn()} totalItems={0} rowsPerPage={10} />
     );
     expect(container.querySelector("tbody td").getAttribute("colspan")).toBe(String(headerCount));
+  });
+
+  it("shows sequential S.No. based on page and row index even when row.sNo is out of order", () => {
+    renderTable({
+      candidates: [
+        { ...rows[0], sNo: 9 },
+        { ...rows[1], sNo: 4 },
+      ],
+      currentPage: 2,
+      rowsPerPage: 5,
+      totalItems: 7,
+    });
+
+    const [, first, second] = screen.getAllByRole("row");
+    expect(within(first).getAllByRole("cell")[0]).toHaveTextContent("6");
+    expect(within(second).getAllByRole("cell")[0]).toHaveTextContent("7");
   });
 
   it("shows the role in the candidate detail view", () => {
