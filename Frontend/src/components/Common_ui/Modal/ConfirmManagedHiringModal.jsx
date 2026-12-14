@@ -1,4 +1,6 @@
 import PaymentApprovalModal from "./PaymentApprovalModal";
+import ProfileIncompleteModal from "./ProfileIncompleteModal";
+import { usePurchaseProfileGate } from "../../../hooks/usePurchaseProfileGate";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -94,8 +96,15 @@ export default function ConfirmManagedHiringModal({
   const [pendingVerification, setPendingVerification] = useState(null); // checkout result still to be verified
   const isMountedRef = useRef(true);
   const isBusyRef = useRef(false);
+  const {
+    isProfileModalOpen,
+    isCheckingProfile,
+    closeProfileModal,
+    ensureProfileComplete,
+    handleProfileGateError,
+  } = usePurchaseProfileGate();
 
-  const isBusy = isSubmitting || isVerifying;
+  const isBusy = isSubmitting || isVerifying || isCheckingProfile;
 
   const targetId = opportunity?._id || opportunity?.id || null;
   const targetType = opportunityTypeProp || (looksLikeInternship(opportunity) ? "INTERNSHIP" : "JOB");
@@ -327,6 +336,9 @@ export default function ConfirmManagedHiringModal({
       return;
     }
 
+    const gateResult = await ensureProfileComplete();
+    if (!gateResult.allowed) return;
+
     setIsSubmitting(true);
     try {
       let order = forceNewOrder ? null : activeOrder;
@@ -338,6 +350,10 @@ export default function ConfirmManagedHiringModal({
         order = orderResult?.data?.data || orderResult?.data;
 
         if (!orderResult.success || !order?.id) {
+          if (handleProfileGateError(orderResult)) {
+            setIsSubmitting(false);
+            return;
+          }
           toast.error(orderResult?.message || "Could not start the payment. Please try again.");
           void loadQuote();
           setIsSubmitting(false);
@@ -412,14 +428,22 @@ export default function ConfirmManagedHiringModal({
         setShowApprovalModal(true);
       }
     } catch (err) {
-      console.error("Payment gateway initiation error:", err);
       setIsSubmitting(false);
+      if (handleProfileGateError(err)) {
+        return;
+      }
+      console.error("Payment gateway initiation error:", err);
       setShowApprovalModal(true);
     }
   };
 
   const handleApprovePayment = async () => {
     if (isBusyRef.current) return;
+    const gateResult = await ensureProfileComplete();
+    if (!gateResult.allowed) {
+      setShowApprovalModal(false);
+      return;
+    }
     setIsSubmitting(true);
     try {
       let order = activeOrder;
@@ -428,6 +452,11 @@ export default function ConfirmManagedHiringModal({
           opportunityType: targetType,
           opportunityId: targetId,
         });
+        if (!orderResult?.success && handleProfileGateError(orderResult)) {
+          setIsSubmitting(false);
+          setShowApprovalModal(false);
+          return;
+        }
         order = orderResult?.data?.data || orderResult?.data;
       }
 
@@ -448,6 +477,11 @@ export default function ConfirmManagedHiringModal({
       setShowApprovalModal(false);
       await verifyCheckoutResult(simulatedResult);
     } catch (err) {
+      if (handleProfileGateError(err)) {
+        setIsSubmitting(false);
+        setShowApprovalModal(false);
+        return;
+      }
       console.error("Payment approval error:", err);
       toast.error("Something went wrong while confirming payment. Please try again.");
       setIsSubmitting(false);
@@ -780,6 +814,10 @@ export default function ConfirmManagedHiringModal({
         onConfirmPayment={handleApprovePayment}
         isSubmitting={isBusy}
         cancelLabel="No, Try Again"
+      />
+      <ProfileIncompleteModal
+        isOpen={isProfileModalOpen}
+        onClose={closeProfileModal}
       />
     </div>
   );

@@ -1,9 +1,11 @@
 import PaymentApprovalModal from "../../../../../components/Common_ui/Modal/PaymentApprovalModal";
+import ProfileIncompleteModal from "../../../../../components/Common_ui/Modal/ProfileIncompleteModal";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {Loader2} from "lucide-react"
 import toast from "react-hot-toast";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
+import { usePurchaseProfileGate } from "../../../../../hooks/usePurchaseProfileGate";
 import { loadRazorpay, dismissRazorpayCheckout, shouldUseApprovalBypass } from "../../../../../utils/helper/loadRazorpay";
 import {
   createCareerLaunchpadOrder,
@@ -81,6 +83,13 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   const { profile, isLoading: isProfileLoading } = useCandidateProfile({
     enabled: isOpen,
   });
+  const {
+    isProfileModalOpen,
+    isCheckingProfile,
+    closeProfileModal,
+    ensureProfileComplete,
+    handleProfileGateError,
+  } = usePurchaseProfileGate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
@@ -148,14 +157,14 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === "Escape" && isOpen && !isSubmitting) {
+      if (event.key === "Escape" && isOpen && !isSubmitting && !isProfileModalOpen) {
         onClose();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
+  }, [isOpen, isSubmitting, isProfileModalOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -220,6 +229,10 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
       const order = paymentResp?.data?.data || paymentResp?.data;
 
       if (!paymentResp?.data?.success && !order?.id) {
+        if (handleProfileGateError(paymentResp)) {
+          setIsSubmitting(false);
+          return;
+        }
         throw new Error(
           paymentResp?.data?.message || "Could not start the payment. Please try again."
         );
@@ -289,8 +302,11 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         setShowPaymentConfirm(true);
       }
     } catch (error) {
-      console.error("Corporate Launchpad payment error:", error);
       setIsSubmitting(false);
+      if (handleProfileGateError(error)) {
+        return;
+      }
+      console.error("Corporate Launchpad payment error:", error);
 
       if (isPricingError(error)) {
         setQuote(null);
@@ -306,7 +322,8 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     }
   };
 
-  const handleProceed = () => {
+  const handleProceed = async () => {
+    if (isSubmitting || isCheckingProfile) return;
     if (!validateForm()) return;
     if (!isPricingReady) {
       toast.error(
@@ -314,6 +331,8 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
       );
       return;
     }
+    const gateResult = await ensureProfileComplete();
+    if (!gateResult.allowed) return;
     void handlePayment();
   };
 
@@ -354,7 +373,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   };
 
   const handleConfirmPaymentYes = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || isCheckingProfile) return;
+    const gateResult = await ensureProfileComplete();
+    if (!gateResult.allowed) {
+      setShowPaymentConfirm(false);
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -364,6 +388,11 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         profile: form.profile,
         candidateType: form.candidateType,
       });
+        if (!paymentResp?.data?.success && handleProfileGateError(paymentResp)) {
+          setShowPaymentConfirm(false);
+          setIsSubmitting(false);
+          return;
+        }
         order = paymentResp?.data?.data || paymentResp?.data;
       }
 
@@ -373,6 +402,11 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         razorpay_signature: "simulated_signature",
       });
     } catch (error) {
+      if (handleProfileGateError(error)) {
+        setShowPaymentConfirm(false);
+        setIsSubmitting(false);
+        return;
+      }
       console.error("Corporate Launchpad payment error:", error);
       toast.error("Could not process payment verification.");
       setIsSubmitting(false);
@@ -643,7 +677,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
             <button
               type="button"
               onClick={handleProceed}
-              disabled={isSubmitting || !isPricingReady}
+              disabled={isSubmitting || isCheckingProfile || !isPricingReady}
               className="px-6 py-2.5 rounded-xl bg-[#083D9B] hover:bg-[#062f7a] text-white font-bold text-xs sm:text-sm shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-2"
             >
               {isSubmitting ? (
@@ -672,6 +706,11 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
           subtitle="HireShala Corporate Launchpad"
           onConfirmPayment={handleConfirmPaymentYes}
           isSubmitting={isSubmitting}
+        />
+
+        <ProfileIncompleteModal
+          isOpen={isProfileModalOpen}
+          onClose={closeProfileModal}
         />
       </dialog>
 
