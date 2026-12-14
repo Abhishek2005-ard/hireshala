@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 // import {
 //   INITIAL_COLLEGE_STATS,
 //   INITIAL_COLLEGE_ENQUIRIES,
@@ -315,6 +317,10 @@ const handleRowsPerPageChange = useCallback((newSize) => {
 
   // CSV Export
   const handleExportCSV = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     if (!filteredEnquiries.length) return;
 
     const headers = [

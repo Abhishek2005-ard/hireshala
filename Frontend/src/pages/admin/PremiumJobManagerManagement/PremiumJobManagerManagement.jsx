@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { Plus, RotateCcw, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { AdminPageHeader, exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 
 import managerManagementService from "../../../services/admin/managerManagementService";
 import ManagerStatsCards from "./components/ManagerStatsCards";
@@ -245,8 +246,12 @@ export default function ManagerControl() {
   }, [fetchData]);
 
   const handleExportManagers = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     if (!managers.length) {
-      toast.error("No manager accounts to export");
+      toast.error("No managers to export");
       return;
     }
     const headers = ["S.No", "Manager ID", "Full Name", "Email", "Mobile", "Status", "Assigned HRs", "Created Date"];
@@ -265,8 +270,12 @@ export default function ManagerControl() {
   }, [managers]);
 
   const handleExportHrs = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     if (!hrAccounts.length) {
-      toast.error("No HR accounts to export");
+      toast.error("No HR Recruiters to export");
       return;
     }
     const headers = ["S.No", "HR ID", "Recruiter Name", "Company Name", "Email", "Assigned Manager", "Jobs Posted", "Status"];

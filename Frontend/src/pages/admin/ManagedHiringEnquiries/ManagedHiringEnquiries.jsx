@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import {
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
@@ -563,6 +564,10 @@ export default function CompanyEnquiries() {
   );
 
   const handleExportCSV = useCallback(async () => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     setIsExporting(true);
 
     try {

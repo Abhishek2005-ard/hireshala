@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import EnquiryStats from './EnquiryStats.jsx';
 import EnquiryToolbar from './EnquiryToolbar.jsx';
 import EnquiryTable from './EnquiryTable.jsx';
 import { AdminPageHeader, CommonPagination, exportToCsv } from '../common';
+import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
 import EnquiryModal from './EnquiryModal.jsx';
 
 export default function EnquiryModule({
@@ -125,6 +127,10 @@ export default function EnquiryModule({
   };
 
   const handleExport = () => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     const headers = [
       'S.No.',
       'Unique ID',
