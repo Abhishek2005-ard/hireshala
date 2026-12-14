@@ -30,24 +30,24 @@ const OpportunityNoticeBanner = ({
   return (
     <section
       data-testid={testId}
-      className="w-full rounded-xl border border-rose-200 border-l-4 border-l-rose-500 bg-rose-50/75 px-4 py-3.5 sm:px-5 shadow-2xs space-y-2.5"
+      className="w-full rounded-lg border border-rose-400 bg-gradient-to-r from-rose-50/90 via-rose-50/45 to-white px-4 py-4 sm:px-5 shadow-xs space-y-3"
     >
-      <div className="flex items-start gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-600 shadow-2xs">
-          {Icon && <Icon className="size-5" strokeWidth={1.8} />}
+      <div className="flex items-start gap-3.5">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-100/80 text-rose-600 ring-1 ring-inset ring-rose-300">
+          {Icon && <Icon className="size-4" strokeWidth={2} />}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm sm:text-base font-semibold text-rose-900 leading-5">
+            <h2 className="text-sm font-semibold text-slate-900 leading-5">
               {items.length === 1
                 ? singularHeading
                 : pluralHeading(items.length)}
             </h2>
-            <span className="inline-flex items-center rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+            <span className="inline-flex items-center rounded-full border border-rose-300 bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-rose-700">
               {badgeLabel}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-rose-800/90 mt-0.5">
+          <p className="text-xs text-slate-600 mt-0.5">
             {description}
           </p>
         </div>
@@ -56,13 +56,13 @@ const OpportunityNoticeBanner = ({
           onClick={() => setDismissedSignature(signature)}
           aria-label="Close banner"
           title="Hide banner"
-          className="shrink-0 rounded-lg p-1.5 text-rose-600 hover:bg-rose-100 hover:text-rose-800 transition-colors cursor-pointer"
+          className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-100/60 hover:text-slate-700 transition-colors cursor-pointer"
         >
           <X size={16} />
         </button>
       </div>
 
-      <ul className="space-y-2 pl-0 sm:pl-[52px]">
+      <ul className="space-y-2 pl-0 sm:pl-[50px]">
         {items.map((item) => {
           const itemId = item.id || item._id;
           const title = item.jobTitle || item.title || "Untitled Opportunity";
@@ -77,27 +77,30 @@ const OpportunityNoticeBanner = ({
           return (
             <li
               key={itemId || title}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-rose-200/80 bg-white/90 px-3 py-2 text-xs text-slate-700"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-rose-300 bg-white/95 px-4 py-2.5 shadow-2xs"
             >
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-slate-900">{title}</span>
-                  <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
+                  <span className="text-[13px] font-semibold text-slate-900 truncate">
+                    {title}
+                  </span>
+                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
                     {typeLabel}
                   </span>
                 </div>
-                <p className="mt-0.5 text-rose-700">
-                  <span className="font-semibold">Reason:</span> {reason}
+                <p className="mt-1 pl-3.5 text-xs text-slate-600">
+                  <span className="font-medium text-slate-400">Reason:</span> {reason}
                 </p>
               </div>
               {onViewItem && (
                 <button
                   type="button"
                   onClick={() => onViewItem(item)}
-                  className="inline-flex items-center gap-1 self-start sm:self-center shrink-0 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                  className="group inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 rounded-md border border-rose-300 bg-rose-50/70 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100/80 transition-colors cursor-pointer"
                 >
                   <span>View Post</span>
-                  <ArrowRight size={12} />
+                  <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
                 </button>
               )}
             </li>

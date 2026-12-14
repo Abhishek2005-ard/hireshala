@@ -109,7 +109,7 @@ const RaiseNewTicket = ({ onTicketCreated }) => {
             hour12: true,
           }),
 
-      email: ticket?.email || "",
+      email: ticket?.email || ticket?.recruiterEmail || "",
       
     };
    

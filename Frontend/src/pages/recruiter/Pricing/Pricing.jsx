@@ -4,10 +4,23 @@ import { useNavigate } from "react-router-dom";
 import { getRecruiterPlans, getRecruiterQuota } from "../../../services/recuriter/recruiter-profile";
 import useProgramPricing from "../../../hooks/useProgramPricing";
 
+const QUOTA_CACHE_KEY = "hireshala_recruiter_quota_cache";
+
+const readCachedQuota = () => {
+  try {
+    const raw = sessionStorage.getItem(QUOTA_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export default function Pricing() {
   const navigate = useNavigate();
-  const [currentPlan, setCurrentPlan] = useState("Free");
-  const [quota, setQuota] = useState(null);
+  const [cachedQuota] = useState(readCachedQuota);
+  const [currentPlan, setCurrentPlan] = useState(() => cachedQuota?.currentPlan || "Free");
+  const [quota, setQuota] = useState(cachedQuota);
+  const [planLoading, setPlanLoading] = useState(true);
   const [serverPlans, setServerPlans] = useState([]);
   const { freeJobPost, paidJobPost } = useProgramPricing();
 
@@ -37,7 +50,11 @@ export default function Pricing() {
   }
   const formattedStarterPrice = `₹${starterPrice.toLocaleString("en-IN")}`;
   const starterDuration = paidJobPost?.visibilityDuration ?? starterServerPlan?.visibilityDays ?? 30;
-  const starterApps = String(paidJobPost?.applicationsPerJob ?? starterServerPlan?.applicationsPerPost ?? "Unlimited");
+  const isStarterUnlimited =
+    String(paidJobPost?.applicationCapacity || "").trim().toLowerCase() === "unlimited";
+  const starterApps = isStarterUnlimited
+    ? "Unlimited"
+    : String(paidJobPost?.applicationsPerJob ?? starterServerPlan?.applicationsPerPost ?? "Unlimited");
 
   const freeFeatures = useMemo(
     () => [
@@ -206,8 +223,14 @@ export default function Pricing() {
         if (q) {
           setQuota(q);
           if (q.currentPlan) setCurrentPlan(q.currentPlan);
+          try {
+            sessionStorage.setItem(QUOTA_CACHE_KEY, JSON.stringify(q));
+          } catch {
+            // Ignore storage errors
+          }
         }
       }
+      setPlanLoading(false);
     });
     return () => {
       isMounted = false;
@@ -227,11 +250,17 @@ export default function Pricing() {
           </p>
         </div>
         <div className="bg-white border border-slate-200/80 rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs self-start sm:self-center">
-          Current Plan: <span className="font-bold text-slate-900">{displayedCurrentPlan}</span>
-          {quota && quota.remaining !== undefined && (
-            <span className="text-slate-500 font-normal ml-1.5">
-              ({quota.remaining} of {quota.total ?? freePostsCount} {isCustomPlan ? "custom credits" : "free posts"} left)
-            </span>
+          {planLoading && !quota ? (
+            <span className="text-slate-400">Loading plan...</span>
+          ) : (
+            <>
+              Current Plan: <span className="font-bold text-slate-900">{displayedCurrentPlan}</span>
+              {quota && quota.remaining !== undefined && (
+                <span className="text-slate-500 font-normal ml-1.5">
+                  ({quota.remaining} of {quota.total ?? freePostsCount} {isCustomPlan ? "custom credits" : "free posts"} left)
+                </span>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -243,7 +272,7 @@ export default function Pricing() {
           <div>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
-                {isCustomPlan ? "Custom Plan" : "Free"}
+                {planLoading && !quota ? "Loading..." : isCustomPlan ? "Custom Plan" : "Free"}
               </h3>
               {isFreeDisabled ? (
                 <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
@@ -386,9 +415,9 @@ export default function Pricing() {
         {/* Comparison Table Card */}
         <div className="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
           {/* Table Header Row */}
-          <div className="grid grid-cols-12 py-3 px-5 sm:px-6 bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold text-slate-400 tracking-wider uppercase">
-            <div className="col-span-6 text-left">FEATURE</div>
-            <div className="col-span-3 text-left">FREE</div>
+          <div className="grid grid-cols-12 gap-x-4 sm:gap-x-6 items-center py-3 px-5 sm:px-6 bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold text-slate-400 tracking-wider uppercase">
+            <div className="col-span-5 text-left">FEATURE</div>
+            <div className="col-span-4 text-left">FREE</div>
             <div className="col-span-3 text-left">STARTER</div>
           </div>
 
@@ -397,18 +426,18 @@ export default function Pricing() {
             {comparisonRows.map((row, index) => (
               <div
                 key={index}
-                className="grid grid-cols-12 py-3 px-5 sm:px-6 items-center hover:bg-slate-50/40 transition-colors"
+                className="grid grid-cols-12 gap-x-4 sm:gap-x-6 py-3 px-5 sm:px-6 items-center hover:bg-slate-50/40 transition-colors"
               >
                 {/* Feature Name */}
-                <div className="col-span-6 text-slate-700 font-medium text-xs">
+                <div className="col-span-5 flex items-center text-slate-700 font-medium text-xs leading-5">
                   {row.feature}
                 </div>
 
                 {/* Free Value */}
-                <div className="col-span-3 text-left text-xs">
+                <div className="col-span-4 flex items-center text-left text-xs leading-5">
                   {row.freeType === "check" ? (
-                    <div className="flex items-center gap-1.5 text-emerald-600 font-semibold">
-                      <Check size={14} strokeWidth={2.5} />
+                    <div className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
+                      <Check size={14} strokeWidth={2.5} className="shrink-0" />
                       <span>{row.free}</span>
                     </div>
                   ) : (
@@ -417,10 +446,10 @@ export default function Pricing() {
                 </div>
 
                 {/* Starter Value */}
-                <div className="col-span-3 text-left text-xs">
+                <div className="col-span-3 flex items-center text-left text-xs leading-5">
                   {row.starterType === "check" ? (
-                    <div className="flex items-center gap-1.5 text-emerald-600 font-semibold">
-                      <Check size={14} strokeWidth={2.5} />
+                    <div className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
+                      <Check size={14} strokeWidth={2.5} className="shrink-0" />
                       <span>{row.starter}</span>
                     </div>
                   ) : (

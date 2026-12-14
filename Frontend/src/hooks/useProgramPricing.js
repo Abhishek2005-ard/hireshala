@@ -143,6 +143,8 @@ export default function useProgramPricing() {
   const corporateLaunchpad = programs["CAREER_LAUNCHPAD"] || null;
   const careerSupport = programs["CAREER_GUIDANCE"] || null;
   const premiumOpportunity = programs["PREMIUM_OPPORTUNITY"] || null;
+  const freeJobPost = programs["FREE_JOB_POST"] || null;
+  const paidJobPost = programs["JOB_POSTING"] || programs["PAID_JOB_POST"] || null;
 
   return {
     programs,
@@ -150,6 +152,8 @@ export default function useProgramPricing() {
     corporateLaunchpad,
     careerSupport,
     premiumOpportunity,
+    freeJobPost,
+    paidJobPost,
     loading,
     refresh: () => fetchProgramPricingData(true),
   };
