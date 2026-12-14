@@ -6,7 +6,7 @@ import {
   getDirectoryCompanies as fetchDirectoryCompaniesApi,
   getNotListedCompanies as fetchNotListedCompaniesApi,
   promoteCompany as promoteCompanyApi,
-  deleteCompany as deleteCompanyApi,
+  updateCompanyDirectoryVisibility as updateCompanyDirectoryVisibilityApi,
   getWebsiteLogos as fetchWebsiteLogosApi,
   createWebsiteLogo as createWebsiteLogoApi,
   updateWebsiteLogo as updateWebsiteLogoApi,
@@ -366,20 +366,27 @@ export default function CompanyLogoManagement() {
   const [selectedNotListedForAdd, setSelectedNotListedForAdd] = useState(null);
   const [editingDirectoryCompany, setEditingDirectoryCompany] = useState(null);
 
-  const handleDeleteNotListed = async (company) => {
-    const compId = company._id || company.id;
-    if (!compId) return;
+  const removeCompanyFromList = async (company) => {
+    const compId = company?._id || company?.id;
+    if (!compId) return false;
     try {
-      const res = await deleteCompanyApi(compId);
+      const res = await updateCompanyDirectoryVisibilityApi(compId, false);
       if (res.success) {
-        toast.success("Pending company deleted successfully");
-        await loadNotListedCompanies();
-      } else {
-        toast.error(res.message || res.error?.message || "Failed to delete company");
+        toast.success("Company removed from list successfully");
+        await Promise.all([loadNotListedCompanies(), loadDirectoryCompanies()]);
+        return true;
       }
+      toast.error(res.message || res.error?.message || "Failed to remove company from list");
+      return false;
     } catch (err) {
-      toast.error(err.message || "Failed to delete company");
+      toast.error(err.message || "Failed to remove company from list");
+      return false;
     }
+  };
+
+  // Remove a pending company from Not Listed without deleting linked company/job records
+  const handleDeleteNotListed = async (company) => {
+    await removeCompanyFromList(company);
   };
 
   // Open modal when "Add to List" is clicked in Not Listed table (opens Add Directory modal prefilled)
@@ -455,23 +462,13 @@ export default function CompanyLogoManagement() {
     }
   };
 
-  // Delete company from inside the modal
+  // Remove company from list from inside the view modal
   const handleDeleteFromModal = async (companyData) => {
-    const compId = companyData._id || companyData.id;
-    if (!compId) return;
-    try {
-      const res = await deleteCompanyApi(compId);
-      if (res.success) {
-        toast.success("Company deleted successfully");
-        await Promise.all([loadNotListedCompanies(), loadDirectoryCompanies()]);
-        setIsViewModalOpen(false);
-        setViewingCompany(null);
-        setIsModalFromNotListed(false);
-      } else {
-        toast.error(res.message || res.error?.message || "Failed to delete company");
-      }
-    } catch (err) {
-      toast.error(err.message || "Failed to delete company");
+    const removed = await removeCompanyFromList(companyData);
+    if (removed) {
+      setIsViewModalOpen(false);
+      setViewingCompany(null);
+      setIsModalFromNotListed(false);
     }
   };
 
