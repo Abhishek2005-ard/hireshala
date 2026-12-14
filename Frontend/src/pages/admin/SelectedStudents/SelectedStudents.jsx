@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import LoadErrorBanner from "../../../components/admin/common/LoadErrorBanner";
 import SelectionTrackerKpiCards from "./components/SelectionTrackerKpiCards";
 import SelectionTrackerTabs from "./components/SelectionTrackerTabs";
@@ -232,6 +233,10 @@ export default function SelectionTracker() {
   };
 
   const handleExportFiltered = useCallback(async () => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     try {
       const result = await getSelectedStudents({ ...apiParams, all: true });
       if (!result?.success) {

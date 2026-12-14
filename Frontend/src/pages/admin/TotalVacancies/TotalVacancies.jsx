@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { getAdminVacancies, getAdminVacanciesSummary } from "../../../services/admin/admin-vacancies";
 import VacancyStatsCards from "./components/VacancyStatsCards";
 import VacancyFilters from "./components/VacancyFilters";
@@ -339,6 +340,10 @@ export default function TotalVacancies() {
   }, []);
 
   const handleExportReport = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     const headers = [
       "S. No.",
       "Job ID",
@@ -380,7 +385,6 @@ export default function TotalVacancies() {
     ]);
 
     exportToCsv("total_vacancies_report", headers, rows);
-    toast.success("Total vacancies report exported successfully");
   }, [filteredVacancies]);
 
   return (

@@ -15,6 +15,7 @@ import {
   saveStoredHrAccounts,
 } from "../../../utils/helper/managedHiringAccounts";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import API from "../../../utils/api";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
@@ -267,6 +268,10 @@ export default function ManagedHiring() {
   const handleExportHrData = useCallback(
     (dataToExport = hrAccounts) => {
       try {
+        if (!canCurrentUserExportCsv()) {
+          toast.error("Export CSV is not permitted for your account");
+          return;
+        }
         const headers = [
           "ID",
           "HR Name",
@@ -309,6 +314,10 @@ export default function ManagedHiring() {
   const handleExportPaidActivity = useCallback(
     (dataToExport = paidActivity) => {
       try {
+        if (!canCurrentUserExportCsv()) {
+          toast.error("Export CSV is not permitted for your account");
+          return;
+        }
         const headers = [
           "S.No",
           "Transaction ID",

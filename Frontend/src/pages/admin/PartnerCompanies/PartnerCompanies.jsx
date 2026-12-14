@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import {
   getDirectoryCompanies as fetchDirectoryCompaniesApi,
   getNotListedCompanies as fetchNotListedCompaniesApi,
@@ -587,6 +588,10 @@ export default function CompanyLogoManagement() {
   };
 
   const handleExportWebsiteLogos = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     if (!filteredCompanies.length) {
       toast.error("No website company logos to export");
       return;
@@ -604,6 +609,10 @@ export default function CompanyLogoManagement() {
   }, [filteredCompanies]);
 
   const handleExportDirectory = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     if (!filteredDirectoryCompanies.length) {
       toast.error("No directory companies to export");
       return;

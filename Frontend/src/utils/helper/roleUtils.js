@@ -11,12 +11,14 @@ export const normalizeRole = (role) =>
 /**
  * Returns true if the logged-in user is permitted to export CSVs.
  * Admins/super-admins are always allowed; sub-admins require `user.canExportCsv`.
+ * Non-admin roles (e.g. recruiter on other portals) are not affected here.
  */
 export const canCurrentUserExportCsv = () => {
   if (typeof window === "undefined" || typeof localStorage === "undefined") {
     return true;
   }
   const role = normalizeRole(localStorage.getItem("userRole"));
+  // Only sub-admins are restricted by canExportCsv; admins and others keep existing behavior.
   if (role !== "subadmin") {
     return true;
   }
