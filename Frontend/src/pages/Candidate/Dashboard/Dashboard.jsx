@@ -136,6 +136,7 @@ function CardCarouselSection({
             ))}
           </div>
         </>
+      )}
     </section>
   );
 }
@@ -235,6 +236,7 @@ export default function StudentPostLoginDashboard() {
         <p role="status" className="w-full text-sm text-slate-600">
           Profile completion is unavailable.
         </p>
+      )}
 
       {/* Separate Full-Width Stretched Container for Complete Your Profile Card */}
 {/* <div className={`w-full mb-6 ${isProfileComplete ? "order-last mt-6" : ""}`}>
@@ -286,15 +288,7 @@ export default function StudentPostLoginDashboard() {
         />
       </div>
 
-       {/* Separate Full-Width Stretched Container for Complete Your Profile Card */}
-       {isProfileComplete &&
-         completionPercentage !== null &&
-<div className={`w-full mb-6 ${isProfileComplete ? "order-last mt-6" : ""}`}>
-  <ProfileCompletionCard
-    percentage={completionPercentage}
-    dashboardData={dashboardData}
-  />
-</div>
+ 
     </div>
   );
 }
