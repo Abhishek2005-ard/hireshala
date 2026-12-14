@@ -1,6 +1,20 @@
-import { ChevronsUpDown } from "lucide-react";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
+import { SortableHeaderCell } from "../../../../components/admin/common/SortableTableHeader";
+
+const SORTABLE_COLUMNS = [
+  { key: "sNo", label: "S.No." },
+  { key: "enrollmentId", label: "Enrollment ID" },
+  { key: "name", label: "Name" },
+  { key: "studentId", label: "Student ID" },
+  { key: "email", label: "Email ID" },
+  { key: "mobile", label: "Mobile No." },
+  { key: "enrollmentDate", label: "Enrollment Date" },
+  { key: "timeCycle", label: "Time Cycle" },
+  { key: "internshipProfile", label: "Internship Profile" },
+  { key: "selectedProfile", label: "Role" },
+  { key: "status", label: "Status" },
+];
 
 const STATUS_BADGE_MAP = {
   SELECTED: {
@@ -58,10 +72,6 @@ export default function EnrollInternshipTable({
   isLoading = false,
 }) {
   const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
-
-  const getSortIcon = () => (
-    <ChevronsUpDown size={12} className="text-slate-400 shrink-0" />
-  );
 
   const getStatusBadge = (status) => {
     const key = String(status || "").toUpperCase();
@@ -206,115 +216,14 @@ export default function EnrollInternshipTable({
         <table className="w-full text-left border-collapse min-w-[1300px]">
           <thead>
             <tr className="bg-[#FAFBFD] border-b border-slate-200/70 text-[11px] font-medium text-slate-400 select-none">
-              <th
-                onClick={() => onSort("sNo")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>S.No.</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("enrollmentId")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Enrollment ID</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("name")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Name</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("studentId")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Student ID</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("email")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Email ID</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("mobile")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Mobile No.</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("enrollmentDate")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Enrollment Date</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("timeCycle")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Time Cycle</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("internshipProfile")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Internship Profile</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("selectedProfile")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Role</span>
-                  {getSortIcon()}
-                </div>
-              </th>
-
-              <th
-                onClick={() => onSort("status")}
-                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Status</span>
-                  {getSortIcon()}
-                </div>
-              </th>
+              {SORTABLE_COLUMNS.map((col) => (
+                <SortableHeaderCell
+                  key={col.key}
+                  label={col.label}
+                  sortKey={col.key}
+                  onSort={onSort}
+                />
+              ))}
 
               {/* FIXED / STICKY ACTION COLUMN */}
               <th className="py-3.5 px-4 text-center whitespace-nowrap sticky right-0 z-20 bg-[#FAFBFD] shadow-[-6px_0_12px_rgba(0,0,0,0.03)]">
