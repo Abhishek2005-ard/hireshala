@@ -608,12 +608,32 @@ const StudentAccountStatus = () => {
   // Update candidate profile changes
   const handleUpdateUser = useCallback((updatedUser) => {
     if (!updatedUser) return;
+    const updatedKeys = [
+      updatedUser.candidateId,
+      updatedUser._id,
+      updatedUser.id,
+      updatedUser.uniqueId,
+    ]
+      .filter(Boolean)
+      .map(String);
+
     setUsers((prev) =>
-      prev.map((u) =>
-        u.id === updatedUser.id || u.uniqueId === updatedUser.uniqueId
-          ? { ...u, ...updatedUser }
-          : u
-      )
+      prev.map((u) => {
+        const rowKeys = [u.candidateId, u._id, u.id, u.uniqueId]
+          .filter(Boolean)
+          .map(String);
+        const isMatch = updatedKeys.some((key) => rowKeys.includes(key));
+        if (!isMatch) return u;
+        return {
+          ...u,
+          ...updatedUser,
+          id: u.id ?? updatedUser.id,
+          profilePercentage:
+            updatedUser.profileCompletionPercentage ??
+            updatedUser.profilePercentage ??
+            u.profilePercentage,
+        };
+      })
     );
   }, []);
 
