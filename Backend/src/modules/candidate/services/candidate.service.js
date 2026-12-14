@@ -4,12 +4,30 @@ import ApiError from "../../../utils/apiError.util.js";
 import { calculateProfileCompletion } from "../helper/profileCompletion.helper.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { ROLES } from "../../../constants/roles.constant.js";
+import { sendWelcomeEmail } from "../../../services/email.service.js";
+import logger from "../../../config/logger.config.js";
 import {
   assertSafeExternalUrl,
   extractGoogleDriveFileInfo,
   isGoogleDriveHost,
   verifyGoogleDriveResumeAccessible,
 } from "../../../utils/resumeUrl.util.js";
+
+const sendSignupWelcomeEmail = async (user, firstName, lastName) => {
+  try {
+    const name = [firstName, lastName]
+      .filter((part) => typeof part === "string")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ");
+    await sendWelcomeEmail(user.email, name);
+  } catch (error) {
+    logger.error("Failed to send student welcome email", {
+      userId: String(user._id),
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
 
 // Register Candidate
 const registerCandidate = async (data) => {
@@ -40,6 +58,7 @@ const registerCandidate = async (data) => {
       lastName,
     });
 
+    await sendSignupWelcomeEmail(existingUser, firstName, lastName);
     await createWelcomeNotification(existingUser, {
       source: "candidate-signup",
     });
@@ -69,6 +88,7 @@ const registerCandidate = async (data) => {
     lastName,
   });
 
+  await sendSignupWelcomeEmail(createdUser, firstName, lastName);
   await createWelcomeNotification(createdUser, {
     source: "candidate-signup",
   });
