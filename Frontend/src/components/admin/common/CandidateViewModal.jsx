@@ -1,4 +1,4 @@
-﻿import { memo, useState, useEffect, useRef } from "react";
+import { memo, useState, useEffect, useRef } from "react";
 import { X, ExternalLink, Pencil, UploadCloud, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -9,9 +9,10 @@ import {
   getStudentPaymentHistory,
 } from "../../../services/admin/candidate-management";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
+import { normalizePercentage } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
 
 const formatInrAmount = (amount) =>
-  `\u20B9${Number(amount || 0).toLocaleString("en-IN")}`;
+  `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 
 const formatYesNoFlag = (flag, fallback) => {
   if (flag === undefined) return fallback;
@@ -48,12 +49,38 @@ const formatDob = (dateOfBirth, fallbackDob) => {
 const getCandidateIdentity = (record) =>
   String(record?.candidateId || record?._id || record?.id || "");
 
-const normalizeSchoolRangeValue = (value, fallback) => {
-  if (!value || value === "N/A") return fallback;
-  if (value === "Above 60%" || value === "Below 60%") return value;
-  const numeric = Number.parseFloat(String(value).replace("%", ""));
-  if (Number.isNaN(numeric)) return fallback;
-  return numeric >= 60 ? "Above 60%" : "Below 60%";
+const resolveNormalizedPercentage = (value, fallback) => {
+  const normalized = normalizePercentage(value);
+  return normalized === "N/A" ? fallback : normalized;
+};
+
+const pickSectionField = (sectionObj, key, fallbackValue, emptyValue = "N/A") => {
+  if (!sectionObj || typeof sectionObj !== "object" || !(key in sectionObj)) {
+    return fallbackValue;
+  }
+  const val = sectionObj[key];
+  return val !== undefined && val !== null && val !== "" ? val : emptyValue;
+};
+
+const pickArrayField = (hasSection, arr, fallbackValue) => {
+  if (hasSection && Array.isArray(arr)) {
+    return arr.join(", ") || "N/A";
+  }
+  return joinArrayField(arr, fallbackValue);
+};
+
+const pickDobField = (personal, fallbackDob) => {
+  if (personal && typeof personal === "object" && personal.dateOfBirth === undefined) {
+    return fallbackDob;
+  }
+  return formatDob(personal?.dateOfBirth, fallbackDob);
+};
+
+const pickBirthplaceState = (permanentState, currentState, profileBirthplace, fallback) => {
+  if (permanentState !== undefined) {
+    return permanentState || currentState || "N/A";
+  }
+  return profileBirthplace ?? fallback;
 };
 
 const resolveSelectInitialValue = (rawValue, options = [], defaultValue = "") => {
@@ -110,8 +137,6 @@ function normalizeProfileResponse(profile, fallback = {}) {
   const schoolEd = profile.academics?.schoolEducation;
   const currentAddr = profile.personal?.currentAddress;
   const permanentState = profile.personal?.permanentAddress?.address?.state;
-  const hasPersonal = Boolean(profile.personal && typeof profile.personal === "object");
-  const hasHigherEd = Boolean(higherEd && typeof higherEd === "object");
   const hasPrefs = Boolean(profile.preferences && typeof profile.preferences === "object");
 
   return {
@@ -125,57 +150,29 @@ function normalizeProfileResponse(profile, fallback = {}) {
     name: fullName || fallback.name || fallback.fullName,
     fullName: fullName || fallback.fullName || fallback.name,
     email: userObj?.email || profile.email || fallback.email,
-    mobileNo:
-      hasPersonal && profile.personal.contactNumber !== undefined
-        ? profile.personal.contactNumber || "N/A"
-        : fallback.mobileNo || fallback.phone,
-    gender:
-      hasPersonal && profile.personal.gender !== undefined
-        ? profile.personal.gender || "N/A"
-        : fallback.gender,
-    dob:
-      hasPersonal && profile.personal.dateOfBirth === undefined
-        ? fallback.dob || fallback.dateOfBirth
-        : formatDob(profile.personal?.dateOfBirth, fallback.dob || fallback.dateOfBirth),
-    currentCity:
-      currentAddr && currentAddr.city !== undefined
-        ? currentAddr.city || "N/A"
-        : fallback.currentCity,
-    currentState:
-      currentAddr && currentAddr.state !== undefined
-        ? currentAddr.state || "N/A"
-        : fallback.currentState,
-    birthplaceState:
-      permanentState !== undefined
-        ? permanentState || currentAddr?.state || "N/A"
-        : profile.birthplaceState ?? fallback.birthplaceState,
-    address:
-      currentAddr && currentAddr.addressLine1 !== undefined
-        ? currentAddr.addressLine1 || ""
-        : fallback.address,
-    collegeName:
-      hasHigherEd && higherEd.collegeName !== undefined
-        ? higherEd.collegeName || "N/A"
-        : fallback.collegeName,
-    collegeState:
-      hasHigherEd && higherEd.collegeState !== undefined
-        ? higherEd.collegeState || "N/A"
-        : fallback.collegeState,
-    degree:
-      hasHigherEd && higherEd.degree !== undefined
-        ? higherEd.degree || "N/A"
-        : fallback.degree,
-    passingYear:
-      hasHigherEd && "passingYear" in higherEd
-        ? higherEd.passingYear ?? "N/A"
-        : fallback.passingYear,
-    tenthPercentage: normalizeSchoolRangeValue(
+    mobileNo: pickSectionField(profile.personal, "contactNumber", fallback.mobileNo || fallback.phone),
+    gender: pickSectionField(profile.personal, "gender", fallback.gender),
+    dob: pickDobField(profile.personal, fallback.dob || fallback.dateOfBirth),
+    currentCity: pickSectionField(currentAddr, "city", fallback.currentCity),
+    currentState: pickSectionField(currentAddr, "state", fallback.currentState),
+    birthplaceState: pickBirthplaceState(
+      permanentState,
+      currentAddr?.state,
+      profile.birthplaceState,
+      fallback.birthplaceState
+    ),
+    address: pickSectionField(currentAddr, "addressLine1", fallback.address, ""),
+    collegeName: pickSectionField(higherEd, "collegeName", fallback.collegeName),
+    collegeState: pickSectionField(higherEd, "collegeState", fallback.collegeState),
+    degree: pickSectionField(higherEd, "degree", fallback.degree),
+    passingYear: pickSectionField(higherEd, "passingYear", fallback.passingYear),
+    tenthPercentage: resolveNormalizedPercentage(
       schoolEd?.tenth?.percentageRange,
       fallback.tenthPercentage
     ),
-    twelfthPercentage: normalizeSchoolRangeValue(
+    twelfthPercentage: resolveNormalizedPercentage(
       schoolEd?.twelfthOrDiploma?.percentageRange,
-      fallback.twelfthPercentage
+      fallback.twelfthPercentagea
     ),
     internshipExp: formatYesNoFlag(
       profile.experience?.hasInternshipExperience,
@@ -193,20 +190,18 @@ function normalizeProfileResponse(profile, fallback = {}) {
       profile.workingExperience ||
       profile.totalExperience ||
       fallback.totalExp,
-    whichRoleLookingFor: hasPrefs && Array.isArray(profile.preferences.preferredRoles)
-      ? profile.preferences.preferredRoles.join(", ") || "N/A"
-      : joinArrayField(profile.preferences?.preferredRoles, fallback.whichRoleLookingFor),
-    opportunities: hasPrefs && Array.isArray(profile.preferences.preferredJobTypes)
-      ? profile.preferences.preferredJobTypes.join(", ") || "N/A"
-      : joinArrayField(profile.preferences?.preferredJobTypes, fallback.opportunities),
-    workMode:
-      hasPrefs && "workMode" in profile.preferences
-        ? profile.preferences.workMode || "N/A"
-        : fallback.workMode,
-    availability:
-      hasPrefs && profile.preferences.availabilityToJoin !== undefined
-        ? profile.preferences.availabilityToJoin || "N/A"
-        : fallback.availability,
+    whichRoleLookingFor: pickArrayField(
+      hasPrefs,
+      profile.preferences?.preferredRoles,
+      fallback.whichRoleLookingFor
+    ),
+    opportunities: pickArrayField(
+      hasPrefs,
+      profile.preferences?.preferredJobTypes,
+      fallback.opportunities
+    ),
+    workMode: pickSectionField(profile.preferences, "workMode", fallback.workMode),
+    availability: pickSectionField(profile.preferences, "availabilityToJoin", fallback.availability),
     openToWork: formatYesNoFlag(
       profile.preferences?.openToWork,
       fallback.openToWork
@@ -385,28 +380,40 @@ const isValidDobInput = (rawDob) => {
   const trimmed = String(rawDob || "").trim();
   if (!trimmed) return true;
 
-const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(trimmed);
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(trimmed);
   if (isoMatch) {
     return isValidCalendarYmd(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
   }
-const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed);
+
+  const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed);
   if (dmyMatch) {
     return isValidCalendarYmd(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]));
   }
 
   const namedMatch = /^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/.exec(trimmed);
-  if (namedMatch) {
-    const month = DOB_MONTH_MAP.get(namedMatch[2].toLowerCase());
-    return month ? isValidCalendarYmd(Number(namedMatch[3]), month, Number(namedMatch[1])) : false;
-  }
-
-  return false;
+  if (!namedMatch) return false;
+  const month = DOB_MONTH_MAP.get(namedMatch[2].toLowerCase());
+  return Boolean(month) && isValidCalendarYmd(Number(namedMatch[3]), month, Number(namedMatch[1]));
 };
 
 const getEditButtonTitle = (canEdit, isEditableTab, tabName) => {
   if (!canEdit) return "Edit permission is required to modify student details";
   if (isEditableTab) return `Edit ${tabName}`;
   return "Select a profile section to edit";
+};
+
+const getDirtySectionPayload = (sectionForm, sectionBaseline) =>
+  Object.entries(sectionForm).reduce((acc, [key, value]) => {
+    if (String(value ?? "") !== String(sectionBaseline[key] ?? "")) {
+      acc[key] = value;
+    }
+    return acc;
+  }, {});
+
+const resolveApiErrorMessage = (res, fallback) => {
+  const errMsg = res?.error?.message;
+  if (errMsg && errMsg !== "No response message") return errMsg;
+  return res?.message || fallback;
 };
 
 function validateSectionForm(sectionForm) {
@@ -477,12 +484,12 @@ function buildSectionInitialValues(activeTab, ctx) {
       degree: cleanDisplayValue(education),
       passingYear: cleanDisplayValue(passingYear),
       tenthPercentage: resolveSelectInitialValue(
-        normalizeSchoolRangeValue(candidateData.tenthPercentage, ""),
+        resolveNormalizedPercentage(candidateData.tenthPercentage, ""),
         ["Above 60%", "Below 60%"],
         "Above 60%"
       ),
       twelfthPercentage: resolveSelectInitialValue(
-        normalizeSchoolRangeValue(candidateData.twelfthPercentage, ""),
+        resolveNormalizedPercentage(candidateData.twelfthPercentage, ""),
         ["Above 60%", "Below 60%"],
         "Above 60%"
       ),
@@ -709,7 +716,7 @@ function OverviewTabContent({
               {paidServicesLoading
                 ? "..."
                 : paidServicesError
-                  ? "â€”"
+                  ? "—"
                   : paidServiceCount}
             </span>
             <span className="text-[11px] text-slate-400 mt-0.5 block">Successful payments</span>
@@ -729,7 +736,7 @@ function OverviewTabContent({
               {programEnrollmentsLoading
                 ? "..."
                 : programEnrollmentsError
-                  ? "â€”"
+                  ? "—"
                   : programEnrollmentCount}
             </span>
             <span className="text-[11px] text-slate-400 mt-0.5 block">Career + Internship</span>
@@ -749,7 +756,7 @@ function OverviewTabContent({
               {paidServicesLoading
                 ? "..."
                 : paidServicesError
-                  ? "â€”"
+                  ? "—"
                   : formatInrAmount(totalPaidAmount)}
             </span>
             <span className="text-[11px] text-slate-400 mt-0.5 block">Successful payments</span>
@@ -880,11 +887,10 @@ function WorkExperienceResumeTab({
             <a
               href={candidateData.resumeUrl ? "#resume-preview" : "#"}
               onClick={(e) => { void onViewResume(e); }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 ${
-                candidateData.resumeUrl
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 ${candidateData.resumeUrl
                   ? "bg-[#0A58D0] hover:bg-blue-700 text-white"
                   : "bg-slate-200 text-slate-500 cursor-not-allowed"
-              } ${openingResume ? "opacity-70 pointer-events-none" : ""}`}
+                } ${openingResume ? "opacity-70 pointer-events-none" : ""}`}
             >
               <ExternalLink size={13} />
               <span>{openingResume ? "Opening..." : "View Resume"}</span>
@@ -1047,7 +1053,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       setProgramEnrollments([]);
       setProgramEnrollmentsLoading(
         Boolean(candidateIdentity) &&
-          (activeTab === "Overview" || activeTab === "Program Enrollments")
+        (activeTab === "Overview" || activeTab === "Program Enrollments")
       );
       setProgramEnrollmentsError("");
       setPaidServices([]);
@@ -1239,20 +1245,16 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
     const res = await updateStudentProfile(resolvedCandidateId, payload);
     if (!res?.success) {
-      const apiErrMsg =
-        res?.error?.message && res.error.message !== "No response message"
-          ? res.error.message
-          : res?.message;
-      toast.error(apiErrMsg || "Failed to update student profile");
+      toast.error(resolveApiErrorMessage(res, "Failed to update student profile"));
       return false;
     }
 
     const updatedProfile = res.data?.data;
     const merged = updatedProfile
       ? normalizeProfileResponse(updatedProfile, {
-          ...candidateData,
-          ...localFallback,
-        })
+        ...candidateData,
+        ...localFallback,
+      })
       : { ...candidateData, ...localFallback };
 
     setCandidateData(merged);
@@ -1276,17 +1278,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   };
 
   const saveSectionEdit = async () => {
-    const dirtyPayload = Object.entries(sectionForm).reduce((acc, [key, value]) => {
-      if (String(value ?? "") !== String(sectionBaseline[key] ?? "")) {
-        acc[key] = value;
-      }
-      return acc;
-    }, {});
+    const dirtyPayload = getDirtySectionPayload(sectionForm, sectionBaseline);
 
     if (Object.keys(dirtyPayload).length === 0) {
-      setEditingSection(null);
-      setSectionForm({});
-      setSectionBaseline({});
+      cancelSectionEdit();
       return;
     }
 
@@ -1300,9 +1295,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     const ok = await persistProfileChanges(dirtyPayload, dirtyPayload);
     setSavingSection(false);
     if (ok) {
-      setEditingSection(null);
-      setSectionForm({});
-      setSectionBaseline({});
+      cancelSectionEdit();
     }
   };
 
@@ -1560,8 +1553,9 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       toast.error("Editing is not available for this section");
       return;
     }
-   startSectionEdit(sectionKey, initialValues, initialValues);
+    startSectionEdit(sectionKey, initialValues, initialValues);
   };
+
   return (
     <>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-['Inter',sans-serif] animate-in fade-in duration-200">
@@ -1599,10 +1593,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       {candidateName}
                     </h3>
                     <p className="text-xs text-slate-500 font-normal mt-1">
-                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> Ã‚Â· Candidate Ã‚Â· {city}, {state}
+                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> Â· Candidate Â· {city}, {state}
                     </p>
                     <p className="text-xs text-slate-400 font-normal mt-0.5">
-                      Account created: {accountCreated} Ã‚Â· Last login: {lastLogin}
+                      Account created: {accountCreated} Â· Last login: {lastLogin}
                     </p>
 
                     {/* Status Badges */}
@@ -2062,13 +2056,13 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                                 className="hover:bg-slate-50/60"
                               >
                                 <td className="px-4 py-3 font-mono font-medium text-slate-800">
-                                  {row.transactionId || "Ã¢â‚¬â€"}
+                                  {row.transactionId || "â€”"}
                                 </td>
                                 <td className="px-4 py-3 text-slate-700">
-                                  {row.serviceName || row.enrollmentType || "Ã¢â‚¬â€"}
+                                  {row.serviceName || row.enrollmentType || "â€”"}
                                 </td>
                                 <td className="px-4 py-3 font-mono font-bold text-slate-900">
-                                  {row.formattedAmount || "Ã¢â‚¬â€"}
+                                  {row.formattedAmount || "â€”"}
                                 </td>
                                 <td className="px-4 py-3">
                                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -2076,7 +2070,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-slate-600">
-                                  {row.paymentDate || "Ã¢â‚¬â€"}
+                                  {row.paymentDate || "â€”"}
                                 </td>
                               </tr>
                             ))
@@ -2170,11 +2164,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                                 {item.title || item.serviceName}
                               </h5>
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                  item.kind === "ACTIVITY"
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${item.kind === "ACTIVITY"
                                     ? "bg-blue-50 text-blue-700 border-blue-200"
                                     : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                }`}
+                                  }`}
                               >
                                 {item.statusLabel || item.status}
                               </span>
@@ -2183,11 +2176,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                               {item.description}
                             </p>
                             <p
-                              className={`text-xs font-semibold ${
-                                item.formattedAmount
+                              className={`text-xs font-semibold ${item.formattedAmount
                                   ? "text-emerald-600"
                                   : "text-blue-600"
-                              }`}
+                                }`}
                             >
                               {item.formattedAmount
                                 ? `Fee: ${item.formattedAmount} (Paid)`
