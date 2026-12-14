@@ -10,7 +10,7 @@ const EMPTY_PROFILE = {
   isComplete: false,
 };
 
-function normalizeProfile(response) {
+export function normalizeProfile(response) {
   const rawProfile =
     response?.data?.data?.data ||
     response?.data?.data ||
@@ -34,12 +34,14 @@ function normalizeProfile(response) {
     candidate.completionPercentage ??
     candidate.percentage;
   const parsedPercentage =
-    rawPercentage === undefined || rawPercentage === null
+    rawPercentage === undefined || rawPercentage === null || rawPercentage === ""
       ? null
       : Number(rawPercentage);
   const completionPercentage = Number.isFinite(parsedPercentage)
     ? parsedPercentage
     : null;
+  const hasCompletionStatus =
+    candidate.profileCompleted !== undefined || completionPercentage !== null;
 
   return {
     ...candidate,
@@ -48,6 +50,7 @@ function normalizeProfile(response) {
     email: candidate.email || "",
         studentId: candidate.studentId || "",
     completionPercentage,
+    hasCompletionStatus,
     isComplete:
       candidate.profileCompleted !== undefined
         ? Boolean(candidate.profileCompleted)

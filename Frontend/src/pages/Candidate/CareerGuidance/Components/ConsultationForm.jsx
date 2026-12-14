@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 
 import CareerGuidancePopup from "./CareerGuidancePopup";
+import ProfileIncompleteModal from "../../../../components/Common_ui/Modal/ProfileIncompleteModal";
+import { usePurchaseProfileGate } from "../../../../hooks/usePurchaseProfileGate";
 import { useNavigate } from "react-router-dom";
 import {
   createConsultationDetails,
@@ -32,6 +34,13 @@ const ConsultationForm = ({ selectedPlan, onSuccess, onPriceChanged }) => {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   const navigate = useNavigate();
+  const {
+    isProfileModalOpen,
+    isCheckingProfile,
+    closeProfileModal,
+    ensureProfileComplete,
+    handleProfileGateError,
+  } = usePurchaseProfileGate();
 
   // ================= CHANGE HANDLER =================
 
@@ -113,13 +122,21 @@ const ConsultationForm = ({ selectedPlan, onSuccess, onPriceChanged }) => {
   // ================= PAYMENT =================
 
 const handlePayment = async () => {
-  if (isProcessingPayment || !validateForm()) return;
+  if (isProcessingPayment || isCheckingProfile || !validateForm()) return;
   if (!selectedPlan?.planId) {
     setPaymentError("Select an available Career Support plan before continuing.");
     return;
   }
 
   setPaymentError("");
+  const gateResult = await ensureProfileComplete();
+  if (!gateResult.allowed) {
+    if (gateResult.message) {
+      setPaymentError(gateResult.message);
+    }
+    return;
+  }
+
   setIsProcessingPayment(true);
 
   try {
@@ -137,6 +154,10 @@ const handlePayment = async () => {
       goalsAndChallenges: formData.goals.trim(),
     });
     if (!consultationResponse.success) {
+      if (handleProfileGateError(consultationResponse)) {
+        setIsProcessingPayment(false);
+        return;
+      }
       throw new Error(
         consultationResponse.message ||
           "Could not save your consultation details.",
@@ -154,6 +175,10 @@ const handlePayment = async () => {
       selectedPlan.priceAmount,
     );
     if (!paymentResponse.success) {
+      if (handleProfileGateError(paymentResponse)) {
+        setIsProcessingPayment(false);
+        return;
+      }
       // The admin changed the price after this page loaded: show the new price, charge nothing.
       if (paymentResponse.error?.code === "PRICE_CHANGED") onPriceChanged?.();
       throw new Error(paymentResponse.message || "Could not start your payment.");
@@ -236,6 +261,10 @@ const handlePayment = async () => {
     });
     razorpay.open();
   } catch (error) {
+    if (handleProfileGateError(error)) {
+      setIsProcessingPayment(false);
+      return;
+    }
     console.error("Career Support payment flow failed:", error);
     setPaymentError(error.message || "Could not start payment. Please try again.");
     setIsProcessingPayment(false);
@@ -387,7 +416,7 @@ const handlePayment = async () => {
           onClick={() => {
             void handlePayment();
           }}
-          disabled={isProcessingPayment}
+          disabled={isProcessingPayment || isCheckingProfile}
           className="
             mt-5
             flex w-full
@@ -427,6 +456,11 @@ const handlePayment = async () => {
           onClose={() => setShowPopup(false)}
         />
       )}
+
+      <ProfileIncompleteModal
+        isOpen={isProfileModalOpen}
+        onClose={closeProfileModal}
+      />
     </>
   );
 };

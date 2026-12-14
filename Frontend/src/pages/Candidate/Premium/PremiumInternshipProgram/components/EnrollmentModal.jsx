@@ -1,6 +1,7 @@
 import PaymentApprovalModal from "../../../../../components/Common_ui/Modal/PaymentApprovalModal";
+import ProfileIncompleteModal from "../../../../../components/Common_ui/Modal/ProfileIncompleteModal";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -10,6 +11,10 @@ import {
   verifyInternshipProgramPayment,
 } from "../../../../../services/student/internshipProgramPayment.service";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
+import {
+  usePurchaseModalLifecycle,
+  usePurchaseProfileGate,
+} from "../../../../../hooks/usePurchaseProfileGate";
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 
 const CANDIDATE_TYPES = ["Student", "Fresher"];
@@ -35,6 +40,14 @@ const buildProfilePills = (profile) =>
 export default function EnrollmentModal({ isOpen, onClose, programData }) {
   const navigate = useNavigate();
   const { profile } = useCandidateProfile({ enabled: isOpen });
+  const {
+    isProfileModalOpen,
+    isCheckingProfile,
+    closeProfileModal,
+    ensureProfileComplete,
+    handleProfileGateError,
+    confirmGatedApproval,
+  } = usePurchaseProfileGate();
   const [storedCandidate] = useState(() => ({
     fullName: tokenStorage.getUserName(),
     email: tokenStorage.getUserEmail(),
@@ -73,32 +86,19 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
 
   const programName = programData?.name || "Premium Internship Program";
 
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape" && isOpen && !isSubmitting) {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isOpen]);
+  usePurchaseModalLifecycle({
+    isOpen,
+    isSubmitting,
+    isProfileModalOpen,
+    onClose,
+  });
 
   if (!isOpen) return null;
 
   const handlePayment = async () => {
-    if (isSubmitting || !form.agreed) return;
+    if (isSubmitting || isCheckingProfile || !form.agreed) return;
+    const gateResult = await ensureProfileComplete();
+    if (!gateResult.allowed) return;
     setIsSubmitting(true);
 
     try {
@@ -109,6 +109,10 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
       const order = paymentResp?.data?.data || paymentResp?.data;
 
       if (!paymentResp?.data?.success && !order?.id) {
+        if (handleProfileGateError(paymentResp)) {
+          setIsSubmitting(false);
+          return;
+        }
         throw new Error(
           paymentResp?.data?.message || "Could not start the payment. Please try again."
         );
@@ -167,8 +171,11 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         setShowPaymentConfirm(true);
       }
     } catch (error) {
-      console.error("Internship program payment error:", error);
       setIsSubmitting(false);
+      if (handleProfileGateError(error)) {
+        return;
+      }
+      console.error("Internship program payment error:", error);
       setShowPaymentConfirm(true);
     }
   };
@@ -210,31 +217,21 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     }
   };
 
-  const handleConfirmPaymentYes = async () => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
-
-    try {
-      let order = activeOrder;
-      if (!order?.id) {
-        const paymentResp = await createInternshipProgramPaymentOrder({
-        profile: form.profile,
-        candidateType: form.candidateType,
-      });
-        order = paymentResp?.data?.data || paymentResp?.data;
-      }
-
-      await verifyAndRedirect({
-        razorpay_order_id: order?.id,
-        razorpay_payment_id: `pay_sim_${Date.now()}`,
-        razorpay_signature: "simulated_signature",
-      });
-    } catch (error) {
-      console.error("Internship program payment error:", error);
-      toast.error("Could not process payment.");
-      setIsSubmitting(false);
-    }
-  };
+  const handleConfirmPaymentYes = () =>
+    confirmGatedApproval({
+      isBlocked: isSubmitting,
+      activeOrder,
+      createOrder: () =>
+        createInternshipProgramPaymentOrder({
+          profile: form.profile,
+          candidateType: form.candidateType,
+        }),
+      verifyOrder: verifyAndRedirect,
+      setShowPaymentConfirm,
+      setIsSubmitting,
+      logLabel: "Internship program payment error:",
+      errorToast: "Could not process payment.",
+    });
 
   return (
   <div
@@ -444,7 +441,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
           <button
             type="button"
             onClick={handlePayment}
-            disabled={isSubmitting || !form.agreed}
+            disabled={isSubmitting || isCheckingProfile || !form.agreed}
             className="h-12 flex-1 sm:flex-none px-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0052CC] hover:bg-[#0041a8] text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             {isSubmitting ? (
@@ -473,6 +470,11 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         subtitle="HireShala Internship Program"
         onConfirmPayment={handleConfirmPaymentYes}
         isSubmitting={isSubmitting}
+      />
+
+      <ProfileIncompleteModal
+        isOpen={isProfileModalOpen}
+        onClose={closeProfileModal}
       />
     </dialog>
   </div>

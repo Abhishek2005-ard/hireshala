@@ -1,10 +1,12 @@
 import PaymentApprovalModal from "../../../components/Common_ui/Modal/PaymentApprovalModal";
+import ProfileIncompleteModal from "../../../components/Common_ui/Modal/ProfileIncompleteModal";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { X, ArrowRight, Loader2, Crown, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { loadRazorpay, dismissRazorpayCheckout, shouldUseApprovalBypass } from "../../../utils/helper/loadRazorpay";
 import usePremiumOpportunityPrice, { formatRupees } from "../../../hooks/usePremiumOpportunityPrice";
+import { usePurchaseProfileGate } from "../../../hooks/usePurchaseProfileGate";
 import {
   getPremiumOpportunityQuote,
   createPremiumOpportunityOrder,
@@ -28,6 +30,14 @@ export default function PremiumApplyModal({
   const [quoteFailed, setQuoteFailed] = useState(false);
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const { amount: livePrice } = usePremiumOpportunityPrice();
+  const {
+    isProfileModalOpen,
+    isCheckingProfile,
+    closeProfileModal,
+    ensureProfileComplete,
+    handleProfileGateError,
+    confirmGatedApproval,
+  } = usePurchaseProfileGate();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -84,7 +94,7 @@ export default function PremiumApplyModal({
   const alreadyApplied = quote?.alreadyApplied;
 
   const handlePayment = async ({ forceNewOrder = false } = {}) => {
-    if (isSubmitting || !opportunityId) return;
+    if (isSubmitting || isCheckingProfile || !opportunityId) return;
 
     if (alreadyApplied) {
       toast.success("You have already applied for this opportunity.");
@@ -98,6 +108,9 @@ export default function PremiumApplyModal({
       void navigate("/student/applications");
       return;
     }
+
+    const gateResult = await ensureProfileComplete();
+    if (!gateResult.allowed) return;
 
     setIsSubmitting(true);
     try {
@@ -176,8 +189,11 @@ export default function PremiumApplyModal({
         setShowPaymentConfirm(true);
       }
     } catch (error) {
-      console.error("Premium opportunity payment error:", error);
       setIsSubmitting(false);
+      if (handleProfileGateError(error)) {
+        return;
+      }
+      console.error("Premium opportunity payment error:", error);
       setShowPaymentConfirm(true);
     }
   };
@@ -217,31 +233,21 @@ export default function PremiumApplyModal({
     }
   };
 
-  const handleConfirmPaymentYes = async () => {
-    if (isSubmitting || !opportunityId) return;
-    setIsSubmitting(true);
-
-    try {
-      let order = activeOrder;
-      if (!order?.id) {
-        const orderResp = await createPremiumOpportunityOrder({
+  const handleConfirmPaymentYes = () =>
+    confirmGatedApproval({
+      isBlocked: isSubmitting || !opportunityId,
+      activeOrder,
+      createOrder: () =>
+        createPremiumOpportunityOrder({
           opportunityType: String(opportunityType).toUpperCase(),
           opportunityId,
-        });
-        order = orderResp?.data?.data || orderResp?.data;
-      }
-
-      await verifyAndProceed({
-        razorpay_order_id: order?.id,
-        razorpay_payment_id: `pay_sim_${Date.now()}`,
-        razorpay_signature: "simulated_signature",
-      });
-    } catch (error) {
-      console.error("Payment confirmation error:", error);
-      toast.error("An error occurred during verification.");
-      setIsSubmitting(false);
-    }
-  };
+        }),
+      verifyOrder: verifyAndProceed,
+      setShowPaymentConfirm,
+      setIsSubmitting,
+      logLabel: "Payment confirmation error:",
+      errorToast: "An error occurred during verification.",
+    });
 
   const renderStatusBanner = () => {
     if (alreadyApplied) {
@@ -384,7 +390,7 @@ export default function PremiumApplyModal({
           <button
             type="button"
             onClick={handlePayment}
-            disabled={isSubmitting || loadingQuote || (amount === null && !alreadyPaid && !alreadyApplied)}
+            disabled={isSubmitting || isCheckingProfile || loadingQuote || (amount === null && !alreadyPaid && !alreadyApplied)}
             className="w-full flex items-center justify-center gap-2 bg-[#0046BD] hover:bg-[#003796] active:scale-[0.99] text-white font-bold px-5 py-3 rounded-full shadow-[0_4px_14px_rgba(0,70,189,0.25)] hover:shadow-[0_6px_20px_rgba(0,70,189,0.35)] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             {buttonContent}
@@ -414,6 +420,11 @@ export default function PremiumApplyModal({
           onConfirmPayment={handleConfirmPaymentYes}
           isSubmitting={isSubmitting}
           cancelLabel="No, Try Again"
+        />
+
+        <ProfileIncompleteModal
+          isOpen={isProfileModalOpen}
+          onClose={closeProfileModal}
         />
       </dialog>
     </div>
