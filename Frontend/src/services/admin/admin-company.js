@@ -64,6 +64,25 @@ export async function deleteCompany(id) {
 }
 
 /**
+ * Show or hide a company from the Partner Companies / Recruiter Signup directory list
+ * without deleting the company record or linked jobs, internships, or recruiters.
+ * Endpoint: PATCH /api/v1/companies/:id/directory-visibility
+ * @param {string} id - MongoDB ObjectId of the company
+ * @param {boolean} [showInDirectory=false] - Whether company remains visible in directory/not-listed lists
+ */
+export async function updateCompanyDirectoryVisibility(id, showInDirectory = false) {
+  try {
+    const response = await PrivateApi.patch(`/companies/${id}/directory-visibility`, {
+      showInDirectory,
+    });
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    console.error(`Failed to update directory visibility for company ${id}:`, error);
+    return ApiResponseMessage.err(error);
+  }
+}
+
+/**
  * Fetch visible company logos for public homepage
  * Endpoint: GET /api/v1/companies/homepage-logos (Public endpoint)
  */

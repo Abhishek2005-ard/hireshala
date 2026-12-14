@@ -114,6 +114,7 @@ export default function NotListedCompaniesTable({
                     <button
                       type="button"
                       onClick={() => onDeleteCompany?.(row)}
+                      title="Remove company from list (existing recruiters and jobs remain intact)"
                       className="px-3 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-normal border border-rose-200/60 transition cursor-pointer active:scale-95"
                     >
                       Delete

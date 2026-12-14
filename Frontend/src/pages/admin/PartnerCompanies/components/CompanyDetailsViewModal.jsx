@@ -174,7 +174,9 @@ export default function CompanyDetailsViewModal({
             <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between gap-3 animate-in fade-in">
               <div className="flex items-center gap-2 text-rose-700 text-xs font-medium">
                 <AlertTriangle size={16} className="text-rose-600 shrink-0" />
-                <span>Are you sure you want to delete this company?</span>
+                <span>
+                  Remove this company from the list? Existing recruiters, jobs, and internships will remain intact.
+                </span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
@@ -189,7 +191,7 @@ export default function CompanyDetailsViewModal({
                   onClick={handleDelete}
                   className="px-3 py-1 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700 cursor-pointer active:scale-95"
                 >
-                  Delete
+                  Remove
                 </button>
               </div>
             </div>
@@ -400,10 +402,11 @@ export default function CompanyDetailsViewModal({
               <button
                 type="button"
                 onClick={() => setShowDeleteConfirm(true)}
+                title="Remove company from directory list (existing recruiters and jobs remain intact)"
                 className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer active:scale-95"
               >
                 <Trash2 size={13} />
-                <span>Delete</span>
+                <span>Remove from List</span>
               </button>
             )}
           </div>
