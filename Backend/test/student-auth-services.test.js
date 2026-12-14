@@ -39,6 +39,9 @@ const resetState = () => {
   state.findCandidateError = null;
   state.candidateCreates = [];
   state.welcomeCalls = [];
+  state.welcomeEmailCalls = [];
+  state.welcomeEmailError = null;
+  state.loggerErrors = [];
   state.savedStudentAccounts = [];
   state.createdCandidateAccountData = [];
   state.userUpdates = [];
@@ -145,6 +148,21 @@ mock.module(new URL("../src/utils/refreshTokenRedis.util.js", import.meta.url).h
 mock.module(new URL("../src/modules/notification/services/welcome-notification.service.js", import.meta.url).href, {
   namedExports: {
     createWelcomeNotification: async (...args) => state.welcomeCalls.push(args),
+  },
+});
+
+mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
+  namedExports: {
+    sendWelcomeEmail: async (...args) => {
+      state.welcomeEmailCalls.push(args);
+      if (state.welcomeEmailError) throw state.welcomeEmailError;
+    },
+  },
+});
+
+mock.module(new URL("../src/config/logger.config.js", import.meta.url).href, {
+  defaultExport: {
+    error: (...args) => state.loggerErrors.push(args),
   },
 });
 
@@ -277,6 +295,7 @@ test("Google signup creates a student, profile, notification, and tokens", async
   assert.equal(state.createdGooglePayload.provider, "GOOGLE");
   assert.equal(state.candidateCreates[0].firstName, "A ");
   assert.equal(state.candidateCreates[0].lastName, "A ");
+  assert.deepEqual(state.welcomeEmailCalls, [["new@example.com", "A A"]]);
   assert.equal(state.welcomeCalls.length, 1);
   assert.equal(result.user.firstName, "A ");
   assert.equal(result.user.lastName, "A ");
@@ -284,6 +303,16 @@ test("Google signup creates a student, profile, notification, and tokens", async
   assert.equal(result.refreshToken, "refresh-token");
   assert.deepEqual(state.refreshTokens, [["google-user-id", "refresh-token"]]);
   assert.equal(state.userUpdates.length, 1);
+});
+
+test("Google signup succeeds and logs when welcome email delivery fails", async () => {
+  state.welcomeEmailError = new Error("SMTP unavailable");
+
+  const result = await googleLoginService("valid-token");
+
+  assert.equal(result.user.email, "new@example.com");
+  assert.equal(state.candidateCreates.length, 1);
+  assert.equal(state.loggerErrors.length, 1);
 });
 
 test("Google signup uses the default name when profile names are absent", async () => {
@@ -344,6 +373,7 @@ test("Google login by Google ID fills a missing student ID", async () => {
   const result = await googleLoginService("valid-token");
 
   assert.equal(state.savedStudentAccounts.length, 1);
+  assert.equal(state.welcomeEmailCalls.length, 0);
   assert.equal(state.savedStudentAccounts[0], user);
   assert.equal(user.studentId, "HS000001");
   assert.equal(result.user.firstName, "Existing");
@@ -453,7 +483,9 @@ test("candidate registration rejects existing profiles and creates profiles for 
     assert.equal(result.user.id, existingUser._id);
     assert.equal(existingUser.studentId, "HS000001");
     assert.equal(state.savedStudentAccounts.length, 1);
+    assert.deepEqual(state.welcomeEmailCalls, [["student@example.com", "Sam Lee"]]);
 
+    state.welcomeEmailError = new Error("SMTP unavailable");
     userExists = false;
     const newResult = await candidateService.registerCandidate({
       firstName: "New",
@@ -463,6 +495,8 @@ test("candidate registration rejects existing profiles and creates profiles for 
     });
     assert.equal(newResult.candidate.firstName, "New");
     assert.equal(state.createdCandidateAccountData[0].role, "candidate");
+    assert.deepEqual(state.welcomeEmailCalls[1], ["new@example.com", "New Student"]);
+    assert.equal(state.loggerErrors.length, 1);
   } finally {
     User.findOne = originalFindOne;
     CandidateRepository.createCandidate = originalCreateCandidate;
