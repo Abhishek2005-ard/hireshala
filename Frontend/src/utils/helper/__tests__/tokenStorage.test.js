@@ -53,6 +53,7 @@ describe("role-specific unique ID storage", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    tokenStorage.removeToken();
   });
 
   afterEach(() => {
@@ -102,24 +103,24 @@ describe("role-specific unique ID storage", () => {
   it.each(uniqueIdProfiles)(
     "reads uniqueId token claims for $role accounts",
     ({ getter }) => {
-      localStorage.setItem(
-        "token",
+      tokenStorage.setToken(
         "eyJhbGciOiJIUzI1NiJ9.eyJ1bmlxdWVJZCI6IlRPS0VOLUlEIn0.signature"
       );
 
       expect(tokenStorage[getter]()).toBe("TOKEN-ID");
+      expect(localStorage.getItem("token")).toBeNull();
     }
   );
 
   it.each(uniqueIdProfiles)(
     "reads $role IDs from token claims and formats subject IDs",
     ({ getter, formattedId }) => {
-      localStorage.setItem(
-        "token",
+      tokenStorage.setToken(
         "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIwMTIzNDU2Nzg5In0.signature"
       );
 
       expect(tokenStorage[getter]()).toBe(formattedId);
+      expect(localStorage.getItem("token")).toBeNull();
     }
   );
 
@@ -164,12 +165,12 @@ describe("role-specific unique ID storage", () => {
   it.each(candidateNameParts)(
     "reads candidate $name from token claims",
     ({ getter, fullNameValue }) => {
-      localStorage.setItem(
-        "token",
+      tokenStorage.setToken(
         "eyJhbGciOiJIUzI1NiJ9.eyJuYW1lIjoiQXNoYSBSYW8ifQ.signature"
       );
 
       expect(tokenStorage[getter]()).toBe(fullNameValue);
+      expect(localStorage.getItem("token")).toBeNull();
     }
   );
 

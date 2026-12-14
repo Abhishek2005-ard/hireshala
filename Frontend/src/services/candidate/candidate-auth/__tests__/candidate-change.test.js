@@ -17,6 +17,7 @@ import {
   sendEmailOtp,
   verifyEmailOtp,
 } from "../candidate-change";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 describe("candidate-change email update services", () => {
   beforeEach(() => {
@@ -64,7 +65,8 @@ describe("candidate-change email update services", () => {
       { skipToast: true, suppressErrorToast: true },
     );
     expect(result.success).toBe(true);
-    expect(localStorage.getItem("token")).toBe(rotatedJwt);
+    expect(tokenStorage.getToken()).toBe(rotatedJwt);
+    expect(localStorage.getItem("token")).toBeNull();
     const updatedUser = JSON.parse(localStorage.getItem("user"));
     expect(updatedUser.email).toBe("new.email@example.com");
     expect(updatedUser.authProvider).toBe("local");
