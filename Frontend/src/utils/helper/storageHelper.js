@@ -82,6 +82,9 @@ const clearStorageKeys = (keys) => {
       console.error(`Error clearing ${key}:`, err);
     }
   });
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("hireshala:auth-cleared"));
+  }
 };
 
 export const clearAuthStorage = () => clearStorageKeys(AUTH_STORAGE_KEYS);

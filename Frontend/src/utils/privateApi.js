@@ -137,6 +137,7 @@ const NON_REFRESHABLE_CODES = new Set([
   "REFRESH_TOKEN_EXPIRED",
   "SESSION_REVOKED",
   "SESSION_INVALID",
+  "PASSWORD_CHANGED",
 ]);
 
 PrivateApi.interceptors.response.use(
@@ -212,7 +213,7 @@ PrivateApi.interceptors.response.use(
       toast.error("Your session has expired. Please log in again.", {
         id: "session-expired-toast",
       });
-      scheduleLoginRedirect(1500);
+      scheduleLoginRedirect(100);
       throw error;
     }
 

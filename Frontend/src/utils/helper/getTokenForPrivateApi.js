@@ -49,19 +49,138 @@ export function clearTokenExpiredFlag() {
   }
 }
 
+export const hasStoredSessionHint = () => {
+  try {
+    return Boolean(
+      localStorage.getItem("user") ||
+        localStorage.getItem("userRole") ||
+        localStorage.getItem("role")
+    );
+  } catch {
+    return false;
+  }
+};
+
+const refreshAccessTokenFromCookie = async () => {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      let response;
+      try {
+        response = await API.post(
+          "/auth/refresh-token",
+          {},
+          {
+            withCredentials: true,
+            suppressErrorToast: true,
+          },
+        );
+      } catch (postErr) {
+        if (postErr.response?.status === 404 || postErr.response?.status === 405) {
+          response = await API.get("/auth/refresh-token", {
+            withCredentials: true,
+            suppressErrorToast: true,
+          });
+        } else {
+          throw postErr;
+        }
+      }
+
+      const newToken =
+        response.data?.data?.accessToken ||
+        response.data?.accessToken ||
+        response.data?.token ||
+        response.data?.data?.token;
+
+      if (!isValidToken(newToken)) {
+        clearAuthStorage();
+        return ApiResponseMessage.err({
+          status: HttpStatusCode.Unauthorized,
+          message: "Invalid Token received from server",
+          response: { data: { code: "INVALID_TOKEN" } },
+        });
+      }
+
+      tokenStorage.setToken(newToken);
+      checkAndShowReactivationToast();
+
+      return ApiResponseMessage.success({ token: newToken });
+    } catch (refreshErr) {
+      console.error("Token refresh error:", refreshErr.response?.data || refreshErr.message);
+      clearTokenExpiredFlag();
+      clearAuthStorage();
+
+      const errorCode = refreshErr.response?.data?.code;
+      const isRefreshTokenDead =
+        errorCode === "REFRESH_TOKEN_INVALID" ||
+        errorCode === "REFRESH_TOKEN_EXPIRED" ||
+        errorCode === "REFRESH_TOKEN_MISSING" ||
+        errorCode === "SESSION_NOT_FOUND" ||
+        errorCode === "SESSION_INVALID" ||
+        errorCode === "SESSION_INACTIVE" ||
+        errorCode === "SESSION_EXPIRED" ||
+        refreshErr.response?.status === 401 ||
+        refreshErr.response?.status === 403;
+
+      if (isRefreshTokenDead) {
+        toast.error("Your session has expired. Please log in again.", {
+          id: "session-expired-toast",
+        });
+        return ApiResponseMessage.err({
+          status: HttpStatusCode.Unauthorized,
+          message: "Session expired",
+          response: {
+            data: {
+              code: "REFRESH_TOKEN_EXPIRED",
+            },
+          },
+        });
+      }
+
+      return ApiResponseMessage.err({
+        status: HttpStatusCode.Unauthorized,
+        message: "Failed to refresh token",
+        response: { data: { code: "REFRESH_FAILED" } },
+      });
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+};
+
+export const hydrateSessionFromCookie = async () => {
+  if (tokenStorage.hasToken()) {
+    return ApiResponseMessage.success({ token: tokenStorage.getToken() });
+  }
+  if (!hasStoredSessionHint()) {
+    return ApiResponseMessage.err({
+      status: HttpStatusCode.Unauthorized,
+      message: "No authentication token found",
+      response: { data: { code: "NO_TOKEN" } },
+    });
+  }
+  return refreshAccessTokenFromCookie();
+};
+
 /**
  * Robust token getter and silent refresh handler
- * - Validates local access token
+ * - Validates in-memory access token
+ * - If missing in memory on reload, silently refreshes from HttpOnly cookie
  * - If valid and unexpired, returns it immediately
  * - If expired, triggers a single unified refresh request (with mutual exclusion)
- * - Supports both POST and GET endpoints for /auth/refresh-token
- * - Gracefully parses multiple standard token response formats
- * - Safely cleans all auth storage on unrecoverable session expiry
  */
 async function getTokenForPrivateApi({ forceRefresh = false } = {}) {
   try {
     const token = tokenStorage.getToken();
     if (!token) {
+      if (hasStoredSessionHint()) {
+        return await refreshAccessTokenFromCookie();
+      }
       clearAuthStorage();
       return ApiResponseMessage.err({
         status: HttpStatusCode.Unauthorized,
@@ -82,105 +201,7 @@ async function getTokenForPrivateApi({ forceRefresh = false } = {}) {
     }
 
     if (valid && (forceRefresh || expired || wasExpiredBefore)) {
-      // Concurrency lock: if a refresh is already underway, wait for it
-      if (refreshPromise) {
-        return refreshPromise;
-      }
-
-      refreshPromise = (async () => {
-        try {
-          let response;
-          try {
-            // Attempt standard POST refresh
-            response = await API.post(
-              "/auth/refresh-token",
-              {},
-              {
-                withCredentials: true,
-                suppressErrorToast: true,
-              },
-            );
-          } catch (postErr) {
-            // Fallback to GET if backend only exposes GET /auth/refresh-token
-            if (postErr.response?.status === 404 || postErr.response?.status === 405) {
-              response = await API.get("/auth/refresh-token", {
-                withCredentials: true,
-                suppressErrorToast: true,
-              });
-            } else {
-              throw postErr;
-            }
-          }
-
-          const newToken =
-            response.data?.data?.accessToken ||
-            response.data?.accessToken ||
-            response.data?.token ||
-            response.data?.data?.token;
-
-          if (!isValidToken(newToken)) {
-            clearAuthStorage();
-            return ApiResponseMessage.err({
-              status: HttpStatusCode.Unauthorized,
-              message: "Invalid Token received from server",
-              response: { data: { code: "INVALID_TOKEN" } },
-            });
-          }
-
-          // Update token in storage
-          tokenStorage.setToken(newToken);
-
-          // Show session reactivated toast if returning from previous expiry
-          checkAndShowReactivationToast();
-
-          return ApiResponseMessage.success({ token: newToken });
-        } catch (refreshErr) {
-          console.error("Token refresh error:", refreshErr.response?.data || refreshErr.message);
-
-          // Clear the expired flag
-          clearTokenExpiredFlag();
-
-          // Full auth cleanup on refresh failure
-          clearAuthStorage();
-
-          const errorCode = refreshErr.response?.data?.code;
-          const isRefreshTokenDead =
-            errorCode === "REFRESH_TOKEN_INVALID" ||
-            errorCode === "REFRESH_TOKEN_EXPIRED" ||
-            errorCode === "REFRESH_TOKEN_MISSING" ||
-            errorCode === "SESSION_NOT_FOUND" ||
-            errorCode === "SESSION_INVALID" ||
-            errorCode === "SESSION_INACTIVE" ||
-            errorCode === "SESSION_EXPIRED" ||
-            refreshErr.response?.status === 401 ||
-            refreshErr.response?.status === 403;
-
-          if (isRefreshTokenDead) {
-            toast.error("Your session has expired. Please log in again.", {
-              id: "session-expired-toast",
-            });
-            return ApiResponseMessage.err({
-              status: HttpStatusCode.Unauthorized,
-              message: "Session expired",
-              response: {
-                data: {
-                  code: "REFRESH_TOKEN_EXPIRED",
-                },
-              },
-            });
-          }
-
-          return ApiResponseMessage.err({
-            status: HttpStatusCode.Unauthorized,
-            message: "Failed to refresh token",
-            response: { data: { code: "REFRESH_FAILED" } },
-          });
-        } finally {
-          refreshPromise = null;
-        }
-      })();
-
-      return refreshPromise;
+      return await refreshAccessTokenFromCookie();
     }
 
     // Completely malformed or non-JWT token

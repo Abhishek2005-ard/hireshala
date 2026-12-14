@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { tokenStorage } from "../utils/helper/tokenStorage";
 
 const mockNavigate = vi.fn();
 const mockToastSuccess = vi.fn();
@@ -106,9 +107,12 @@ import AdminRouter from "../routes/AdminRoute";
 import HrManagerRoute from "../routes/HrManagerRoute";
 import PublicRoute from "../routes/PublicRoute";
 
+const toBase64Url = (obj) =>
+  btoa(JSON.stringify(obj)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+
 const makeJwt = (payloadObj) => {
-  const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const payload = btoa(JSON.stringify(payloadObj));
+  const header = toBase64Url({ alg: "HS256", typ: "JWT" });
+  const payload = toBase64Url(payloadObj);
   return `${header}.${payload}.signature`;
 };
 
@@ -116,6 +120,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    tokenStorage.removeToken();
     vi.clearAllMocks();
   });
 
@@ -171,7 +176,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
 
   describe("ManagerPortalLayout", () => {
     it("shows logged-in manager details, works with sidebar sections & notifications, and signs out cleanly", async () => {
-      localStorage.setItem("token", makeJwt({ role: "manager", exp: Math.floor(Date.now() / 1000) + 3600 }));
+      tokenStorage.setToken(makeJwt({ role: "manager", exp: Math.floor(Date.now() / 1000) + 3600 }));
       localStorage.setItem("userRole", "manager");
       localStorage.setItem(
         "user",
@@ -398,7 +403,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
         role: "manager",
         exp: Math.floor(Date.now() / 1000) + 3600,
       });
-      localStorage.setItem("token", managerToken);
+      tokenStorage.setToken(managerToken);
       localStorage.setItem("userRole", "manager");
 
       const mgrView = render(
@@ -437,7 +442,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
           role,
           exp: Math.floor(Date.now() / 1000) + 3600,
         });
-        localStorage.setItem("token", token);
+        tokenStorage.setToken(token);
         localStorage.setItem("userRole", role);
 
         return render(
@@ -506,6 +511,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
       view.unmount();
 
       localStorage.clear();
+      tokenStorage.removeToken();
       render(
         <MemoryRouter initialEntries={["/"]}>
           <PublicRoute />

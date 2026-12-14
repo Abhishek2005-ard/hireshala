@@ -1,5 +1,13 @@
 import { jwtDecode } from "jwt-decode";
 
+let memoryAccessToken = null;
+
+if (typeof window !== "undefined") {
+  window.addEventListener("hireshala:auth-cleared", () => {
+    memoryAccessToken = null;
+  });
+}
+
 const isValidToken = (token) => {
   if (typeof token !== "string") {
     return false;
@@ -62,7 +70,7 @@ const getUniqueId = ({
     if (signupUniqueId) return signupUniqueId;
 
     const tokenUniqueId = readTokenUniqueId(
-      localStorage.getItem("token"),
+      tokenStorage.getToken(),
       formatDerivedId
     );
     return tokenUniqueId || fallback;
@@ -104,7 +112,7 @@ const getCandidateNamePart = ({
       }
     }
 
-    const token = localStorage.getItem("token");
+    const token = tokenStorage.getToken();
     if (token) {
       const { payload } = tokenStorage.getPayload(token);
       if (payload?.[tokenField]) return payload[tokenField];
@@ -123,10 +131,13 @@ const getCandidateNamePart = ({
 const tokenStorage = {
   setToken: (token) => {
     if (token && isValidToken(token)) {
+      memoryAccessToken = token;
       try {
-        localStorage.setItem("token", token);
-      } catch (err) {
-        console.error("❌ [TOKEN STORAGE] Failed to store token:", err);
+        localStorage.removeItem("token");
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+      } catch {
+        // Ignore storage cleanup errors
       }
     } else if (token) {
       console.warn("⚠️ [TOKEN STORAGE] Invalid token format - not storing");
@@ -153,12 +164,15 @@ const tokenStorage = {
   },
 
   getToken: () => {
-    return localStorage.getItem("token");
+    return memoryAccessToken;
   },
 
   removeToken: () => {
+    memoryAccessToken = null;
     try {
       localStorage.removeItem("token");
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
       // Also clear the token expired flag when removing token
       sessionStorage.removeItem("tokenExpiredFlag");
     } catch (err) {
@@ -167,7 +181,7 @@ const tokenStorage = {
   },
 
   hasToken: () => {
-    return !!localStorage.getItem("token");
+    return Boolean(memoryAccessToken);
   },
 
   userData: () => {
@@ -267,7 +281,7 @@ const tokenStorage = {
         const parsed = JSON.parse(user);
         if (parsed.email) return parsed.email;
       }
-      const token = localStorage.getItem("token");
+      const token = tokenStorage.getToken();
       if (token) {
         const { payload } = tokenStorage.getPayload(token);
         if (payload?.email) return payload.email;
