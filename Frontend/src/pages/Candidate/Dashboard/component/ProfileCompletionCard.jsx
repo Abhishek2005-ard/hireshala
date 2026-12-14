@@ -117,13 +117,7 @@ export default function ProfileCompletionCard({
     : DEFAULT_BADGES
 );
 
-  useEffect(() => {
-  const allDone = profileCompleted || completionPercentage >= 100;
-  if (allDone && badges.some((b) => !b.completed)) {
-    setBadges((prev) => prev.map((b) => ({ ...b, completed: true })));
-    setIncompleteSections([]);
-  }
-}, [profileCompleted, completionPercentage, badges]);
+
 
   const applyDashboardData = (data) => {
     if (!data) return;
