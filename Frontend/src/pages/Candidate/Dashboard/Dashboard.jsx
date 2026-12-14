@@ -203,31 +203,7 @@ export default function StudentPostLoginDashboard() {
       ? "Profile unavailable"
       : profile.firstName;
 
-  const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
-const COMPLETED_AT_KEY = "profileCompletedAt";
 
-const [showTopCard, setShowTopCard] = useState(false);
-
-useEffect(() => {
-  if (!dashboardData) return; // wait until data has loaded
-
-  try {
-    if (!isProfileComplete) {
-      localStorage.removeItem(COMPLETED_AT_KEY); // incomplete again, reset
-      setShowTopCard(false);
-      return;
-    }
-    const saved = localStorage.getItem(COMPLETED_AT_KEY);
-    if (!saved) {
-      localStorage.setItem(COMPLETED_AT_KEY, String(Date.now()));
-      setShowTopCard(false);
-    } else {
-      setShowTopCard(Date.now() - Number(saved) >= ONE_MONTH_MS);
-    }
-  } catch {
-    setShowTopCard(false);
-  }
-}, [isProfileComplete, dashboardData]);
 
   return (
     <div className="flex-1 min-h-screen bg-white py-4 sm:py-8 px-4 sm:px-8 lg:px-[48px] w-full flex flex-col items-center overflow-x-hidden">
@@ -245,14 +221,12 @@ useEffect(() => {
       </div>
 
       {/* Separate Full-Width Stretched Container for Complete Your Profile Card */}
-      {/* {(!isProfileComplete || showTopCard) && (
       <div className="w-full mb-6">
         <ProfileCompletionCard
           percentage={completionPercentage}
           dashboardData={dashboardData}
         />
       </div>
-      )} */}
 
       {/* Separate Full-Width Stretched Container for Promotional Banner */}
       <div className="w-full mb-6">
