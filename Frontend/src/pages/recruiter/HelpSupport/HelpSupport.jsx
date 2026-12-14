@@ -1,9 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { Plus, Search, X, ChevronDown, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
-import { createTicket, getTickets } from "../../../services/candidate/recruiter-support-tickets";
+import { getTickets } from "../../../services/candidate/recruiter-support-tickets";
 import CommonPagination from "../../../components/admin/common/CommonPagination";
 import { RecruiterPageHeader } from "../common";
+import RaiseNewTicket from "../Settings/components/RaiseNewTicket";
+import SupportRequestSuccess from "../Settings/components/SupportRequestSuccess";
 
 // Categories mirror the backend ticket enum (same contract used by Settings > Security & Ticket Desk)
 const CATEGORIES = [
@@ -31,14 +33,8 @@ export default function HelpSupport() {
   // Modal States
   const [isRaiseModalOpen, setIsRaiseModalOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
-
-  // Form State
-  const [formData, setFormData] = useState({
-    category: "",
-    subject: "",
-    message: "",
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedTicket, setSubmittedTicket] = useState(null);
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
 
   // Scroll to top on page mount
   useEffect(() => {
@@ -115,62 +111,28 @@ export default function HelpSupport() {
     return filteredTickets.slice(start, start + itemsPerPage);
   }, [filteredTickets, safeCurrentPage, itemsPerPage]);
 
-  const handleCreateTicket = async (e) => {
-    e.preventDefault();
-    if (!formData.category) {
-      toast.error("Please select a category");
-      return;
-    }
-    if (!formData.subject.trim()) {
-      toast.error("Please enter a subject");
-      return;
-    }
-    if (!formData.message.trim()) {
-      toast.error("Please enter your message details");
-      return;
-    }
+  const handleTicketCreated = (ticket, formData, ticketSummary) => {
+    const category = ticket?.category || formData.category;
+    const createdAt = ticket?.createdAt ? new Date(ticket.createdAt) : new Date();
 
-    setIsSubmitting(true);
-
-    try {
-      const res = await createTicket({
-        category: formData.category,
-        subject: formData.subject.trim(),
-        description: formData.message.trim(),
-      });
-
-      if (!res?.success) {
-        toast.error(res?.message || "Failed to raise support ticket. Please try again.");
-        return;
-      }
-
-      const ticketPayload = res.data?.data || res.data || {};
-      const createdAtRaw = ticketPayload.createdAt ? new Date(ticketPayload.createdAt) : new Date();
-      const newTicketObj = {
-        id:
-          ticketPayload.ticketNumber ||
-          ticketPayload.ticketId ||
-          ticketPayload._id ||
-          "HS-N/A",
-        subject: ticketPayload.subject || formData.subject.trim(),
-        category:
-          CATEGORY_LABELS[ticketPayload.category] ||
-          formData.category,
+    setTickets((prev) => [
+      {
+        id: ticket?.ticketNumber || ticket?.ticketId || ticket?._id || "HS-N/A",
+        subject: ticket?.subject || formData.subject,
+        category: CATEGORY_LABELS[category] || category,
         status: "Open",
-        message: ticketPayload.description || formData.message.trim(),
-        createdAt: createdAtRaw.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }),
-      };
-
-      setTickets((prev) => [newTicketObj, ...prev]);
-      setIsRaiseModalOpen(false);
-      setFormData({ category: "", subject: "", message: "" });
-      toast.success("Support ticket raised successfully!");
-    } catch (err) {
-      console.error("Failed to create support ticket:", err);
-      toast.error("Failed to raise support ticket. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
+        message: ticket?.description || formData.description,
+        createdAt: createdAt.toLocaleDateString("en-US", {
+          month: "short",
+          day: "2-digit",
+          year: "numeric",
+        }),
+      },
+      ...prev,
+    ]);
+    setSubmittedTicket(ticketSummary);
+    setIsRaiseModalOpen(false);
+    setIsSuccessModalOpen(true);
   };
 
   const handleEmailSupportClick = (e) => {
@@ -410,88 +372,42 @@ export default function HelpSupport() {
       </div>
 
       {/* ========================================================= */}
-      {/* RAISE NEW TICKET MODAL (Exact match for image 2 & 3)     */}
+      {/* RAISE NEW TICKET MODAL                                    */}
       {/* ========================================================= */}
       {isRaiseModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <h2 className="text-xl font-bold text-slate-900">Raise New Ticket</h2>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="raise-ticket-modal-title"
+            className="relative max-h-[92vh] w-full max-w-[640px] overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-2xl sm:p-6"
+          >
+            <div className="mb-4 flex justify-end">
               <button
                 type="button"
                 onClick={() => setIsRaiseModalOpen(false)}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                aria-label="Close raise ticket form"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
               >
                 <X size={18} />
               </button>
             </div>
-
-            {/* Modal Form */}
-            <form onSubmit={handleCreateTicket} className="flex flex-col gap-5">
-              {/* Field 1: Category */}
-              <div>
-                <label htmlFor="support-ticket-category" className="block text-sm font-semibold text-slate-700 mb-2">
-                  Category <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <select
-                    id="support-ticket-category"
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full appearance-none bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D61E7] cursor-pointer"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat.value || "placeholder"} value={cat.value} disabled={!cat.value} className={!cat.value ? "text-slate-400" : ""}>
-                        {cat.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={18} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                </div>
-              </div>
-
-              {/* Field 2: Subject */}
-              <div>
-                <label htmlFor="support-ticket-subject" className="block text-sm font-semibold text-slate-700 mb-2">
-                  Subject <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="support-ticket-subject"
-                  type="text"
-                  placeholder="Enter your issue"
-                  value={formData.subject}
-                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D61E7] transition-all"
-                />
-              </div>
-
-              {/* Field 3: Message */}
-              <div>
-                <label htmlFor="support-ticket-message" className="block text-sm font-semibold text-slate-700 mb-2">
-                  Message <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  id="support-ticket-message"
-                  rows={4}
-                  placeholder="Please explain your issue clearly..."
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D61E7] transition-all resize-y"
-                />
-              </div>
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full mt-2 py-3.5 px-4 bg-[#1D61E7] hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all duration-200 cursor-pointer text-base active:scale-[0.99] disabled:opacity-70"
-              >
-                {isSubmitting ? "Submitting Request..." : "Submit Support Request"}
-              </button>
-            </form>
+            <h2 id="raise-ticket-modal-title" className="sr-only">
+              Raise New Ticket
+            </h2>
+            <RaiseNewTicket
+              onTicketCreated={handleTicketCreated}
+              showSuccessModal={false}
+            />
           </div>
         </div>
+      )}
+
+      {isSuccessModalOpen && (
+        <SupportRequestSuccess
+          ticket={submittedTicket}
+          onClose={() => setIsSuccessModalOpen(false)}
+        />
       )}
 
       {/* ========================================================= */}

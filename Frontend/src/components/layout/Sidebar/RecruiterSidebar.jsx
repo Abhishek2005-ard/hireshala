@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   Copy,
   Settings,
-  ScrollText,
 } from 'lucide-react';
 import usePostingQuota from '../../../hooks/usePostingQuota';
 import { tokenStorage } from '../../../utils/helper/tokenStorage';
@@ -220,40 +219,7 @@ const RecruiterSidebar = ({ closeSidebar, isCollapsed = false, onToggleCollapse 
             </>
           )}
         </NavLink>
-
-        {/* Communication Logs Link */}
-        <NavLink
-          to="/recruiter/communication-logs"
-          title={isCollapsed ? 'Communication Logs' : undefined}
-          onClick={() => { if (closeSidebar) closeSidebar(); }}
-          className={({ isActive }) => `
-            group flex items-center rounded-xl font-medium transition-all duration-150
-            ${
-              isCollapsed
-                ? 'justify-center w-11 h-11 mx-auto px-0'
-                : 'w-full gap-3 px-3.5 py-2.5 text-[14px]'
-            }
-            ${
-              isActive
-                ? isCollapsed
-                  ? 'bg-blue-50 text-[#003996] ring-1 ring-blue-200/70 shadow-2xs font-semibold'
-                  : 'bg-gradient-to-r from-blue-50 to-indigo-50/40 text-[#003996] font-semibold border-l-[3.5px] border-[#003996]'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-[#003996]'
-            }
-          `}
-        >
-          {({ isActive }) => (
-            <>
-              <ScrollText
-                size={19}
-                className={`transition-colors shrink-0 ${isActive ? 'text-[#003996]' : 'text-slate-400 group-hover:text-[#003996]'
-                  }`}
-              />
-              {!isCollapsed && <span className="flex-1 truncate">Communication Logs</span>}
-            </>
-          )}
-        </NavLink>
-
+        
         {/* Help & Support Link */}
         <NavLink
           to="/recruiter/help-support"

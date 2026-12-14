@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { ChevronDown, LogOut, Tag, Settings, ScrollText } from "lucide-react";
+import { ChevronDown, LogOut, Tag, Settings } from "lucide-react";
 
 import profileImg from "../../../../assets/images/male avatar.svg";
 import iconPeople2 from "../../../../assets/icons/Icon_people2.svg";
@@ -18,11 +18,6 @@ const DEFAULT_MENU_ITEMS = [
     label: "Plans & Pricing",
     path: "/recruiter/pricing",
     iconLucide: Tag,
-  },
-  {
-    label: "Communication Logs",
-    path: "/recruiter/communication-logs",
-    iconLucide: ScrollText,
   },
   {
     label: "Settings",
