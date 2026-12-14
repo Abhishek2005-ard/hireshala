@@ -2262,3 +2262,102 @@ test("candidateManagementService syncs admin totalExp edits into experience.work
     Application.find = originalApplicationFind;
   }
 });
+
+test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and named DOBs, persists birthplaceState, and validates errors cleanly", async () => {
+  const originalFindById = Candidate.findById;
+  const originalUserFindById = User.findById;
+  const originalCareerGuidanceFindOne = CareerGuidance.findOne;
+  const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
+  const originalPaymentFind = Payment.find;
+  const originalApplicationFind = Application.find;
+
+  const mockCandidateDoc = {
+    _id: "507f1f77bcf86cd799439055",
+    userId: "507f1f77bcf86cd799439056",
+    firstName: "Asha",
+    lastName: "Rao",
+    personal: {
+      currentAddress: { city: "Pune", state: "Maharashtra" },
+      permanentAddress: { sameAsCurrent: true, address: { state: "Maharashtra" } },
+    },
+    academics: { higherEducation: { passingYear: 2024 } },
+    experience: {},
+    preferences: {},
+    async save() {},
+    toObject() {
+      return {
+        _id: this._id,
+        userId: { _id: this.userId, email: "asha@example.com" },
+        firstName: this.firstName,
+        lastName: this.lastName,
+        personal: this.personal,
+        academics: this.academics,
+        experience: this.experience,
+        preferences: this.preferences,
+      };
+    },
+  };
+
+  try {
+    Candidate.findById = () => ({
+      populate: async () => mockCandidateDoc,
+      then: (resolve) => Promise.resolve(mockCandidateDoc).then(resolve),
+    });
+    User.findById = async () => ({ _id: mockCandidateDoc.userId, email: "asha@example.com" });
+    CareerGuidance.findOne = () => ({ lean: async () => null });
+    InternshipEnrollment.findOne = () => ({ lean: async () => null });
+    Payment.find = () => ({ sort: () => ({ lean: async () => [] }) });
+    Application.find = () => ({
+      sort() { return this; },
+      populate() { return this; },
+      lean: async () => [],
+    });
+
+    const updated = await candidateManagementService.updateStudentProfile(mockCandidateDoc._id, {
+      dob: "14/03/2001",
+      birthplaceState: "Gujarat",
+      passingYear: "",
+    });
+    assert.strictEqual(updated.personal.dateOfBirth.toISOString(), "2001-03-14T00:00:00.000Z");
+    assert.strictEqual(updated.personal.permanentAddress.address.state, "Gujarat");
+    assert.strictEqual(updated.personal.permanentAddress.sameAsCurrent, false);
+    assert.strictEqual(updated.academics.higherEducation.passingYear, undefined);
+
+    const updatedNamedDob = await candidateManagementService.updateStudentProfile(mockCandidateDoc._id, {
+      dob: "05 Nov 1999",
+    });
+    assert.strictEqual(updatedNamedDob.personal.dateOfBirth.toISOString(), "1999-11-05T00:00:00.000Z");
+
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { name: "Single" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "31/02/2001" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { passingYear: "1900" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+
+    // Mongoose ValidationError during save surfaces as 400 ApiError instead of 500
+    mockCandidateDoc.save = async () => {
+      const err = new Error("Validation failed");
+      err.name = "ValidationError";
+      err.errors = { lastName: { message: "Last name is shorter than minimum allowed length" } };
+      throw err;
+    };
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { currentCity: "Surat" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+  } finally {
+    Candidate.findById = originalFindById;
+    User.findById = originalUserFindById;
+    CareerGuidance.findOne = originalCareerGuidanceFindOne;
+    InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
+    Payment.find = originalPaymentFind;
+    Application.find = originalApplicationFind;
+  }
+});

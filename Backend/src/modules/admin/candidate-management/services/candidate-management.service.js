@@ -1084,22 +1084,98 @@ const getStudentPaymentHistory = async (candidateId) => {
   return payments.map((payment) => normalizeOnlinePayment(payment, {}));
 };
 
-const applyNameUpdates = (candidate, updateData) => {
-  if (updateData.firstName !== undefined && String(updateData.firstName).trim().length >= 2) {
-    candidate.firstName = String(updateData.firstName).trim();
+const MONTH_NAME_MAP = new Map([
+  ["jan", 1], ["january", 1],
+  ["feb", 2], ["february", 2],
+  ["mar", 3], ["march", 3],
+  ["apr", 4], ["april", 4],
+  ["may", 5],
+  ["jun", 6], ["june", 6],
+  ["jul", 7], ["july", 7],
+  ["aug", 8], ["august", 8],
+  ["sep", 9], ["sept", 9], ["september", 9],
+  ["oct", 10], ["october", 10],
+  ["nov", 11], ["november", 11],
+  ["dec", 12], ["december", 12],
+]);
+
+const buildValidatedUtcDate = (year, month, day) => {
+  const currentYear = new Date().getUTCFullYear();
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return null;
   }
-  if (updateData.lastName !== undefined && String(updateData.lastName).trim().length >= 2) {
-    candidate.lastName = String(updateData.lastName).trim();
+  if (year < 1900 || year > currentYear || month < 1 || month > 12 || day < 1) {
+    return null;
+  }
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date.getTime() > Date.now() ? null : date;
+};
+
+const parseUtcDateInput = (rawDate) => {
+  const trimmed = String(rawDate || "").trim();
+  if (!trimmed) return null;
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(trimmed);
+  if (isoMatch) {
+    return buildValidatedUtcDate(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  }
+
+  const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed);
+  if (dmyMatch) {
+    return buildValidatedUtcDate(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]));
+  }
+
+  const namedMatch = /^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/.exec(trimmed);
+  if (namedMatch) {
+    const month = MONTH_NAME_MAP.get(namedMatch[2].toLowerCase());
+    if (month) {
+      return buildValidatedUtcDate(Number(namedMatch[3]), month, Number(namedMatch[1]));
+    }
+  }
+
+  return null;
+};
+
+const applyNameUpdates = (candidate, updateData) => {
+  if (updateData.firstName !== undefined) {
+    const first = String(updateData.firstName).trim();
+    if (first.length < 2) {
+      throw new ApiError(400, "First name must be at least 2 characters");
+    }
+    candidate.firstName = first;
+  }
+  if (updateData.lastName !== undefined) {
+    const last = String(updateData.lastName).trim();
+    if (last.length < 2) {
+      throw new ApiError(400, "Last name must be at least 2 characters");
+    }
+    candidate.lastName = last;
   }
   if (updateData.name !== undefined && typeof updateData.name === "string") {
     const parts = updateData.name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length > 0 && parts[0].length >= 2) {
-      candidate.firstName = parts[0];
+    if (parts.length < 2) {
+      throw new ApiError(
+        400,
+        "Full name must include first and last name (at least 2 characters each)"
+      );
     }
-    const rest = parts.slice(1).join(" ");
-    if (rest.length >= 2) {
-      candidate.lastName = rest;
+    const firstName = parts[0];
+    const lastName = parts.slice(1).join(" ");
+    if (firstName.length < 2 || lastName.length < 2) {
+      throw new ApiError(
+        400,
+        "Full name must include first and last name (at least 2 characters each)"
+      );
     }
+    candidate.firstName = firstName;
+    candidate.lastName = lastName;
   }
 };
 
@@ -1127,15 +1203,35 @@ const applyPersonalUpdates = (candidate, updateData) => {
     candidate.personal.gender = String(updateData.gender).trim();
   }
   const dobInput = updateData.dob ?? updateData.dateOfBirth;
-  if (dobInput !== undefined && String(dobInput).trim()) {
-    const parsedDob = new Date(dobInput);
-    if (!Number.isNaN(parsedDob.getTime())) {
+  if (dobInput !== undefined) {
+    const trimmedDob = dobInput === null ? "" : String(dobInput).trim();
+    if (trimmedDob) {
+      const parsedDob = parseUtcDateInput(trimmedDob);
+      if (!parsedDob) {
+        throw new ApiError(400, "Please enter a valid Date of Birth");
+      }
       candidate.personal.dateOfBirth = parsedDob;
+    } else {
+      candidate.personal.dateOfBirth = undefined;
     }
   }
   const contactInput = updateData.mobileNo ?? updateData.contactNumber ?? updateData.phone;
   if (contactInput !== undefined) {
     candidate.personal.contactNumber = String(contactInput).trim();
+  }
+
+  if (updateData.birthplaceState !== undefined) {
+    const nextBirthplaceState = String(updateData.birthplaceState).trim();
+    candidate.personal.permanentAddress = candidate.personal.permanentAddress || {};
+    candidate.personal.permanentAddress.address =
+      candidate.personal.permanentAddress.address || {};
+    candidate.personal.permanentAddress.address.state = nextBirthplaceState;
+    if (
+      candidate.personal.permanentAddress.sameAsCurrent &&
+      nextBirthplaceState !== (candidate.personal.currentAddress?.state || "")
+    ) {
+      candidate.personal.permanentAddress.sameAsCurrent = false;
+    }
   }
 
   const hasAddressUpdate =
@@ -1178,9 +1274,15 @@ const applyAcademicUpdates = (candidate, updateData) => {
   if (updateData.degree !== undefined) {
     candidate.academics.higherEducation.degree = String(updateData.degree).trim();
   }
-  if (updateData.passingYear !== undefined && updateData.passingYear !== "") {
-    const parsedYear = Number(updateData.passingYear);
-    if (Number.isInteger(parsedYear) && parsedYear >= 1950) {
+  if (updateData.passingYear !== undefined) {
+    const trimmedYear = updateData.passingYear === null ? "" : String(updateData.passingYear).trim();
+    if (!trimmedYear) {
+      candidate.academics.higherEducation.passingYear = undefined;
+    } else {
+      const parsedYear = Number(trimmedYear);
+      if (!Number.isInteger(parsedYear) || parsedYear < 1950 || parsedYear > 2100) {
+        throw new ApiError(400, "Please enter a valid passing year (1950-2100)");
+      }
       candidate.academics.higherEducation.passingYear = parsedYear;
     }
   }
@@ -1337,7 +1439,15 @@ const updateStudentProfile = async (candidateId, updateData = {}) => {
   applyPreferenceUpdates(candidate, updateData);
   applyResumeUpdate(candidate, updateData);
 
-  await candidate.save();
+  try {
+    await candidate.save();
+  } catch (error) {
+    if (error?.name === "ValidationError") {
+      const firstIssue = Object.values(error.errors || {})[0];
+      throw new ApiError(400, firstIssue?.message || "Invalid student profile data");
+    }
+    throw error;
+  }
   await cleanupPreviousCloudinaryResume(previousResumeUrl, candidate.resume?.url?.trim());
   return getStudentFullProfile(candidate._id);
 };
