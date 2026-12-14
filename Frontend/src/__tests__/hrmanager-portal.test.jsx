@@ -9,7 +9,11 @@ import NeedsAttentionCard from "../pages/hrmanagerportal/components/NeedsAttenti
 import HRLeaderboard from "../pages/hrmanagerportal/components/HRLeaderboard";
 import ManagerAnalyticsCharts from "../pages/hrmanagerportal/components/ManagerAnalyticsCharts";
 import TargetSettingHistoryTable from "../pages/hrmanagerportal/components/TargetSettingHistoryTable";
-import { formatTargetHistoryDateTime } from "../pages/hrmanagerportal/data/managedHiringPortalData";
+import {
+  formatTargetHistoryDateTime,
+  validatePortalDateRange,
+  formatLocalYyyyMmDd,
+} from "../pages/hrmanagerportal/data/managedHiringPortalData";
 
 const getTargetProgress = (applications, target) => {
   const apps = Number(applications);
@@ -298,5 +302,38 @@ describe("HR Manager Portal Components", () => {
     expect(formatTargetHistoryDateTime({ dateTime: "2026-12-11T07:30:00.000Z" })).toMatch(
       /11 Dec 2026,\s*01:00\s*pm/i
     );
+  });
+
+  it("ManagerAnalyticsCharts blocks future/out-of-range years like 2222 and lets the user reset", () => {
+    const todayStr = formatLocalYyyyMmDd(new Date());
+    render(
+      <ManagerAnalyticsCharts
+        hrList={[{ id: "hr-1", name: "Aman", applications: 10, target: 20 }]}
+        dailyTrend={[{ date: "10 Dec", applications: 25, interviews: 5 }]}
+      />
+    );
+
+    const fromInput = screen.getByLabelText("Timeline from date");
+    const toInput = screen.getByLabelText("Timeline to date");
+    expect(fromInput).toHaveAttribute("min", "2020-01-01");
+    expect(toInput).toHaveAttribute("max", todayStr);
+
+    fireEvent.change(toInput, { target: { value: "2222-12-10" } });
+    expect(screen.getByTestId("timeline-range-error")).toHaveTextContent(
+      /future years like 2222 are not allowed/i
+    );
+    expect(screen.queryByRole("img", { name: /timeline trend chart/i })).toBeNull();
+
+    fireEvent.change(fromInput, { target: { value: "1999-05-01" } });
+    expect(screen.getByTestId("timeline-range-error")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset to Last 14 Days" }));
+    expect(screen.queryByTestId("timeline-range-error")).toBeNull();
+    expect(screen.getByRole("img", { name: /timeline trend chart/i })).toBeInTheDocument();
+
+    expect(validatePortalDateRange("2026-12-01", "2222-12-14", "2026-12-14").isValid).toBe(false);
+    expect(validatePortalDateRange("0002-12-01", "2026-12-14", "2026-12-14").isValid).toBe(false);
+    expect(validatePortalDateRange("2026-02-31", "2026-12-14", "2026-12-14").isValid).toBe(false);
+    expect(validatePortalDateRange("2026-12-01", "2026-12-14", "2026-12-14").isValid).toBe(true);
   });
 });

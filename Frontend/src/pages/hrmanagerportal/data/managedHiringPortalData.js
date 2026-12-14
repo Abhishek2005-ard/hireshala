@@ -50,8 +50,110 @@ export function formatTargetHistoryDateTime(entry) {
   });
 }
 
+export const MIN_PORTAL_DATE = "2020-01-01";
+export const MIN_PORTAL_YEAR = 2020;
+
+const YYYY_MM_DD_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatLocalYyyyMmDd(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function parseStrictLocalDate(dateStr) {
+  if (typeof dateStr !== "string") return null;
+  const match = dateStr.trim().match(YYYY_MM_DD_REGEX);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+export function validateSinglePortalDate(dateStr, maxDateStr = formatLocalYyyyMmDd()) {
+  const parsed = parseStrictLocalDate(dateStr);
+  if (!parsed) return { valid: false, date: null, reason: "format" };
+
+  const maxDate = parseStrictLocalDate(maxDateStr) || new Date();
+  maxDate.setHours(0, 0, 0, 0);
+  const year = parsed.getFullYear();
+
+  if (year < MIN_PORTAL_YEAR || year > maxDate.getFullYear() || parsed > maxDate) {
+    return { valid: false, date: parsed, reason: "bounds" };
+  }
+  return { valid: true, date: parsed, reason: "" };
+}
+
+export function validatePortalDateRange(
+  dateFrom,
+  dateTo,
+  maxDateStr = formatLocalYyyyMmDd()
+) {
+  const fromCheck = validateSinglePortalDate(dateFrom, maxDateStr);
+  const toCheck = validateSinglePortalDate(dateTo, maxDateStr);
+  const fromInvalid = !fromCheck.valid;
+  const toInvalid = !toCheck.valid;
+
+  if (fromCheck.reason === "bounds" || toCheck.reason === "bounds") {
+    return {
+      isValid: false,
+      startDate: null,
+      endDate: null,
+      fromInvalid: fromCheck.reason === "bounds",
+      toInvalid: toCheck.reason === "bounds",
+      error: `Please enter a valid date between 01 Jan ${MIN_PORTAL_YEAR} and today (future years like 2222 are not allowed).`,
+    };
+  }
+
+  if (fromInvalid || toInvalid) {
+    return {
+      isValid: false,
+      startDate: null,
+      endDate: null,
+      fromInvalid,
+      toInvalid,
+      error: "Please enter valid 'From' and 'To' dates.",
+    };
+  }
+
+  if (fromCheck.date > toCheck.date) {
+    return {
+      isValid: false,
+      startDate: null,
+      endDate: null,
+      fromInvalid: true,
+      toInvalid: true,
+      error: "Invalid date range selected. Please ensure the 'From' date is before or equal to the 'To' date.",
+    };
+  }
+
+  return {
+    isValid: true,
+    startDate: fromCheck.date,
+    endDate: toCheck.date,
+    fromInvalid: false,
+    toInvalid: false,
+    error: "",
+  };
+}
+
 export default {
   INITIAL_HR_DATA,
   INITIAL_TARGET_HISTORY,
   formatTargetHistoryDateTime,
+  MIN_PORTAL_DATE,
+  formatLocalYyyyMmDd,
+  validatePortalDateRange,
 };
