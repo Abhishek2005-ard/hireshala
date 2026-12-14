@@ -1,0 +1,57 @@
+import toast from "react-hot-toast";
+import { clearAuthStorage } from "./helper/storageHelper";
+import { stopTokenExpirationWatcher } from "./session/tokenExpirationHandler";
+
+const BASE_API_URL = (import.meta.env.VITE_BASE_URL || "http://localhost:5000/api/v1").replace(/\/+$/, "");
+
+let activeSource = null;
+let activeToken = null;
+let subscriberCount = 0;
+
+const closeActiveSource = () => {
+  if (activeSource) {
+    activeSource.close();
+    activeSource = null;
+    activeToken = null;
+  }
+};
+
+/**
+ * Subscribe the current authenticated tab to real-time session revocation events.
+ * Returns an unsubscribe cleanup function.
+ */
+export const subscribeSessionRevocation = (token, redirectTo = "/candidate-login") => {
+  if (!token || typeof EventSource === "undefined") {
+    return () => {};
+  }
+
+  subscriberCount += 1;
+
+  if (!activeSource || activeToken !== token) {
+    closeActiveSource();
+    activeToken = token;
+    const url = `${BASE_API_URL}/auth/session-events?token=${encodeURIComponent(token)}`;
+    const source = new EventSource(url);
+
+    source.addEventListener("session-revoked", () => {
+      closeActiveSource();
+      stopTokenExpirationWatcher();
+      clearAuthStorage();
+      toast.error("Your password was changed. Please log in again.", {
+        id: "session-revoked-toast",
+      });
+      if (typeof window !== "undefined") {
+        window.location.replace(redirectTo);
+      }
+    });
+
+    activeSource = source;
+  }
+
+  return () => {
+    subscriberCount = Math.max(0, subscriberCount - 1);
+    if (subscriberCount === 0) {
+      closeActiveSource();
+    }
+  };
+};

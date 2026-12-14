@@ -1524,7 +1524,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
           <button
             onClick={() => {
               const opp = fullData || opportunity || {};
-              const token = localStorage.getItem("token") || localStorage.getItem("candidate_token");
+              const token = tokenStorage.getToken();
               if (!token || !tokenStorage.hasToken()) {
                 onClose?.();
                 navigate("/candidate-login", {
@@ -1601,7 +1601,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
         opportunityType={isJob ? "JOB" : "INTERNSHIP"}
         onConfirmSuccess={(oppItem) => {
           onClose?.();
-          const token = localStorage.getItem("token") || localStorage.getItem("candidate_token");
+          const token = tokenStorage.getToken();
           if (token) {
             const applyPath = isJob
               ? "/student/opportunities/explore-job/apply"

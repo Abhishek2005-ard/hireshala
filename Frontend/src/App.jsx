@@ -1,9 +1,14 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import PublicRoute from "./routes/PublicRoute";
 import { Toaster } from "react-hot-toast";
 import ScrollToTop from "./components/Common_ui/ScrollToTop";
 import Loader from "./components/Common_ui/Loader/Loader";
+import { tokenStorage } from "./utils/helper/tokenStorage";
+import {
+  hasStoredSessionHint,
+  hydrateSessionFromCookie,
+} from "./utils/helper/getTokenForPrivateApi";
 
 // Lazy-loaded Portal Routers (Code Splitting & Performance Optimization)
 const RecruiterRoute = lazy(() => import("./routes/RecruiterRoute"));
@@ -28,6 +33,25 @@ function CandidateRedirect() {
 
 
 function App() {
+  const [isHydratingSession, setIsHydratingSession] = useState(
+    () => !tokenStorage.hasToken() && hasStoredSessionHint(),
+  );
+
+  useEffect(() => {
+    if (!isHydratingSession) return;
+    let active = true;
+    void hydrateSessionFromCookie().finally(() => {
+      if (active) setIsHydratingSession(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isHydratingSession]);
+
+  if (isHydratingSession) {
+    return <Loader fullscreen />;
+  }
+
   return (
     <>
       <ScrollToTop />

@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { tokenStorage } from "../utils/helper/tokenStorage";
+import { subscribeSessionRevocation } from "../utils/sessionEvents";
 import {
   isTokenValid,
   getUserRole,
@@ -59,6 +61,12 @@ export default function ProtectedRoute({
 }) {
   const location = useLocation();
   const token = tokenStorage.getToken();
+  const validToken = token && isTokenValid(token) ? token : null;
+
+  useEffect(() => {
+    if (!validToken) return undefined;
+    return subscribeSessionRevocation(validToken, redirectTo);
+  }, [validToken, redirectTo]);
 
   // 1. Check if token exists
   if (!token) {
@@ -66,7 +74,7 @@ export default function ProtectedRoute({
   }
 
   // 2. Check token validity
-  if (!isTokenValid(token)) {
+  if (!validToken) {
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
