@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { Download } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import OpportunityTabs from "./components/OpportunityTabs";
 import OpportunityKpiCards from "./components/OpportunityKpiCards";
 import OpportunityFilters from "./components/OpportunityFilters";
@@ -117,6 +118,10 @@ export default function PremiumOpportunities() {
   }, [activeTab, debouncedSearch, statusFilter, typeFilter, currentPage, rowsPerPage]);
 
   const handleExportReport = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     const rows = opportunities.map((op, idx) => [
       idx + 1,
       op.jobId,

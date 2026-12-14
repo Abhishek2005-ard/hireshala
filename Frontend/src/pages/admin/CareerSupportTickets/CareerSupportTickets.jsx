@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { ArrowDownToLine, RefreshCw } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import TicketStatsCards from "./components/TicketStatsCards";
 import TicketFilters from "./components/TicketFilters";
 import TicketTable from "./components/TicketTable";
@@ -213,6 +214,10 @@ export default function CareerSupportTickets() {
   );
 
   const handleExportTickets = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     const headers = [
       "S.No.",
       "Ticket ID",

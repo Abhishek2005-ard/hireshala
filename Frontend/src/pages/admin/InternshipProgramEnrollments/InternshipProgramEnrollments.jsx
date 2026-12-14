@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import EnrollStatsCards from "./Components/EnrollStatsCards";
 import EnrollFilterTabs from "./Components/EnrollFilterTabs";
 import EnrollTableToolbar from "./Components/EnrollTableToolbar";
@@ -402,6 +403,10 @@ export default function EnrollInternshipProgram() {
 }, []);
 
   const handleExport = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     if (!sortedCandidates.length) {
       toast.error("No enrollments to export");
       return;

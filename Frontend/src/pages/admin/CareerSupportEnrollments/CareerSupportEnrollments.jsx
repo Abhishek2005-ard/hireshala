@@ -1,5 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
+import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import StatsCards from "./components/StatsCards";
 import FilterTabs from "./components/FilterTabs";
 import FiltersBar from "./components/FiltersBar";
@@ -292,6 +294,10 @@ export default function CareerSupport() {
 
   // Handle CSV Export
   const handleExport = useCallback(() => {
+    if (!canCurrentUserExportCsv()) {
+      toast.error("Export CSV is not permitted for your account");
+      return;
+    }
     if (!sortedEnrollments.length) return;
 
     const headers = [
