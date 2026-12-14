@@ -23,6 +23,7 @@ import {
 } from '../../../../utils/helper/adminMapperUtils';
 import EmptyTableRow from '../../../../components/admin/common/EmptyTableRow';
 import OpportunityTableHead from '../../../../components/admin/common/OpportunityTableHead';
+import { OpportunityPostTypeBadge } from '../../../../components/admin/common/OpportunityStatusPill';
 
 const INTERNSHIP_TABLE_COLUMNS = buildOpportunityTableColumns({
   profileLabel: 'Internship Profile',
@@ -349,20 +350,7 @@ export default function InternshipTable({
     }
   };
 
-  const getPostTypeBadge = (postType) => {
-    if (postType === 'Paid') {
-      return (
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-purple-50 text-purple-700 border border-purple-200/60">
-          Paid
-        </span>
-      );
-    }
-    return (
-      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-blue-50 text-blue-700 border border-blue-200/60">
-        Free
-      </span>
-    );
-  };
+  const getPostTypeBadge = (postType) => <OpportunityPostTypeBadge postType={postType} />;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs font-['Inter',sans-serif] overflow-hidden">

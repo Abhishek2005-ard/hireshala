@@ -16,11 +16,13 @@ import {
 import { DECIDED_STATUS_TABS } from '../../../../components/admin/common/opportunityStatusTabs';
 import EmptyTableRow from '../../../../components/admin/common/EmptyTableRow';
 import OpportunityTableHead from '../../../../components/admin/common/OpportunityTableHead';
+import { OpportunityPostTypeBadge } from '../../../../components/admin/common/OpportunityStatusPill';
 import {
   buildOpportunityCsvHeaders,
   buildOpportunityTableColumns,
   exportOpportunityCsv,
   formatOpenings,
+  resolvePostType,
   resolveRecruiterDisplay,
 } from '../../../../utils/helper/adminMapperUtils';
 
@@ -36,11 +38,15 @@ const JOB_TABLE_COLUMNS = buildOpportunityTableColumns({
   profileLabel: 'Job Profile',
   includeJobId: true,
   compensationLabel: 'Package',
+  includePostType: true,
+  postTypePosition: 'afterId',
 });
 
 const JOB_CSV_HEADERS = buildOpportunityCsvHeaders({
   profileHeader: 'JOB PROFILE',
   compensationHeader: 'PACKAGE',
+  includePostType: true,
+  postTypePosition: 'afterId',
 });
 
 const WORK_MODE_OPTIONS = ["Remote", "Hybrid", "On-site"];
@@ -302,6 +308,7 @@ export default function JobsTable({
         const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : 'Remote';
         const location = item.location || '';
         const postedDate = item.postedDate || '';
+        const postType = resolvePostType(item);
         const status = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
         const activity = getJobActivity(item);
 
@@ -309,6 +316,7 @@ export default function JobsTable({
           idx + 1,
           title,
           uniqueId,
+          postType,
           company,
           recruiterName,
           recruiterID,
@@ -563,7 +571,7 @@ export default function JobsTable({
           <tbody className="divide-y divide-slate-100 bg-white text-[11px] font-normal">
             {paginatedJobs.length === 0 ? (
               <EmptyTableRow
-                colSpan={16}
+                colSpan={JOB_TABLE_COLUMNS.length + 1}
                 isLoading={isLoading}
                 loadingText="Loading job posts..."
                 emptyText="No job posts found matching your search and filter criteria."
@@ -603,6 +611,11 @@ export default function JobsTable({
                     {/* JOB ID */}
                     <td className="px-3 py-2.5 text-left text-blue-600 font-normal whitespace-nowrap">
                       {item.uniqueId || "-"}
+                    </td>
+
+                    {/* POST TYPE */}
+                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                      <OpportunityPostTypeBadge postType={resolvePostType(item)} />
                     </td>
 
                     {/* 3. RECRUITER NAME */}

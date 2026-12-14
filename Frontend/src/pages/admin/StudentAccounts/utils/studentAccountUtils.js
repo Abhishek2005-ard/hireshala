@@ -212,18 +212,6 @@ export const resolveWorkMode = (s) => {
   return mode ? String(mode) : "N/A";
 };
 
-export const resolveUniqueId = (s = {}) => {
-  if (s.uniqueId && String(s.uniqueId).trim() !== "" && s.uniqueId !== "N/A") {
-    return String(s.uniqueId).trim();
-  }
-  const rawUserId = s.userId && typeof s.userId === "object" ? s.userId._id : s.userId;
-  const refId = rawUserId || s.candidateId || s._id || s.id;
-  if (refId) {
-    return `HS${String(refId).slice(-6).toUpperCase()}`;
-  }
-  return "N/A";
-};
-
 export const formatStudentIdValue = (val) => {
   if (val === undefined || val === null) return "";
   const str = String(val).trim();
@@ -234,47 +222,35 @@ export const formatStudentIdValue = (val) => {
   return str;
 };
 
+export const resolveUniqueId = (s = {}) => {
+  if (s.uniqueId && String(s.uniqueId).trim() !== "" && s.uniqueId !== "N/A") {
+    return String(s.uniqueId).trim();
+  }
+  const rawUserId = s.userId && typeof s.userId === "object" ? s.userId._id : s.userId;
+  const refId = rawUserId || s.candidateId || s._id || s.id;
+  return refId ? `HS${String(refId).slice(-6).toUpperCase()}` : "N/A";
+};
+
 /**
  * Resolves the Student ID (`HS...` / `uniqueId` / `studentId`) from an enrollment record
  * using the linked student/candidate/user reference, matching Student Accounts formatting.
  */
 export const resolveStudentDisplayId = (item = {}) => {
   if (!item || typeof item !== "object") return "";
-  const rawCandidate = item.candidate && typeof item.candidate === "object" ? item.candidate : {};
-  const rawUser = item.user && typeof item.user === "object" ? item.user : {};
-  const rawUserIdObj = item.userId && typeof item.userId === "object" ? item.userId : null;
-  const rawCandidateIdObj =
-    item.candidateId && typeof item.candidateId === "object" ? item.candidateId : null;
+  const nestedRefs = [item.candidate, item.user, item.userId, item.candidateId]
+    .filter((v) => v && typeof v === "object");
 
   const explicit =
-    item.studentId ||
-    rawCandidate.studentId ||
-    rawCandidate.uniqueId ||
-    rawUser.studentId ||
-    rawUser.uniqueId ||
-    rawUserIdObj?.studentId ||
-    rawUserIdObj?.uniqueId ||
-    rawCandidateIdObj?.studentId ||
-    rawCandidateIdObj?.uniqueId ||
-    "";
-  const formattedExplicit = formatStudentIdValue(explicit);
-  if (formattedExplicit) {
-    return formattedExplicit;
-  }
+    formatStudentIdValue(item.studentId) ||
+    nestedRefs.map((ref) => formatStudentIdValue(ref.studentId || ref.uniqueId)).find(Boolean);
+  if (explicit) return explicit;
 
-  const refId =
-    rawUserIdObj?._id ||
-    (typeof item.userId === "string" ? item.userId : "") ||
-    rawUser._id ||
-    rawCandidateIdObj?._id ||
-    (typeof item.candidateId === "string" ? item.candidateId : "") ||
-    rawCandidate.candidateId ||
-    rawCandidate._id ||
-    "";
-  if (refId) {
-    return `HS${String(refId).slice(-6).toUpperCase()}`;
-  }
-  return "";
+  const strRef =
+    (typeof item.userId === "string" && item.userId) ||
+    (typeof item.candidateId === "string" && item.candidateId);
+  const objRef = nestedRefs.map((ref) => ref._id || ref.candidateId).find(Boolean);
+  const refId = strRef || objRef || "";
+  return refId ? `HS${String(refId).slice(-6).toUpperCase()}` : "";
 };
 
 const resolveExperienceFlag = (nestedValue, flatValue) => {
