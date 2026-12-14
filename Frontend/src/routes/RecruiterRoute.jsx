@@ -51,9 +51,6 @@ const NotificationPage = lazy(
 const HelpSupport = lazy(
   () => import("../pages/recruiter/HelpSupport/HelpSupport"),
 );
-const CommunicationLogs = lazy(
-  () => import("../pages/recruiter/CommunicationLogs/CommunicationLogs"),
-);
 const Pricing = lazy(
   () => import("../pages/recruiter/Pricing/Pricing"),
 );
@@ -91,7 +88,6 @@ const RecruiterRoute = () => {
             <Route path="candidates" element={<Navigate to="/recruiter/shortlisted" replace />} />
             <Route path="applications" element={<Applications />} />
             <Route path="help-support" element={<HelpSupport />} />
-            <Route path="communication-logs" element={<CommunicationLogs />} />
             <Route path="pricing" element={<Pricing />} />
             <Route path="settings" element={<Setings />} />
 
