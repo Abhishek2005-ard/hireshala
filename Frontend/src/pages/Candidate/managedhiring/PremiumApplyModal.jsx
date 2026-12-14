@@ -36,6 +36,7 @@ export default function PremiumApplyModal({
     closeProfileModal,
     ensureProfileComplete,
     handleProfileGateError,
+    confirmGatedApproval,
   } = usePurchaseProfileGate();
 
   useEffect(() => {
@@ -232,41 +233,21 @@ export default function PremiumApplyModal({
     }
   };
 
-  const handleConfirmPaymentYes = async () => {
-    if (isSubmitting || isCheckingProfile || !opportunityId) return;
-    const gateResult = await ensureProfileComplete();
-    if (!gateResult.allowed) {
-      setShowPaymentConfirm(false);
-      return;
-    }
-    setIsSubmitting(true);
-
-    try {
-      let order = activeOrder;
-      if (!order?.id) {
-        const orderResp = await createPremiumOpportunityOrder({
+  const handleConfirmPaymentYes = () =>
+    confirmGatedApproval({
+      isBlocked: isSubmitting || !opportunityId,
+      activeOrder,
+      createOrder: () =>
+        createPremiumOpportunityOrder({
           opportunityType: String(opportunityType).toUpperCase(),
           opportunityId,
-        });
-        order = orderResp?.data?.data || orderResp?.data;
-      }
-
-      await verifyAndProceed({
-        razorpay_order_id: order?.id,
-        razorpay_payment_id: `pay_sim_${Date.now()}`,
-        razorpay_signature: "simulated_signature",
-      });
-    } catch (error) {
-      if (handleProfileGateError(error)) {
-        setShowPaymentConfirm(false);
-        setIsSubmitting(false);
-        return;
-      }
-      console.error("Payment confirmation error:", error);
-      toast.error("An error occurred during verification.");
-      setIsSubmitting(false);
-    }
-  };
+        }),
+      verifyOrder: verifyAndProceed,
+      setShowPaymentConfirm,
+      setIsSubmitting,
+      logLabel: "Payment confirmation error:",
+      errorToast: "An error occurred during verification.",
+    });
 
   const renderStatusBanner = () => {
     if (alreadyApplied) {

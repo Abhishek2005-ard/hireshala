@@ -108,6 +108,36 @@ import PremiumApplyModal from "../pages/Candidate/managedhiring/PremiumApplyModa
 const EXPECTED_MSG =
   "Please complete your profile before proceeding with the purchase.";
 
+const ONE_MONTH_PLAN = {
+  planId: "oneMonth",
+  name: "One Month",
+  price: "₹349",
+  priceAmount: 349,
+};
+
+const renderAndSubmitConsultationForm = (selectedPlan = ONE_MONTH_PLAN) => {
+  render(
+    <MemoryRouter>
+      <ConsultationForm selectedPlan={selectedPlan} />
+    </MemoryRouter>
+  );
+
+  fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
+    target: { name: "fullName", value: "Asha Rao" },
+  });
+  fireEvent.change(screen.getByPlaceholderText("9876543210"), {
+    target: { name: "mobile", value: "9876543210" },
+  });
+  fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
+    target: { name: "email", value: "asha@example.com" },
+  });
+  fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
+    target: { name: "goals", value: "Need structured guidance for placements." },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+};
+
 describe("Student Profile Completion Gate Before Purchase", () => {
   beforeEach(() => {
     cleanup();
@@ -151,38 +181,12 @@ describe("Student Profile Completion Gate Before Purchase", () => {
   });
 
   it("ConsultationForm blocks incomplete student and proceeds when complete", async () => {
-    const selectedPlan = {
-      planId: "oneMonth",
-      name: "One Month",
-      price: "₹349",
-      priceAmount: 349,
-    };
-
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
       data: { data: { profileCompleted: false, profileCompletionPercentage: 60 } },
     });
 
-    render(
-      <MemoryRouter>
-        <ConsultationForm selectedPlan={selectedPlan} />
-      </MemoryRouter>
-    );
-
-    fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
-      target: { name: "fullName", value: "Asha Rao" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("9876543210"), {
-      target: { name: "mobile", value: "9876543210" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
-      target: { name: "email", value: "asha@example.com" },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
-      target: { name: "goals", value: "Need structured guidance for placements." },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    renderAndSubmitConsultationForm();
 
     expect(await screen.findByText(EXPECTED_MSG)).toBeInTheDocument();
     expect(mocks.createConsultationDetails).not.toHaveBeenCalled();
@@ -209,51 +213,18 @@ describe("Student Profile Completion Gate Before Purchase", () => {
   });
 
   it("ConsultationForm fails closed when profile status is unknown or fetch fails", async () => {
-    const selectedPlan = {
-      planId: "oneMonth",
-      name: "One Month",
-      price: "₹349",
-      priceAmount: 349,
-    };
-
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
       data: { data: { firstName: "Asha" } },
     });
 
-    render(
-      <MemoryRouter>
-        <ConsultationForm selectedPlan={selectedPlan} />
-      </MemoryRouter>
-    );
-
-    fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
-      target: { name: "fullName", value: "Asha Rao" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("9876543210"), {
-      target: { name: "mobile", value: "9876543210" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
-      target: { name: "email", value: "asha@example.com" },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
-      target: { name: "goals", value: "Need structured guidance for placements." },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    renderAndSubmitConsultationForm();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/unable to verify/i);
     expect(mocks.createPaymentOrder).not.toHaveBeenCalled();
   });
 
   it("ConsultationForm displays ProfileIncompleteModal on backend 403 PROFILE_INCOMPLETE", async () => {
-    const selectedPlan = {
-      planId: "oneMonth",
-      name: "One Month",
-      price: "₹349",
-      priceAmount: 349,
-    };
-
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
       data: { data: { profileCompleted: true } },
@@ -268,26 +239,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
       error: { status: 403, code: "PROFILE_INCOMPLETE" },
     });
 
-    render(
-      <MemoryRouter>
-        <ConsultationForm selectedPlan={selectedPlan} />
-      </MemoryRouter>
-    );
-
-    fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
-      target: { name: "fullName", value: "Asha Rao" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("9876543210"), {
-      target: { name: "mobile", value: "9876543210" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
-      target: { name: "email", value: "asha@example.com" },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
-      target: { name: "goals", value: "Need structured guidance for placements." },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    renderAndSubmitConsultationForm();
 
     expect(await screen.findByText(EXPECTED_MSG)).toBeInTheDocument();
     expect(window.Razorpay).not.toHaveBeenCalled();

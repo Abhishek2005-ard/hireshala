@@ -5,7 +5,10 @@ import { useNavigate } from "react-router-dom";
 import {Loader2} from "lucide-react"
 import toast from "react-hot-toast";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
-import { usePurchaseProfileGate } from "../../../../../hooks/usePurchaseProfileGate";
+import {
+  usePurchaseModalLifecycle,
+  usePurchaseProfileGate,
+} from "../../../../../hooks/usePurchaseProfileGate";
 import { loadRazorpay, dismissRazorpayCheckout, shouldUseApprovalBypass } from "../../../../../utils/helper/loadRazorpay";
 import {
   createCareerLaunchpadOrder,
@@ -89,6 +92,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     closeProfileModal,
     ensureProfileComplete,
     handleProfileGateError,
+    confirmGatedApproval,
   } = usePurchaseProfileGate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
@@ -155,27 +159,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     }));
   }, [isOpen, isProfileLoading, prefillName, prefillEmail]);
 
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape" && isOpen && !isSubmitting && !isProfileModalOpen) {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, isProfileModalOpen, onClose]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isOpen]);
+  usePurchaseModalLifecycle({
+    isOpen,
+    isSubmitting,
+    isProfileModalOpen,
+    onClose,
+  });
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -372,46 +361,21 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     }
   };
 
-  const handleConfirmPaymentYes = async () => {
-    if (isSubmitting || isCheckingProfile) return;
-    const gateResult = await ensureProfileComplete();
-    if (!gateResult.allowed) {
-      setShowPaymentConfirm(false);
-      return;
-    }
-    setIsSubmitting(true);
-
-    try {
-      let order = activeOrder;
-      if (!order?.id) {
-        const paymentResp = await createCareerLaunchpadOrder({
-        profile: form.profile,
-        candidateType: form.candidateType,
-      });
-        if (!paymentResp?.data?.success && handleProfileGateError(paymentResp)) {
-          setShowPaymentConfirm(false);
-          setIsSubmitting(false);
-          return;
-        }
-        order = paymentResp?.data?.data || paymentResp?.data;
-      }
-
-      await verifyAndRedirect({
-        razorpay_order_id: order?.id,
-        razorpay_payment_id: `pay_sim_${Date.now()}`,
-        razorpay_signature: "simulated_signature",
-      });
-    } catch (error) {
-      if (handleProfileGateError(error)) {
-        setShowPaymentConfirm(false);
-        setIsSubmitting(false);
-        return;
-      }
-      console.error("Corporate Launchpad payment error:", error);
-      toast.error("Could not process payment verification.");
-      setIsSubmitting(false);
-    }
-  };
+  const handleConfirmPaymentYes = () =>
+    confirmGatedApproval({
+      isBlocked: isSubmitting,
+      activeOrder,
+      createOrder: () =>
+        createCareerLaunchpadOrder({
+          profile: form.profile,
+          candidateType: form.candidateType,
+        }),
+      verifyOrder: verifyAndRedirect,
+      setShowPaymentConfirm,
+      setIsSubmitting,
+      logLabel: "Corporate Launchpad payment error:",
+      errorToast: "Could not process payment verification.",
+    });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">

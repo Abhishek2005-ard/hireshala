@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { getCandidateProfile } from "../services/candidate/candidateServices";
 import { tokenStorage } from "../utils/helper/tokenStorage";
@@ -107,6 +107,57 @@ export function usePurchaseProfileGate({
     return false;
   }, []);
 
+  const confirmGatedApproval = useCallback(
+    async ({
+      isBlocked,
+      activeOrder,
+      createOrder,
+      verifyOrder,
+      setShowPaymentConfirm,
+      setIsSubmitting,
+      logLabel,
+      errorToast,
+    }) => {
+      if (isBlocked || isCheckingProfile) return;
+
+      const gateResult = await ensureProfileComplete();
+      if (!gateResult.allowed) {
+        setShowPaymentConfirm(false);
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        let order = activeOrder;
+        if (!order?.id) {
+          const paymentResp = await createOrder();
+          if (!paymentResp?.data?.success && handleProfileGateError(paymentResp)) {
+            setShowPaymentConfirm(false);
+            setIsSubmitting(false);
+            return;
+          }
+          order = paymentResp?.data?.data || paymentResp?.data;
+        }
+
+        await verifyOrder({
+          razorpay_order_id: order?.id,
+          razorpay_payment_id: `pay_sim_${Date.now()}`,
+          razorpay_signature: "simulated_signature",
+        });
+      } catch (error) {
+        if (handleProfileGateError(error)) {
+          setShowPaymentConfirm(false);
+          setIsSubmitting(false);
+          return;
+        }
+        console.error(logLabel, error);
+        toast.error(errorToast);
+        setIsSubmitting(false);
+      }
+    },
+    [ensureProfileComplete, handleProfileGateError, isCheckingProfile],
+  );
+
   return {
     isProfileModalOpen,
     isCheckingProfile,
@@ -114,7 +165,40 @@ export function usePurchaseProfileGate({
     closeProfileModal,
     ensureProfileComplete,
     handleProfileGateError,
+    confirmGatedApproval,
   };
+}
+
+/**
+ * Shared Escape + body scroll-lock lifecycle for payment modals that can host ProfileIncompleteModal.
+ */
+export function usePurchaseModalLifecycle({
+  isOpen,
+  isSubmitting,
+  isProfileModalOpen,
+  onClose,
+}) {
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && isOpen && !isSubmitting && !isProfileModalOpen) {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSubmitting, isProfileModalOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 }
 
 export default usePurchaseProfileGate;
