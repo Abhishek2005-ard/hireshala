@@ -6,9 +6,9 @@ import { getCandidateDashboard } from "../../../../services/candidate/candidateS
 
 function ProfileBadgeItem({ label, completed, onClick }) {
   const bgClass = completed
-    ? "bg-[#DFE9FA] hover:bg-[#D5E4F9] text-[#003180]"
-    : "bg-[#FFDAD64D] hover:bg-[#FFDAD680] text-[#BA1A1A]";
-  const textClass = completed ? "text-[#003180]" : "text-[#BA1A1A]";
+    ? "bg-emerald-50 hover:bg-emerald-100/80 text-emerald-700 border border-emerald-200/80"
+    : "bg-[#FFDAD64D] hover:bg-[#FFDAD680] text-[#BA1A1A] border border-[#BA1A1A]/20";
+  const textClass = completed ? "text-emerald-700" : "text-[#BA1A1A]";
 
   return (
     <button
@@ -18,11 +18,11 @@ function ProfileBadgeItem({ label, completed, onClick }) {
       title={completed ? `Completed: ${label} (Click to edit)` : `Incomplete: ${label} (Click to update)`}
     >
       {completed ? (
-        <CheckCircle size={14} className="text-[#003180] shrink-0" />
+        <CheckCircle size={14} className="text-emerald-600 shrink-0" />
       ) : (
         <AlertCircle size={14} className="text-[#BA1A1A] shrink-0" />
       )}
-      <span className={`text-[14px] sm:text-[16px] font-normal ${textClass}`}>
+      <span className={`text-[13px] sm:text-[14px] font-medium ${textClass}`}>
         {label}
       </span>
     </button>
@@ -33,22 +33,25 @@ const formatSectionLabel = (secKey) => {
   if (!secKey) return "";
   const key = String(secKey).toLowerCase().trim();
   const map = {
-    personal: "Personal Info",
-    "personal info": "Personal Info",
-    personalinfo: "Personal Info",
-    academics: "Education",
-    academic: "Education",
-    education: "Education",
+    personal: "Personal Information",
+    "personal info": "Personal Information",
+    "personal information": "Personal Information",
+    personalinfo: "Personal Information",
+    academics: "Academic Details",
+    academic: "Academic Details",
+    "academic details": "Academic Details",
+    education: "Academic Details",
     experience: "Work Experience",
     "work experience": "Work Experience",
     workexperience: "Work Experience",
     work_experience: "Work Experience",
-    preferences: "Preferences",
-    careerpreferences: "Preferences",
-    "career preferences": "Preferences",
-    resume: "Resume",
-    "resume / cv": "Resume",
-    cv: "Resume",
+    preferences: "Career Preferences",
+    careerpreferences: "Career Preferences",
+    "career preferences": "Career Preferences",
+    resume: "Resume Link",
+    "resume link": "Resume Link",
+    "resume / cv": "Resume Link",
+    cv: "Resume Link",
   };
   return map[key] || (typeof secKey === "string" ? secKey.charAt(0).toUpperCase() + secKey.slice(1) : String(secKey));
 };
@@ -76,11 +79,11 @@ const getSectionRoute = (secKeyOrLabel) => {
 };
 
 const DEFAULT_BADGES = [
-  { key: "personal", label: "Personal Info", completed: false },
-  { key: "academics", label: "Education", completed: false },
-  { key: "preferences", label: "Preferences", completed: false },
+  { key: "personal", label: "Personal Information", completed: false },
+  { key: "academics", label: "Academic Details", completed: false },
   { key: "experience", label: "Work Experience", completed: false },
-  { key: "resume", label: "Resume", completed: false },
+  { key: "preferences", label: "Career Preferences", completed: false },
+  { key: "resume", label: "Resume Link", completed: false },
 ];
 
 export default function ProfileCompletionCard({
