@@ -88,7 +88,7 @@ export default function EnrollInternshipTable({
     if (isLoading) {
       return (
         <tr>
-          <td colSpan={11} className="py-12 text-center text-slate-400 text-xs">
+          <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
             <div className="flex items-center justify-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
               <span>Loading enrollments...</span>
@@ -101,7 +101,7 @@ export default function EnrollInternshipTable({
     if (candidates.length === 0) {
       return (
         <tr>
-          <td colSpan={11} className="py-12 text-center text-slate-400 text-xs">
+          <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
             No enrolled candidates found matching your criteria.
           </td>
         </tr>
@@ -121,7 +121,12 @@ export default function EnrollInternshipTable({
         >
           {/* S.NO */}
           <td className="px-3 py-2.5 text-center text-slate-400 font-normal whitespace-nowrap">
-            {row.sNo || displayIndex}
+            {displayIndex}
+          </td>
+
+          {/* ENROLLMENT ID (left blank when not yet issued) */}
+          <td className="px-3 py-2.5 text-blue-600 font-normal whitespace-nowrap">
+            {row.enrollmentId || ""}
           </td>
 
           {/* NAME */}
@@ -129,9 +134,9 @@ export default function EnrollInternshipTable({
             {row.name || "—"}
           </td>
 
-          {/* UNIQUE ID */}
-          <td className="px-3 py-2.5 text-blue-600 font-normal whitespace-nowrap">
-            {row.uniqueId || "—"}
+          {/* STUDENT ID */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {row.studentId || row.uniqueId || "—"}
           </td>
 
           {/* EMAIL */}
@@ -212,6 +217,16 @@ export default function EnrollInternshipTable({
               </th>
 
               <th
+                onClick={() => onSort("enrollmentId")}
+                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
+              >
+                <div className="flex items-center gap-1.5 whitespace-nowrap">
+                  <span>Enrollment ID</span>
+                  {getSortIcon()}
+                </div>
+              </th>
+
+              <th
                 onClick={() => onSort("name")}
                 className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
               >
@@ -222,11 +237,11 @@ export default function EnrollInternshipTable({
               </th>
 
               <th
-                onClick={() => onSort("uniqueId")}
+                onClick={() => onSort("studentId")}
                 className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
               >
                 <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Unique ID</span>
+                  <span>Student ID</span>
                   {getSortIcon()}
                 </div>
               </th>

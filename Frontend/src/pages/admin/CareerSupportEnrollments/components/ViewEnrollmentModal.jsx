@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { X, Phone, Mail, Award } from "lucide-react";
+import { formatStudentIdValue } from "../../StudentAccounts/utils/studentAccountUtils";
 
 function ViewEnrollmentModal({
   enrollment,
@@ -13,6 +14,7 @@ function ViewEnrollmentModal({
   const isExpired = enrollment.status === "Expired";
   const hasPrice = Number.isFinite(enrollment.planPrice);
   const hasSessions = Number.isFinite(enrollment.sessionsTotal);
+  const studentIdDisplay = formatStudentIdValue(enrollment.studentId || enrollment.uniqueId);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 overflow-y-auto font-['Inter',sans-serif]">
@@ -32,13 +34,20 @@ function ViewEnrollmentModal({
               {enrollment.name ? enrollment.name.charAt(0).toUpperCase() : "A"}
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-lg font-bold text-slate-900 leading-tight">
                   {enrollment.name}
                 </h3>
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-[#EEF2F6] text-[#475569]">
-                  {enrollment.uniqueId}
-                </span>
+                {studentIdDisplay && (
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700">
+                    Student ID: {studentIdDisplay}
+                  </span>
+                )}
+                {enrollment.enrollmentId && (
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-[#EEF2F6] text-[#475569]">
+                    {enrollment.enrollmentId}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-[#8A9FB8] font-normal mt-0.5">
                 Career Support Mentorship Enrollment

@@ -66,13 +66,18 @@ export default function CandidateDetailModal({
               {candidate.name ? candidate.name.charAt(0).toUpperCase() : "C"}
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-bold text-[#0F172A]">
                   {candidate.name || "Enrolled Candidate"}
                 </h3>
-                {candidate.uniqueId && (
+                {(candidate.studentId || candidate.uniqueId) && (
                   <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-700 font-semibold">
-                    {candidate.uniqueId}
+                    {candidate.studentId || candidate.uniqueId}
+                  </span>
+                )}
+                {candidate.enrollmentId && (
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold">
+                    {candidate.enrollmentId}
                   </span>
                 )}
               </div>

@@ -1,6 +1,7 @@
 import { ChevronsUpDown } from "lucide-react";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
+import { formatStudentIdValue } from "../../StudentAccounts/utils/studentAccountUtils";
 
 export default function EnrollmentsTable({
   enrollments = [],
@@ -37,11 +38,11 @@ export default function EnrollmentsTable({
               </th>
 
               <th
-                onClick={() => onSort("uniqueId")}
+                onClick={() => onSort("enrollmentId")}
                 className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
               >
                 <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Unique ID</span>
+                  <span>Enrollment ID</span>
                   {getSortIcon()}
                 </div>
               </th>
@@ -52,6 +53,16 @@ export default function EnrollmentsTable({
               >
                 <div className="flex items-center gap-1.5 whitespace-nowrap">
                   <span>Name</span>
+                  {getSortIcon()}
+                </div>
+              </th>
+
+              <th
+                onClick={() => onSort("studentId")}
+                className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/70 transition-colors select-none whitespace-nowrap"
+              >
+                <div className="flex items-center gap-1.5 whitespace-nowrap">
+                  <span>Student ID</span>
                   {getSortIcon()}
                 </div>
               </th>
@@ -120,7 +131,7 @@ export default function EnrollmentsTable({
           <tbody className="divide-y divide-slate-100 bg-white">
             {enrollments.length === 0 ? (
               <tr>
-                <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
+                <td colSpan={11} className="py-12 text-center text-slate-400 text-xs">
                   {emptyMessage}
                 </td>
               </tr>
@@ -139,14 +150,19 @@ export default function EnrollmentsTable({
                       {displayIndex}
                     </td>
 
-                    {/* UNIQUE ID */}
+                    {/* ENROLLMENT ID (kept blank when not issued) */}
                     <td className="px-3 py-2.5 text-blue-600 font-normal whitespace-nowrap">
-                      {row.uniqueId}
+                      {row.enrollmentId || ""}
                     </td>
 
                     {/* NAME */}
                     <td className="px-3 py-2.5 font-normal text-slate-700 whitespace-nowrap">
                       {row.name}
+                    </td>
+
+                    {/* STUDENT ID */}
+                    <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+                      {formatStudentIdValue(row.studentId || row.uniqueId) || "—"}
                     </td>
 
                     {/* EMAIL */}

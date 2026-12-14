@@ -69,11 +69,17 @@ describe("the rest of the enrollment row still works alongside it", () => {
     expect(student.payments).toHaveLength(2);
   });
 
-  it("keeps the identity, contact and status fields", () => {
-    const student = mapBackendToStudent(row({ selectedProfile: "Data Science" }));
+  it("keeps the identity, contact and status fields and derives studentId from candidate or user references", () => {
+    const student = mapBackendToStudent(row({ selectedProfile: "Data Science", studentId: "STU-10" }));
 
     expect(student.name).toBe("Asha Rao");
     expect(student.uniqueId).toBe("LPE-2026-0010");
+    expect(student.studentId).toBe("STU-10");
+
+    const derived = mapBackendToStudent(
+      row({ candidate: { _id: "67a1b2c3d4e5f67890abcdef", firstName: "Asha", lastName: "Rao" } })
+    );
+    expect(derived.studentId).toBe("HSABCDEF");
     expect(student.phone).toBe("9876543210");
     expect(student.email).toBe("asha@example.com");
     expect(student.currentStatus).toBe("Approved/Payment Due");

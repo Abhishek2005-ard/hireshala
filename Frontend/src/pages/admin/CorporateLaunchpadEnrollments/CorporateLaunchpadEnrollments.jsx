@@ -171,6 +171,7 @@ export default function EnrollLaunchpadProgram() {
           s.email.toLowerCase().includes(q) ||
           s.phone.toLowerCase().includes(q) ||
           s.uniqueId.toLowerCase().includes(q) ||
+          (s.studentId || "").toLowerCase().includes(q) ||
           (s.lastOfflinePayment?.reference || "").toLowerCase().includes(q)
       );
     }
@@ -285,8 +286,9 @@ export default function EnrollLaunchpadProgram() {
     }
     const headers = [
       "S.No",
-      "Unique ID",
+      "Enrollment ID",
       "Name",
+      "Student ID",
       "Email",
       "Phone",
       "Job Role",
@@ -306,6 +308,7 @@ export default function EnrollLaunchpadProgram() {
       idx + 1,
       s.uniqueId || s.enrollmentId || "",
       s.fullName || s.name || "",
+      s.studentId || "",
       s.email || "",
       s.phone || "",
       s.jobRole || "",

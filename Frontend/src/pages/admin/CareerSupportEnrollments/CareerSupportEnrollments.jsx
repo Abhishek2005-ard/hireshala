@@ -6,6 +6,10 @@ import FiltersBar from "./components/FiltersBar";
 import EnrollmentsTable from "./components/EnrollmentsTable";
 import ViewEnrollmentModal from "./components/ViewEnrollmentModal";
 import { getCareerSupportEnrollments } from "../../../services/admin/career-support-enrollments";
+import {
+  formatStudentIdValue,
+  resolveStudentDisplayId,
+} from "../StudentAccounts/utils/studentAccountUtils";
 
 const EMPTY_STATS = { totalEnrollments: 0, today: 0, thisMonth: 0, thisYear: 0 };
 
@@ -81,7 +85,12 @@ export default function CareerSupport() {
     const data = result?.data?.data;
 
     if (result?.success && data) {
-      return { ok: true, enrollments: data.enrollments || [], stats: data.stats || EMPTY_STATS };
+      const normalizedEnrollments = (data.enrollments || []).map((item) => ({
+        ...item,
+        enrollmentId: item.enrollmentId || "",
+        studentId: resolveStudentDisplayId(item) || formatStudentIdValue(item.uniqueId) || "",
+      }));
+      return { ok: true, enrollments: normalizedEnrollments, stats: data.stats || EMPTY_STATS };
     }
     return { ok: false, message: result?.message || "Could not load the enrollments." };
   }, []);
@@ -169,7 +178,14 @@ export default function CareerSupport() {
       // 3. Search query filter
       if (search.trim()) {
         const query = search.toLowerCase().trim();
-        const matches = [item.name, item.uniqueId, item.email, item.mobile].some((value) =>
+        const matches = [
+          item.name,
+          item.enrollmentId,
+          item.uniqueId,
+          item.studentId,
+          item.email,
+          item.mobile,
+        ].some((value) =>
           value?.toLowerCase().includes(query)
         );
         if (!matches) return false;
@@ -206,6 +222,12 @@ export default function CareerSupport() {
     const valueOf = (item) => {
       if (sortConfig.key === "enrollmentDate") return timeOfIso(item.enrolledAt) ?? 0;
       if (sortConfig.key === "expiryDate") return timeOfIso(item.expiresAt) ?? 0;
+      if (sortConfig.key === "enrollmentId") {
+        return String(item.enrollmentId || "").toLowerCase();
+      }
+      if (sortConfig.key === "studentId") {
+        return String(item.studentId || item.uniqueId || "").toLowerCase();
+      }
       return String(item[sortConfig.key] ?? "").toLowerCase();
     };
 
@@ -274,8 +296,9 @@ export default function CareerSupport() {
 
     const headers = [
       "S.No.",
-      "Unique ID",
+      "Enrollment ID",
       "Name",
+      "Student ID",
       "Email ID",
       "Mobile No.",
       "Subscription Plan",
@@ -286,8 +309,9 @@ export default function CareerSupport() {
 
     const rows = sortedEnrollments.map((item, idx) => [
       idx + 1,
-      item.uniqueId,
+      item.enrollmentId || "",
       item.name,
+      item.studentId || item.uniqueId || "",
       item.email,
       item.mobile,
       item.subscriptionPlan,
