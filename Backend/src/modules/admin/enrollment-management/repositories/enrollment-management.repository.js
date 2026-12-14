@@ -263,6 +263,12 @@ const getLaunchpadEnrollments = async ({
           },
         },
         {
+          "user.studentId": {
+            $regex: search,
+            $options: "i",
+          },
+        },
+        {
           "candidate.firstName": {
             $regex: search,
             $options: "i",
@@ -315,6 +321,12 @@ const getLaunchpadEnrollments = async ({
             $project: {
               _id: 1,
               enrollmentId: 1,
+              studentId: {
+                $ifNull: [
+                  "$user.studentId",
+                  { $ifNull: ["$candidate.studentId", null] },
+                ],
+              },
               candidateId: 1,
               applicationId: 1,
               companyId: 1,
@@ -344,6 +356,12 @@ const getLaunchpadEnrollments = async ({
               },
               candidate: {
                 _id: "$candidate._id",
+                studentId: {
+                  $ifNull: [
+                    "$user.studentId",
+                    { $ifNull: ["$candidate.studentId", null] },
+                  ],
+                },
                 firstName: "$candidate.firstName",
                 lastName: "$candidate.lastName",
                 personal: "$candidate.personal",
@@ -398,6 +416,12 @@ const findLaunchpadEnrollmentById = async (enrollmentId) => {
         _id: 1,
 
         enrollmentId: 1,
+        studentId: {
+          $ifNull: [
+            "$user.studentId",
+            { $ifNull: ["$candidate.studentId", null] },
+          ],
+        },
         candidateId: 1,
         status: 1,
         totalFee: 1,
@@ -413,6 +437,12 @@ const findLaunchpadEnrollmentById = async (enrollmentId) => {
 
         candidate: {
           _id: "$candidate._id",
+          studentId: {
+            $ifNull: [
+              "$user.studentId",
+              { $ifNull: ["$candidate.studentId", null] },
+            ],
+          },
           firstName: "$candidate.firstName",
           lastName: "$candidate.lastName",
 
