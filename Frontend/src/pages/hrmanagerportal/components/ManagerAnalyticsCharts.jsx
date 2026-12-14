@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   TrendingUp,
   BarChart3,
@@ -7,6 +7,11 @@ import {
   AlertCircle,
   Filter,
 } from 'lucide-react';
+import {
+  MIN_PORTAL_DATE,
+  formatLocalYyyyMmDd,
+  validatePortalDateRange,
+} from '../data/managedHiringPortalData';
 
 /**
  * Executive Analytics & Comparative Graphs Component
@@ -60,14 +65,13 @@ export default function ManagerAnalyticsCharts({
   const [activeTab, setActiveTab] = useState('timeline'); // 'comparison' | 'timeline'
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
-  // Date range state for timeline graph (defaults: start of month to today, or last 14 days)
+  // Date range state for timeline graph (defaults: last 14 days in local timezone)
   const defaultDates = useMemo(() => {
     const today = new Date();
-    const toStr = today.toISOString().slice(0, 10);
-    // 14 days ago by default
+    const toStr = formatLocalYyyyMmDd(today);
     const fromDate = new Date(today);
     fromDate.setDate(today.getDate() - 13);
-    const fromStr = fromDate.toISOString().slice(0, 10);
+    const fromStr = formatLocalYyyyMmDd(fromDate);
     return { fromStr, toStr };
   }, []);
 
@@ -81,46 +85,57 @@ export default function ManagerAnalyticsCharts({
   const handleQuickPreset = (preset) => {
     setQuickPreset(preset);
     const today = new Date();
-    const toStr = today.toISOString().slice(0, 10);
+    const toStr = formatLocalYyyyMmDd(today);
 
     if (preset === '7days') {
       const from = new Date(today);
       from.setDate(today.getDate() - 6);
-      setDateFrom(from.toISOString().slice(0, 10));
+      setDateFrom(formatLocalYyyyMmDd(from));
       setDateTo(toStr);
     } else if (preset === '14days') {
       const from = new Date(today);
       from.setDate(today.getDate() - 13);
-      setDateFrom(from.toISOString().slice(0, 10));
+      setDateFrom(formatLocalYyyyMmDd(from));
       setDateTo(toStr);
     } else if (preset === 'month') {
       const from = new Date(today.getFullYear(), today.getMonth(), 1);
-      setDateFrom(from.toISOString().slice(0, 10));
+      setDateFrom(formatLocalYyyyMmDd(from));
       setDateTo(toStr);
     } else if (preset === '30days') {
       const from = new Date(today);
       from.setDate(today.getDate() - 29);
-      setDateFrom(from.toISOString().slice(0, 10));
+      setDateFrom(formatLocalYyyyMmDd(from));
       setDateTo(toStr);
     }
   };
 
-  // Generate continuous timeline dataset for selected date range
+  const todayStr = formatLocalYyyyMmDd(new Date());
+  const rangeValidation = useMemo(
+    () => validatePortalDateRange(dateFrom, dateTo, todayStr),
+    [dateFrom, dateTo, todayStr]
+  );
+
   // Generate continuous timeline dataset for selected date range
   const filteredTimelineData = useMemo(() => {
-    const startDate = new Date(dateFrom);
-    const endDate = new Date(dateTo);
-
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate > endDate) {
+    if (!rangeValidation.isValid) {
       return [];
     }
 
-    // Map existing backend dailyTrend by normalized date
+    const { startDate, endDate } = rangeValidation;
+
+    // Map existing backend dailyTrend by normalized date (prefer full date/year when present)
+    const trendByFullDate = new Map();
     const trendMap = new Map();
     if (Array.isArray(dailyTrend)) {
       dailyTrend.forEach((d) => {
+        if (d?.fullDate) {
+          trendByFullDate.set(String(d.fullDate).toLowerCase().trim(), d);
+        }
+        if (d?.isoDate) {
+          trendByFullDate.set(String(d.isoDate).slice(0, 10), d);
+        }
         if (d?.date) {
-          trendMap.set(d.date.toLowerCase().trim(), d);
+          trendMap.set(String(d.date).toLowerCase().trim(), d);
         }
       });
     }
@@ -129,7 +144,7 @@ export default function ManagerAnalyticsCharts({
     const maxDays = 60; // limit to 60 days max for SVG readability
     const dayDiff = Math.min(
       maxDays,
-      Math.max(1, Math.floor((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1)
+      Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1)
     );
 
     for (let offset = 0; offset < dayDiff; offset += 1) {
@@ -138,9 +153,12 @@ export default function ManagerAnalyticsCharts({
 
       const dayLabel = cur.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
       const fullDateStr = cur.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      const isoKey = formatLocalYyyyMmDd(cur);
 
-      // Match against backend trend if present
-      const match = trendMap.get(dayLabel.toLowerCase().trim());
+      const match =
+        trendByFullDate.get(isoKey) ||
+        trendByFullDate.get(fullDateStr.toLowerCase().trim()) ||
+        trendMap.get(dayLabel.toLowerCase().trim());
       const apps = match ? match.applications || 0 : 0;
       const interviews = match ? match.interviews || 0 : 0;
 
@@ -153,7 +171,7 @@ export default function ManagerAnalyticsCharts({
     }
 
     return days;
-  }, [dateFrom, dateTo, dailyTrend]);
+  }, [rangeValidation, dailyTrend]);
 
   const maxTrendVal = Math.max(
     1,
@@ -398,11 +416,18 @@ export default function ManagerAnalyticsCharts({
 
               {/* Date Input Pickers */}
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-slate-200">
+                <div
+                  className={`flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border ${
+                    rangeValidation.fromInvalid ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                  }`}
+                >
                   <CalendarIcon size={12} className="text-slate-400" />
                   <span className="text-[11px] text-slate-500 font-medium">From:</span>
                   <input
                     type="date"
+                    aria-label="Timeline from date"
+                    min={MIN_PORTAL_DATE}
+                    max={dateTo && dateTo <= todayStr && dateTo >= MIN_PORTAL_DATE ? dateTo : todayStr}
                     value={dateFrom}
                     onChange={(e) => {
                       setDateFrom(e.target.value);
@@ -412,11 +437,18 @@ export default function ManagerAnalyticsCharts({
                   />
                 </div>
 
-                <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-slate-200">
+                <div
+                  className={`flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border ${
+                    rangeValidation.toInvalid ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                  }`}
+                >
                   <CalendarIcon size={12} className="text-slate-400" />
                   <span className="text-[11px] text-slate-500 font-medium">To:</span>
                   <input
                     type="date"
+                    aria-label="Timeline to date"
+                    min={dateFrom && dateFrom >= MIN_PORTAL_DATE && dateFrom <= todayStr ? dateFrom : MIN_PORTAL_DATE}
+                    max={todayStr}
                     value={dateTo}
                     onChange={(e) => {
                       setDateTo(e.target.value);
@@ -445,8 +477,21 @@ export default function ManagerAnalyticsCharts({
 
             {/* SVG Graph Container */}
             {filteredTimelineData.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400">
-                Invalid date range selected. Please ensure the 'From' date is before or equal to the 'To' date.
+              <div
+                data-testid="timeline-range-error"
+                className="py-10 px-4 text-center text-xs text-rose-600 bg-rose-50/50 border border-rose-200/70 rounded-xl space-y-2"
+              >
+                <p className="font-medium">
+                  {rangeValidation.error ||
+                    "Invalid date range selected. Please ensure the 'From' date is before or equal to the 'To' date."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleQuickPreset('14days')}
+                  className="inline-flex items-center px-3 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer"
+                >
+                  Reset to Last 14 Days
+                </button>
               </div>
             ) : (
               <div className="w-full overflow-x-auto">
