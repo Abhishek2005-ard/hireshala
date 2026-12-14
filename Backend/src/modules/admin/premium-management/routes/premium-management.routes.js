@@ -292,6 +292,7 @@ router.get(
  */
 router.get(
   "/enquiries/premium-internship/export",
+  requireExportCsvPermission,
   premiumManagementController.exportPremiumInternshipEnquiries
 );
 
@@ -620,6 +621,7 @@ router.get(
  */
 router.get(
   "/enquiries/corporate-launchpad/export",
+  requireExportCsvPermission,
   premiumManagementController.exportCorporateLaunchpadEnquiries
 );
 
@@ -822,6 +824,7 @@ router.get(
  */
 router.get(
   "/enquiries/contact-us/export",
+  requireExportCsvPermission,
   premiumManagementController.exportContactUsEnquiries
 );
 
