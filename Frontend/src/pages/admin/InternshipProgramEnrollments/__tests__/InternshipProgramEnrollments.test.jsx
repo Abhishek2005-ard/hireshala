@@ -587,14 +587,15 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     expect(screen.getByText("CustomState")).toBeInTheDocument();
     expect(screen.getAllByText("Close").length).toBeGreaterThanOrEqual(2);
 
-    // Column header sorting across S.No., Name, Unique ID, Email ID, Mobile No., Enrollment Date, Time Cycle, Internship Profile, Status
+    // Column header sorting across S.No., Name, Student ID, Enrollment ID, Email ID, Mobile No., Enrollment Date, Time Cycle, Internship Profile, Status
     const tableHeaders = [
       "Name",
       "Name",
       "Enrollment Date",
       "Time Cycle",
       "S.No.",
-      "Unique ID",
+      "Student ID",
+      "Enrollment ID",
       "Email ID",
       "Mobile No.",
       "Internship Profile",

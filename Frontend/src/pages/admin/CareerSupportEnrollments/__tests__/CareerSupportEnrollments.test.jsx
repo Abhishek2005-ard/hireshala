@@ -73,6 +73,23 @@ describe("admin Career Support Enrollments page", () => {
     expect(mocks.getEnrollments).toHaveBeenCalledTimes(1);
   });
 
+  it("populates Student ID from candidate/user references and keeps Enrollment ID blank when omitted", async () => {
+    mocks.getEnrollments.mockResolvedValueOnce(
+      reply([
+        row({ id: "b10", uniqueId: "HS-FALLBACK", userId: "67a1b2c3d4e5f678901234ef" }),
+      ])
+    );
+
+    await renderPage();
+
+    const cells = within(screen.getAllByRole("row")[1]).getAllByRole("cell");
+    expect(cells[1]).toHaveTextContent("");
+    expect(cells[3]).toHaveTextContent("HS1234EF");
+
+    fireEvent.click(within(screen.getAllByRole("row")[1]).getByRole("button", { name: "View" }));
+    expect(screen.getByText("Student ID: HS1234EF")).toBeInTheDocument();
+  });
+
   it("never shows the old sample students or sample totals", async () => {
     await renderPage();
 
@@ -228,6 +245,8 @@ describe("admin Career Support Enrollments page", () => {
     expect(mocks.exportToCsv).toHaveBeenCalledTimes(1);
     const [fileName, headers, rows] = mocks.exportToCsv.mock.calls[0];
     expect(fileName).toMatch(/^career-support-enrollments-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(headers).toContain("Enrollment ID");
+    expect(headers).toContain("Student ID");
     expect(headers).toContain("Subscription Plan");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain("Karan Shah");

@@ -97,6 +97,11 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
         </span>
       </td>
 
+      {/* Student ID */}
+      <td className="px-3 py-3 text-slate-600 font-normal whitespace-nowrap">
+        {student.studentId || "—"}
+      </td>
+
       {/* Email */}
       <td className="px-3 py-3 text-slate-500 whitespace-nowrap font-normal">
         {student.email}
@@ -279,7 +284,7 @@ export default memo(function LaunchpadEnrollmentTable({
                 className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
               >
                 <div className="flex items-center gap-1">
-                  <span>Unique ID</span>
+                  <span>Enrollment ID</span>
                   <ArrowUpDown className="w-3 h-3 text-slate-400" />
                 </div>
               </th>
@@ -289,6 +294,15 @@ export default memo(function LaunchpadEnrollmentTable({
               >
                 <div className="flex items-center gap-1">
                   <span>Name</span>
+                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th
+                onClick={() => onSort && onSort("studentId")}
+                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
+              >
+                <div className="flex items-center gap-1">
+                  <span>Student ID</span>
                   <ArrowUpDown className="w-3 h-3 text-slate-400" />
                 </div>
               </th>
@@ -390,7 +404,7 @@ export default memo(function LaunchpadEnrollmentTable({
           <tbody>
             {students.length === 0 ? (
               <tr>
-                <td colSpan={16} className="py-12 text-center text-slate-400 text-sm">
+                <td colSpan={17} className="py-12 text-center text-slate-400 text-sm">
                   No students found matching your selected filters.
                 </td>
               </tr>
