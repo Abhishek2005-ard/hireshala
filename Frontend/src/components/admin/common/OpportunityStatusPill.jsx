@@ -31,3 +31,21 @@ export default function OpportunityStatusPill({ status }) {
     </span>
   );
 }
+
+/**
+ * Shared Paid/Free Post Type badge used in Admin Jobs and Internships tables.
+ */
+export function OpportunityPostTypeBadge({ postType }) {
+  if (postType === 'Paid') {
+    return (
+      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-purple-50 text-purple-700 border border-purple-200/60">
+        Paid
+      </span>
+    );
+  }
+  return (
+    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-blue-50 text-blue-700 border border-blue-200/60">
+      Free
+    </span>
+  );
+}

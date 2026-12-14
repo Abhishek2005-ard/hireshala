@@ -89,6 +89,29 @@ describe('JobsTable data source', () => {
     expect(rows[1].querySelectorAll('td')[openingsIdx].textContent).toBe('-');
   });
 
+  it('renders Post Type between Job ID and Recruiter Name for Under Review and Posted Jobs', () => {
+    render(
+      <JobsTable
+        jobs={[
+          { ...job, id: 'j1', job_id: 'j1', uniqueId: 'HSJ01', postType: 'Paid' },
+          { ...job, id: 'j2', job_id: 'j2', uniqueId: 'HSJ02', postType: 'Free' },
+        ]}
+      />
+    );
+
+    const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
+    const jobIdIdx = headers.indexOf('Job ID');
+    const postTypeIdx = headers.indexOf('Post Type');
+    const recruiterIdx = headers.indexOf('Recruiter Name');
+    expect(jobIdIdx).toBeGreaterThan(-1);
+    expect(postTypeIdx).toBe(jobIdIdx + 1);
+    expect(recruiterIdx).toBe(postTypeIdx + 1);
+
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows[0].querySelectorAll('td')[postTypeIdx].textContent).toBe('Paid');
+    expect(rows[1].querySelectorAll('td')[postTypeIdx].textContent).toBe('Free');
+  });
+
   it('defaults to an empty list when no jobs prop is passed', () => {
     render(<JobsTable />);
 

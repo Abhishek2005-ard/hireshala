@@ -29,16 +29,25 @@ export const lookup = (map, key) => (Object.hasOwn(map, key) ? map[key] : null);
 export const formatOpenings = (item) => item?.openings ?? item?.numberOfOpenings ?? "-";
 
 /**
+ * Resolve an opportunity's Paid / Free post type from mapped or raw fields.
+ */
+export const resolvePostType = (item) =>
+  item?.postType ||
+  (item?.isPaid || String(item?.plan || "").toUpperCase() === "PREMIUM" ? "Paid" : "Free");
+
+/**
  * Build the shared CSV column header list for admin job and internship tables.
  */
 export const buildOpportunityCsvHeaders = ({
   profileHeader,
   compensationHeader,
   includePostType = false,
+  postTypePosition = "afterLocation",
 }) => [
   "S.NO",
   profileHeader,
   "UNIQUE ID",
+  ...(includePostType && postTypePosition === "afterId" ? ["POST TYPE"] : []),
   "COMPANY",
   "RECRUITER NAME",
   "RECRUITER ID",
@@ -48,7 +57,7 @@ export const buildOpportunityCsvHeaders = ({
   "NO. OF OPENINGS",
   "WORK MODE",
   "LOCATION",
-  ...(includePostType ? ["POST TYPE"] : []),
+  ...(includePostType && postTypePosition !== "afterId" ? ["POST TYPE"] : []),
   "DATE POSTED",
   "STATUS",
   "TOTAL APPLICATIONS",
@@ -67,11 +76,14 @@ export const buildOpportunityTableColumns = ({
   idKey = includeJobId ? "jobId" : "internshipId",
   compensationLabel,
   includePostType = false,
+  postTypePosition = "afterLocation",
 }) => {
+  const postTypeSpec = "postType|Post Type|text-center min-w-[90px] whitespace-nowrap";
   const specs = [
     "sno|S.No|text-center w-[50px]",
     `profile|${profileLabel}|text-left min-w-[200px] whitespace-nowrap`,
     ...(idLabel ? [`${idKey}|${idLabel}|text-left min-w-[130px] whitespace-nowrap`] : []),
+    ...(includePostType && postTypePosition === "afterId" ? [postTypeSpec] : []),
     "recruiterName|Recruiter Name|text-left min-w-[140px] whitespace-nowrap",
     "recruiterId|Recruiter ID|text-left min-w-[140px] whitespace-nowrap",
     "companyName|Company Name|text-left min-w-[150px] whitespace-nowrap",
@@ -81,7 +93,7 @@ export const buildOpportunityTableColumns = ({
     "openings|No. of Openings|text-center min-w-[110px] whitespace-nowrap",
     "workMode|Work Mode|text-left min-w-[100px] whitespace-nowrap",
     "location|Location|text-left min-w-[100px] whitespace-nowrap",
-    ...(includePostType ? ["postType|Post Type|text-center min-w-[90px] whitespace-nowrap"] : []),
+    ...(includePostType && postTypePosition !== "afterId" ? [postTypeSpec] : []),
     "datePosted|Date Posted|text-left min-w-[105px] whitespace-nowrap",
     "status|Status|text-center min-w-[110px] whitespace-nowrap",
     "applications|Applications|text-center min-w-[110px] whitespace-nowrap",

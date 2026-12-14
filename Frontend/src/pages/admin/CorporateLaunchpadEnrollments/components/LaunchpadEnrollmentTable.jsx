@@ -2,6 +2,25 @@ import { memo, useState, useMemo } from "react";
 import { Info, ArrowUpDown } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ViewButton from "../../../../components/admin/common/ViewButton";
+import { SortableHeaderCell } from "../../../../components/admin/common/SortableTableHeader";
+
+const LAUNCHPAD_COLUMNS = [
+  { key: "uniqueId", label: "Enrollment ID" },
+  { key: "name", label: "Name" },
+  { key: "studentId", label: "Student ID" },
+  { key: "email", label: "Email" },
+  { key: "phone", label: "Phone" },
+  { key: "jobRole", label: "Job Role" },
+  { key: "registrationDate", label: "Registration Date" },
+  { key: "approvedDate", label: "Approved Date" },
+  { label: "Time Cycle" },
+  { key: "totalPaid", label: "Payment Details" },
+  { label: "Last Payment & Date" },
+  { label: "Last Payment Transaction ID" },
+  { key: "latestPaymentMode", label: "Payment Mode" },
+  { key: "paymentCompleteDate", label: "Payment Complete Date" },
+  { key: "currentStatus", label: "Current Status" },
+];
 import {
   formatINR,
   formatDisplayDate as formatDateShort,
@@ -279,123 +298,22 @@ export default memo(function LaunchpadEnrollmentTable({
           <thead>
             <tr className="bg-[#FAFBFD] border-b border-slate-200/70 text-[11px] font-semibold text-slate-500 select-none">
               <th className="px-3 py-3 text-center w-12">S.No</th>
-              <th
-                onClick={() => onSort && onSort("uniqueId")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Enrollment ID</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("name")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Name</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("studentId")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Student ID</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("email")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Email</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("phone")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Phone</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("jobRole")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Job Role</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("registrationDate")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Registration Date</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("approvedDate")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Approved Date</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th className="px-3 py-3 whitespace-nowrap">
-                <span>Time Cycle</span>
-              </th>
-              <th
-                onClick={() => onSort && onSort("totalPaid")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Payment Details</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th className="px-3 py-3 whitespace-nowrap">
-                <span>Last Payment &amp; Date</span>
-              </th>
-              <th className="px-3 py-3 whitespace-nowrap">
-                <span>Last Payment Transaction ID</span>
-              </th>
-              <th
-                onClick={() => onSort && onSort("latestPaymentMode")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Payment Mode</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("paymentCompleteDate")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Payment Complete Date</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
-              <th
-                onClick={() => onSort && onSort("currentStatus")}
-                className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
-              >
-                <div className="flex items-center gap-1">
-                  <span>Current Status</span>
-                  <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                </div>
-              </th>
+              {LAUNCHPAD_COLUMNS.map((col) =>
+                col.key ? (
+                  <SortableHeaderCell
+                    key={col.key}
+                    label={col.label}
+                    sortKey={col.key}
+                    onSort={onSort}
+                    className="px-3 py-3 cursor-pointer hover:text-slate-700 whitespace-nowrap"
+                    icon={<ArrowUpDown className="w-3 h-3 text-slate-400" />}
+                  />
+                ) : (
+                  <th key={col.label} className="px-3 py-3 whitespace-nowrap">
+                    <span>{col.label}</span>
+                  </th>
+                )
+              )}
               <th className="px-3.5 py-3 text-center sticky right-0 bg-[#FAFBFD] border-l border-slate-200/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 w-24">
                 Actions
               </th>
