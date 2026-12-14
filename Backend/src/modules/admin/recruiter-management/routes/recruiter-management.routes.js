@@ -216,6 +216,7 @@ router.get(
  */
 router.get(
   "/export",
+  requireExportCsvPermission,
   exportRecruitersController
 );
 
