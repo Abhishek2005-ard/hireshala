@@ -30,8 +30,8 @@ export const subscribeSessionRevocation = (token, redirectTo = "/candidate-login
   if (!activeSource || activeToken !== token) {
     closeActiveSource();
     activeToken = token;
-    const url = `${BASE_API_URL}/auth/session-events?token=${encodeURIComponent(token)}`;
-    const source = new EventSource(url);
+    const url = `${BASE_API_URL}/auth/session-events`;
+    const source = new EventSource(url, { withCredentials: true });
 
     source.addEventListener("session-revoked", () => {
       closeActiveSource();
@@ -42,6 +42,12 @@ export const subscribeSessionRevocation = (token, redirectTo = "/candidate-login
       });
       if (typeof window !== "undefined") {
         window.location.replace(redirectTo);
+      }
+    });
+
+    source.addEventListener("error", () => {
+      if (source.readyState === EventSource.CLOSED) {
+        closeActiveSource();
       }
     });
 
