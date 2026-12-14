@@ -320,12 +320,16 @@ describe("HR Manager Portal Components", () => {
 
     fireEvent.change(toInput, { target: { value: "2222-12-10" } });
     expect(screen.getByTestId("timeline-range-error")).toHaveTextContent(
-      /future years like 2222 are not allowed/i
+      /Future dates are not allowed/i
     );
     expect(screen.queryByRole("img", { name: /timeline trend chart/i })).toBeNull();
 
-    fireEvent.change(fromInput, { target: { value: "1999-05-01" } });
-    expect(screen.getByTestId("timeline-range-error")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset to Last 14 Days" }));
+    fireEvent.change(fromInput, { target: { value: "2000-05-01" } });
+    expect(screen.getByTestId("timeline-range-error")).toHaveTextContent(
+      /Dates before 2020 are not allowed/i
+    );
+    expect(screen.getByTestId("timeline-range-error").textContent).not.toMatch(/future/i);
 
     fireEvent.click(screen.getByRole("button", { name: "Reset to Last 14 Days" }));
     expect(screen.queryByTestId("timeline-range-error")).toBeNull();

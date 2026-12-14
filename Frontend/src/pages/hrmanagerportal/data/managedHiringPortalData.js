@@ -90,8 +90,11 @@ export function validateSinglePortalDate(dateStr, maxDateStr = formatLocalYyyyMm
   maxDate.setHours(0, 0, 0, 0);
   const year = parsed.getFullYear();
 
-  if (year < MIN_PORTAL_YEAR || year > maxDate.getFullYear() || parsed > maxDate) {
-    return { valid: false, date: parsed, reason: "bounds" };
+  if (year < MIN_PORTAL_YEAR) {
+    return { valid: false, date: parsed, reason: "past" };
+  }
+  if (year > maxDate.getFullYear() || parsed > maxDate) {
+    return { valid: false, date: parsed, reason: "future" };
   }
   return { valid: true, date: parsed, reason: "" };
 }
@@ -103,19 +106,32 @@ export function validatePortalDateRange(
 ) {
   const fromCheck = validateSinglePortalDate(dateFrom, maxDateStr);
   const toCheck = validateSinglePortalDate(dateTo, maxDateStr);
-  const fromInvalid = !fromCheck.valid;
-  const toInvalid = !toCheck.valid;
+  const isOutOfBounds = (reason) => reason === "past" || reason === "future";
+  const hasPast = fromCheck.reason === "past" || toCheck.reason === "past";
+  const hasFuture = fromCheck.reason === "future" || toCheck.reason === "future";
 
-  if (fromCheck.reason === "bounds" || toCheck.reason === "bounds") {
+  if (hasPast || hasFuture) {
+    let error = `Please enter a valid date range between 01 Jan ${MIN_PORTAL_YEAR} and today.`;
+    if (hasPast && hasFuture) {
+      error = `Please enter a valid date range between 01 Jan ${MIN_PORTAL_YEAR} and today. Out-of-range past and future dates are not allowed.`;
+    } else if (hasFuture) {
+      error = `Please enter a valid date range up to today. Future dates are not allowed.`;
+    } else if (hasPast) {
+      error = `Please enter a valid date range from 01 Jan ${MIN_PORTAL_YEAR} onward. Dates before ${MIN_PORTAL_YEAR} are not allowed.`;
+    }
+
     return {
       isValid: false,
       startDate: null,
       endDate: null,
-      fromInvalid: fromCheck.reason === "bounds",
-      toInvalid: toCheck.reason === "bounds",
-      error: `Please enter a valid date between 01 Jan ${MIN_PORTAL_YEAR} and today (future years like 2222 are not allowed).`,
+      fromInvalid: isOutOfBounds(fromCheck.reason) || !fromCheck.valid,
+      toInvalid: isOutOfBounds(toCheck.reason) || !toCheck.valid,
+      error,
     };
   }
+
+  const fromInvalid = !fromCheck.valid;
+  const toInvalid = !toCheck.valid;
 
   if (fromInvalid || toInvalid) {
     return {
@@ -135,7 +151,7 @@ export function validatePortalDateRange(
       endDate: null,
       fromInvalid: true,
       toInvalid: true,
-      error: "Invalid date range selected. Please ensure the 'From' date is before or equal to the 'To' date.",
+      error: "Invalid date range. Please ensure the 'From' date is on or before the 'To' date.",
     };
   }
 
