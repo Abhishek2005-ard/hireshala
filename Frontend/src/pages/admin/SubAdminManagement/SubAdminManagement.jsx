@@ -15,15 +15,15 @@ import { useSubAdmins } from "./hooks/useSubAdmins";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 
 const TABLE_HEADERS = [
-  "S.NO.",
-  "NAME / EMAIL",
-  "PASSWORD",
-  "ROLE",
-  "ACCESS GIVEN",
-  "ACCOUNT CREATION DATE",
-  "EXPIRY DATE",
-  "STATUS",
-  "ACTION",
+  "S.No",
+  "Name",
+  "Email",
+  "Role",
+  "Access Given",
+  "Account Creation Date",
+  "Entry Date",
+  "Status",
+  "Action",
 ];
 
 const StatCard = memo(function StatCard({
@@ -74,12 +74,10 @@ const SubAdminRow = memo(function SubAdminRow({
         <div className="font-medium text-slate-800 leading-snug">
           {admin.name}
         </div>
-        <div className="text-[12px] text-slate-500 mt-0.5">{admin.email}</div>
       </td>
 
-      {/* TODO: Password display pending backend decision; API never returns passwords */}
-      <td className="px-4 py-3.5 whitespace-nowrap font-mono text-slate-400">
-        --
+      <td className="px-4 py-3.5 text-slate-600">
+        {admin.email}
       </td>
 
       <td className="px-4 py-3.5 whitespace-nowrap text-slate-700">
@@ -93,11 +91,11 @@ const SubAdminRow = memo(function SubAdminRow({
       </td>
 
       <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 tabular-nums">
-        {admin.createdAt || "—"}
+        {admin.createdAt || "-"}
       </td>
 
       <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 tabular-nums">
-        {admin.date || "—"}
+        {admin.date || "-"}
       </td>
 
       <td className="px-4 py-3.5 whitespace-nowrap">
