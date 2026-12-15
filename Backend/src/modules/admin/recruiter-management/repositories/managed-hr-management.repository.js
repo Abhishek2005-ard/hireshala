@@ -923,7 +923,7 @@ export const findManagedHrActivity = async () => {
       category: jobInfo?.category || (app.applicationType === "JOB" ? "Fresher jobs" : "Internships"),
       assignedHr: jobInfo?.hrName || "HR Recruiter",
       payment: 299,
-      formattedPayment: "Ã¢â€šÂ¹299",
+      formattedPayment: "₹299",
       dateTime: app.createdAt ? new Date(app.createdAt).toISOString().replace("T", " ").slice(0, 16) : "",
       upiId: candidate.email ? `${candidate.email.split("@")[0]}@upi` : `user${idx + 1}@upi`,
       paymentMethod: "UPI",
