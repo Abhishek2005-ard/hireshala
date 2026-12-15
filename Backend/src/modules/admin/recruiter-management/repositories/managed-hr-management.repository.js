@@ -503,9 +503,12 @@ export const createManagedHrAccount = async (data = {}) => {
       await Company.create({
         organizationName: recruiter.companyName || "HireShala Managed Hiring",
         industry: "Human Resources / Staffing",
+        companySize: "51-200",
         officialEmail: normalizedEmail,
         contactNumber: mobile || "9876543210",
         location: "India",
+        headquartersLocation: "India",
+        fullAddress: "India",
         verificationStatus: COMPANY_VERIFICATION_STATUS?.VERIFIED || "VERIFIED",
         createdBy: recruiter._id,
         createdByModel: "Recruiter",

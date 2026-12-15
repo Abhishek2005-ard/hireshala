@@ -73,7 +73,7 @@ const getCandidateApplications = async (
     .populate("candidateId", "firstName lastName email profilePicture")
   .populate({
     path: "jobId",
-    select: "title location package companyId",
+    select: "title location package companyId isManaged postedByType",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -81,7 +81,7 @@ const getCandidateApplications = async (
   })
   .populate({
     path: "internshipId",
-    select: "title location stipend companyId",
+    select: "title location stipend companyId isManaged postedByType",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -148,48 +148,88 @@ const getApplicationSummary = async (candidateId) => {
       totalApplications: 0,
       jobApplications: 0,
       internshipApplications: 0,
+      managedHiringApplications: 0,
     };
   }
 
-  const result = await Application.aggregate([
+  const [row] = await Application.aggregate([
     {
       $match: {
         candidateId: new mongoose.Types.ObjectId(candidateId),
       },
     },
-
+    {
+      $lookup: {
+        from: "jobs",
+        localField: "jobId",
+        foreignField: "_id",
+        pipeline: [{ $project: { isManaged: 1, postedByType: 1 } }],
+        as: "jobDoc",
+      },
+    },
+    {
+      $lookup: {
+        from: "internships",
+        localField: "internshipId",
+        foreignField: "_id",
+        pipeline: [{ $project: { isManaged: 1, postedByType: 1 } }],
+        as: "internshipDoc",
+      },
+    },
+    {
+      $addFields: {
+        _job: { $arrayElemAt: ["$jobDoc", 0] },
+        _internship: { $arrayElemAt: ["$internshipDoc", 0] },
+      },
+    },
+    {
+      $addFields: {
+        _isManaged: {
+          $or: [
+            { $eq: ["$applicationType", "MANAGED_HIRING"] },
+            { $eq: ["$_job.isManaged", true] },
+            { $eq: ["$_job.postedByType", "MANAGED_BY_HIRESHALA"] },
+            { $eq: ["$_internship.isManaged", true] },
+            { $eq: ["$_internship.postedByType", "MANAGED_BY_HIRESHALA"] },
+          ],
+        },
+      },
+    },
     {
       $group: {
-        _id: "$applicationType",
-
-        count: {
-          $sum: 1,
+        _id: null,
+        totalApplications: { $sum: 1 },
+        managedHiringApplications: {
+          $sum: { $cond: ["$_isManaged", 1, 0] },
+        },
+        jobApplications: {
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: ["$applicationType", "JOB"] }, { $not: "$_isManaged" }] },
+              1,
+              0,
+            ],
+          },
+        },
+        internshipApplications: {
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: ["$applicationType", "INTERNSHIP"] }, { $not: "$_isManaged" }] },
+              1,
+              0,
+            ],
+          },
         },
       },
     },
   ]);
 
-  const summary = {
-    totalApplications: 0,
-
-    jobApplications: 0,
-
-    internshipApplications: 0,
+  return {
+    totalApplications: row?.totalApplications ?? 0,
+    jobApplications: row?.jobApplications ?? 0,
+    internshipApplications: row?.internshipApplications ?? 0,
+    managedHiringApplications: row?.managedHiringApplications ?? 0,
   };
-
-  result.forEach((item) => {
-    summary.totalApplications += item.count;
-
-    if (item._id === "JOB") {
-      summary.jobApplications = item.count;
-    }
-
-    if (item._id === "INTERNSHIP") {
-      summary.internshipApplications = item.count;
-    }
-  });
-
-  return summary;
 };
 
 
