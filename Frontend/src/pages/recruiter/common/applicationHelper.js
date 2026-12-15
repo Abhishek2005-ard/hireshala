@@ -246,6 +246,14 @@ export const mapRecruiterApplication = (item, idx = 0, defaultStatus = "New") =>
   const rawStatus = item.status || defaultStatus;
   const normalizedStatus = normalizeStatus(rawStatus);
 
+  const candidateEmail =
+    candidateInfo.email ||
+    candidateInfo.userId?.email ||
+    candidateInfo.personal?.email ||
+    item.email ||
+    item.candidateEmail ||
+    "";
+
   const candidateName =
     candidateInfo.fullName ||
     candidateInfo.name ||
@@ -257,7 +265,7 @@ export const mapRecruiterApplication = (item, idx = 0, defaultStatus = "New") =>
     item.candidateName ||
     item.applicantName ||
     item.name ||
-    (candidateInfo.email ? candidateInfo.email.split("@")[0] : "") ||
+    (candidateEmail ? candidateEmail.split("@")[0] : "") ||
     "Candidate";
 
   const roleName =
@@ -280,7 +288,7 @@ export const mapRecruiterApplication = (item, idx = 0, defaultStatus = "New") =>
     applicationId: item._id || item.id,
     candidateId: candidateInfo._id || candidateInfo.id || item.candidateId,
     name: candidateName,
-    email: candidateInfo.email || item.email || "",
+    email: candidateEmail,
     phone: phoneVal,
     mobile: phoneVal,
     location: candidateInfo.location || item.location || "",
@@ -335,14 +343,14 @@ export const mapRecruiterApplication = (item, idx = 0, defaultStatus = "New") =>
             ...rawResume,
             url: formattedUrl || rawResume.url || rawResume.secureUrl || "",
             secureUrl: formattedUrl || rawResume.secureUrl || rawResume.url || "",
-            email: candidateInfo.email || item.email || rawResume.email,
+            email: candidateEmail || rawResume.email,
             phone: phoneVal || rawResume.phone,
             location: candidateInfo.location || item.location || rawResume.location,
           }
         : {
             url: formattedUrl,
             secureUrl: formattedUrl,
-            email: candidateInfo.email || item.email,
+            email: candidateEmail,
             phone: phoneVal,
             location: candidateInfo.location || item.location,
           };
