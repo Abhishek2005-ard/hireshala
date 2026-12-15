@@ -191,7 +191,7 @@ const buildDetailedJobItem = (j, selected) => {
     stipend: undefined,
     compensation: sal,
     experience: j.experience || selected?.experience || "0-1 Years",
-    duration: selected?.duration || undefined,
+    duration: undefined,
     badge: badgeText,
     isManaged,
     aboutTheRole: aboutText,
