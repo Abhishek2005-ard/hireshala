@@ -12,6 +12,10 @@ import {
 } from "../utils/authValidators";
 import { recruiterLogin } from "../../../services/recuriter/recruiter-auth";
 import { safeSetItem } from "../../../utils/helper/storageHelper";
+import {
+  clearAccountDeletedNotice,
+  readAccountDeletedNotice,
+} from "../../../utils/session/accountDeletionHandler";
 
 import {
   Mail,
@@ -36,6 +40,17 @@ export default function RecruiterLogin() {
 
   const [errors, setErrors] = useState({ email: "", password: "" });
   const [touched, setTouched] = useState({ email: false, password: false });
+  const [accountRemovedMessage] = useState(() => readAccountDeletedNotice());
+
+  useEffect(() => {
+    if (!accountRemovedMessage) return undefined;
+    clearAccountDeletedNotice();
+    toast.error(accountRemovedMessage, {
+      id: "account-deleted-toast",
+      duration: 6000,
+    });
+    return undefined;
+  }, [accountRemovedMessage]);
 
   useEffect(() => {
     setAuthMeta({
@@ -276,6 +291,15 @@ export default function RecruiterLogin() {
           >
             Enter your details to access your recruitment dashboard.
           </p>
+
+          {accountRemovedMessage && (
+            <div
+              role="alert"
+              className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+            >
+              {accountRemovedMessage}
+            </div>
+          )}
   
           {/* FORM */}
           <form

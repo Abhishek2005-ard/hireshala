@@ -4,6 +4,12 @@ import { clearAuthStorage } from "./storageHelper";
 import API from "../api";
 import toast from "react-hot-toast";
 import { HttpStatusCode } from "axios";
+import {
+  ACCOUNT_DELETED_CODE,
+  ACCOUNT_DELETED_MESSAGE,
+  isDeletedAccountError,
+  persistAccountDeletedNotice,
+} from "../session/accountDeletionHandler";
 
 const isValidToken = (token) => {
   if (typeof token !== "string") {
@@ -111,7 +117,27 @@ const refreshAccessTokenFromCookie = async () => {
     } catch (refreshErr) {
       console.error("Token refresh error:", refreshErr.response?.data || refreshErr.message);
       clearTokenExpiredFlag();
+      tokenStorage.removeToken();
       clearAuthStorage();
+
+      if (isDeletedAccountError(refreshErr)) {
+        persistAccountDeletedNotice(ACCOUNT_DELETED_MESSAGE);
+        toast.error(ACCOUNT_DELETED_MESSAGE, {
+          id: "account-deleted-toast",
+          duration: 6000,
+        });
+        return ApiResponseMessage.err({
+          status: HttpStatusCode.Forbidden,
+          message: ACCOUNT_DELETED_MESSAGE,
+          response: {
+            status: HttpStatusCode.Forbidden,
+            data: {
+              code: ACCOUNT_DELETED_CODE,
+              message: ACCOUNT_DELETED_MESSAGE,
+            },
+          },
+        });
+      }
 
       const errorCode = refreshErr.response?.data?.code;
       const isRefreshTokenDead =

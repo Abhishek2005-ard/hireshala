@@ -139,6 +139,9 @@ const tokenStorage = {
       } catch {
         // Ignore storage cleanup errors
       }
+      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+        window.dispatchEvent(new Event("hireshala:auth-set"));
+      }
     } else if (token) {
       console.warn("⚠️ [TOKEN STORAGE] Invalid token format - not storing");
     } else {
