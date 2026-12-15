@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import User from "../../../auth/models/user.model.js";
+import Candidate from "../../../candidate/models/candidate.model.js";
 import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
@@ -834,13 +835,34 @@ export const findManagedHrActivity = async () => {
 
   const [applications, interviews] = await Promise.all([
     Application.find(opportunityMatch)
-      .populate("candidateId", "email firstName lastName")
+      .populate("candidateId", "email firstName lastName studentId")
       .sort({ createdAt: -1 })
       .lean(),
     Interview.find(opportunityMatch)
       .select("jobId internshipId candidateId applicationId status")
       .lean(),
   ]);
+
+  const candidateUserIds = Array.from(
+    new Set(
+      applications
+        .map((app) => (app.candidateId?._id || app.candidateId)?.toString())
+        .filter(Boolean)
+    )
+  );
+
+  const candidateProfiles = candidateUserIds.length
+    ? await Candidate.find({ userId: { $in: candidateUserIds } })
+        .select("userId firstName lastName personal.contactNumber personal.whatsappNumber")
+        .lean()
+    : [];
+
+  const candidateProfileMap = new Map();
+  candidateProfiles.forEach((profile) => {
+    if (profile.userId) {
+      candidateProfileMap.set(profile.userId.toString(), profile);
+    }
+  });
 
   const interviewStatusMap = new Map();
   interviews.forEach((iv) => {
@@ -866,13 +888,24 @@ export const findManagedHrActivity = async () => {
       : null;
 
     const candidate = app.candidateId || {};
+    const oppId = (app.jobId || app.internshipId)?.toString();
+    const candId = (app.candidateId?._id || app.candidateId)?.toString();
+    const profile = candId ? candidateProfileMap.get(candId) : null;
+
     const candidateName =
-      `${candidate.firstName || ""} ${candidate.lastName || ""}`.trim() ||
+      `${candidate.firstName || profile?.firstName || ""} ${candidate.lastName || profile?.lastName || ""}`.trim() ||
       candidate.email?.split("@")[0] ||
       `Student-${app._id.toString().slice(-4)}`;
 
-    const oppId = (app.jobId || app.internshipId)?.toString();
-    const candId = (app.candidateId?._id || app.candidateId)?.toString();
+    const resolvedStudentId =
+      candidate.studentId ||
+      (candId ? `HS${candId.slice(-6).toUpperCase()}` : "");
+    const resolvedEmail = candidate.email || "";
+    const resolvedMobile =
+      profile?.personal?.contactNumber ||
+      profile?.personal?.whatsappNumber ||
+      "";
+
     const resolvedInterviewStatus =
       interviewStatusMap.get(app._id.toString()) ||
       (oppId && candId ? interviewStatusMap.get(`${oppId}:${candId}`) : null) ||
@@ -882,7 +915,10 @@ export const findManagedHrActivity = async () => {
       id: app._id.toString(),
       sNo: idx + 1,
       txnId: `TXN-${app._id.toString().slice(-5).toUpperCase()}`,
+      studentId: resolvedStudentId,
       studentName: candidateName,
+      email: resolvedEmail,
+      mobile: resolvedMobile,
       jobRole: jobInfo?.title || "Opportunity",
       category: jobInfo?.category || (app.applicationType === "JOB" ? "Fresher jobs" : "Internships"),
       assignedHr: jobInfo?.hrName || "HR Recruiter",
