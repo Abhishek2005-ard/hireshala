@@ -163,9 +163,12 @@ export const findCompanyByRecruiterId = async (recruiterIdOrUserId) => {
           company = await Company.create({
             organizationName: rec.companyName || "HireShala Managed Hiring",
             industry: "Human Resources / Staffing",
+            companySize: "51-200",
             officialEmail: rec.personalEmail || "recruiter@hireshala.com",
             contactNumber: rec.contactNumber || "9876543210",
             location: "India",
+            headquartersLocation: "India",
+            fullAddress: "India",
             verificationStatus: "VERIFIED",
             createdBy: rec._id,
             createdByModel: "Recruiter",
