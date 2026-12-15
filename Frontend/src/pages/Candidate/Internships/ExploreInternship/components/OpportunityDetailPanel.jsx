@@ -28,7 +28,13 @@ import ConfirmManagedHiringModal from "../../../../../components/Common_ui/Modal
 import PremiumOpportunityBanner from "../../../../../components/cards/OpportunityCard/PremiumOpportunityBanner";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getCandidateApplications } from "../../../../../services/candidate/applicationServices";
-import { isDeadlineExpired, formatLocation, isManagedOpportunity, formatStipendOrSalary } from "../../../../../utils/helper/opportunityFormatter";
+import {
+  isDeadlineExpired,
+  formatLocation,
+  isManagedOpportunity,
+  isJobOpportunity,
+  formatStipendOrSalary,
+} from "../../../../../utils/helper/opportunityFormatter";
 
 const formatWorkModeDisplay = (mode) => {
   if (!mode) return "";
@@ -235,7 +241,10 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     location?.pathname?.includes("managed");
   const isManagedRole = isManagedHiring || isPremiumRoute;
 
-  const isJob = type === "job" || item?.opportunityType === "JOB";
+  const isJob =
+    type === "job" ||
+    String(item?.opportunityType || "").toUpperCase() === "JOB" ||
+    (type !== "internship" && isJobOpportunity(item));
   const currentId = String(item._id || item.id || item.slug || "");
   const targetRouteType = isJob ? "job" : "internship";
   const baseSection = isManagedRole
@@ -263,10 +272,10 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const positionTitle = item.title || "Untitled opportunity";
   const workModeDisplay = formatWorkModeDisplay(item.workMode) || "Not specified by company";
   const locationDisplay = cleanLocStr(item.location) || "Not specified by company";
-  const durationDisplay =
-    item.duration ||
-    item.internshipDuration ||
-    (isJob ? item.experience || "Not specified by company" : "Not specified by company");
+  const durationOrExperienceLabel = isJob ? "Experience" : "Duration";
+  const durationOrExperienceDisplay = isJob
+    ? item.experience || item.experienceRequired || "Not specified by company"
+    : item.duration || item.internshipDuration || "Not specified by company";
 
   // Format Stipend cleanly
   const stipendDisplay = formatStipendOrSalary(
@@ -380,11 +389,15 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   </span>
                 )}
 
-                {/* Duration */}
-                {durationDisplay && (
+                {/* Duration / Experience */}
+                {durationOrExperienceDisplay && (
                   <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                    <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span>{durationDisplay}</span>
+                    {isJob ? (
+                      <Briefcase className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
+                    ) : (
+                      <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
+                    )}
+                    <span>{durationOrExperienceDisplay}</span>
                   </span>
                 )}
 
@@ -468,17 +481,21 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-2xs">
           <div className="grid grid-cols-2 gap-y-4 gap-x-4 sm:grid-cols-3 sm:gap-y-5 sm:gap-x-6">
 
-            {/* 1. Duration */}
+            {/* 1. Duration / Experience */}
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100/80">
-                <Timer className="h-4 w-4" strokeWidth={1.8} />
+                {isJob ? (
+                  <Briefcase className="h-4 w-4" strokeWidth={1.8} />
+                ) : (
+                  <Timer className="h-4 w-4" strokeWidth={1.8} />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Duration
+                  {durationOrExperienceLabel}
                 </p>
-                <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate" title={durationDisplay}>
-                  {durationDisplay || "-"}
+                <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate" title={durationOrExperienceDisplay}>
+                  {durationOrExperienceDisplay || "-"}
                 </p>
               </div>
             </div>
