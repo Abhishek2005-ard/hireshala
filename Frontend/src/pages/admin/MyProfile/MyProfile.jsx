@@ -1,11 +1,46 @@
+import { useEffect, useState } from "react";
 import { AdminPageHeader } from "../../../components/admin/common";
+import PrivateApi from "../../../utils/privateApi";
 import PersonalInfoCard from "./components/PersonalInfoCard";
 import PlatformOverviewCard from "./components/PlatformOverviewCard";
 import ProfessionalSummaryCard from "./components/ProfessionalSummaryCard";
 import AccessLevelCard from "./components/AccessLevelCard";
 import AccountSecurityCard from "./components/AccountSecurityCard";
+import { getStoredProfileUser, persistProfileUser } from "./profileUtils";
+
+const extractMePayload = (response) => {
+    const candidate =
+        response?.data?.data?.user ||
+        response?.data?.data ||
+        response?.data?.user ||
+        response?.data;
+    return candidate && typeof candidate === "object" ? candidate : null;
+};
 
 const MyProfile = () => {
+    const [profileUser, setProfileUser] = useState(() => getStoredProfileUser());
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const syncProfile = async () => {
+            try {
+                const response = await PrivateApi.get("/auth/me", { skipToast: true });
+                const fetched = extractMePayload(response);
+                if (!isMounted || !fetched) return;
+                const merged = persistProfileUser(fetched);
+                setProfileUser(merged);
+            } catch {
+                // Keep stored profile details if background refresh fails
+            }
+        };
+
+        void syncProfile();
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
     return (
         <div className="space-y-6 max-w-[1400px] mx-auto pb-10">
             {/* Page Header */}
@@ -16,7 +51,7 @@ const MyProfile = () => {
             />
 
             {/* TOP SECTION: Personal Information Card */}
-            <PersonalInfoCard />
+            <PersonalInfoCard user={profileUser} onUserUpdated={setProfileUser} />
 
             {/* BOTTOM SECTION: 2 Column Grid (Left 65%, Right 35%) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -35,7 +70,7 @@ const MyProfile = () => {
                     <AccessLevelCard />
 
                     {/* Account Security Card */}
-                    <AccountSecurityCard />
+                    <AccountSecurityCard user={profileUser} />
                 </div>
             </div>
         </div>

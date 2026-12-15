@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
     User,
     Mail,
@@ -6,7 +7,11 @@ import {
     ShieldCheck,
     FileSpreadsheet,
     Pencil,
+    Check,
+    X,
 } from "lucide-react";
+import toast from "react-hot-toast";
+import PrivateApi from "../../../../utils/privateApi";
 import { normalizeRole } from "../../../../utils/helper/roleUtils";
 import {
     ADMIN_PORTAL_MODULES,
@@ -15,15 +20,7 @@ import {
     apiPermissionsToUi,
     convertExpiryDate,
 } from "../../SubAdminManagement/subAdminAdapter";
-
-const getStoredUser = () => {
-    try {
-        const user = JSON.parse(localStorage.getItem("user") || "null");
-        return user && typeof user === "object" ? user : {};
-    } catch {
-        return {};
-    }
-};
+import { getStoredProfileUser, persistProfileUser } from "../profileUtils";
 
 const getDisplayValue = (...values) => {
     const value = values.find(
@@ -33,6 +30,12 @@ const getDisplayValue = (...values) => {
             String(candidate).trim() !== ""
     );
     return value === undefined ? "—" : String(value);
+};
+
+const resolveRawFullName = (user) => {
+    const combined = [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim();
+    const candidate = user?.fullName || user?.name || combined;
+    return typeof candidate === "string" ? candidate.trim() : "";
 };
 
 const getRoleLabel = (user) => {
@@ -99,8 +102,45 @@ const getGrantedPermissions = (permissions) => {
     });
 };
 
-const PersonalInfoCard = () => {
-    const user = getStoredUser();
+const getCsvAccessLabel = (canExportCsv) => {
+    if (typeof canExportCsv !== "boolean") return "—";
+    return canExportCsv ? "Allowed" : "Restricted";
+};
+
+const extractUpdatedUser = (response, fallbackName) => {
+    const payload =
+        response?.data?.data?.user ||
+        response?.data?.data ||
+        response?.data?.user ||
+        response?.data;
+    if (payload && typeof payload === "object") {
+        return {
+            ...payload,
+            fullName: payload.fullName || payload.name || fallbackName,
+        };
+    }
+    return { fullName: fallbackName };
+};
+
+const validateFullName = (value) => {
+    const trimmed = String(value || "").trim();
+    if (trimmed.length < 2) {
+        return { valid: false, message: "Full name must be at least 2 characters" };
+    }
+    if (trimmed.length > 120) {
+        return { valid: false, message: "Full name cannot exceed 120 characters" };
+    }
+    return { valid: true, value: trimmed };
+};
+
+const PersonalInfoCard = ({ user: controlledUser, onUserUpdated }) => {
+    const [localUser, setLocalUser] = useState(() => getStoredProfileUser());
+    const [isEditing, setIsEditing] = useState(false);
+    const [fullNameDraft, setFullNameDraft] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [formError, setFormError] = useState("");
+
+    const user = controlledUser || localUser || {};
     const fullName = getDisplayValue(
         user.fullName,
         user.name,
@@ -113,16 +153,59 @@ const PersonalInfoCard = () => {
         role: getRoleLabel(user),
         accountStatus: getAccountStatus(user),
         expiryDate: getExpiryDate(user),
-        csvAccess:
-            typeof user.canExportCsv === "boolean"
-                ? user.canExportCsv
-                    ? "Allowed"
-                    : "Restricted"
-                : "—",
+        csvAccess: getCsvAccessLabel(user.canExportCsv),
+    };
+
+    const handleStartEdit = () => {
+        setFullNameDraft(resolveRawFullName(user));
+        setFormError("");
+        setIsEditing(true);
+    };
+
+    const handleCancelEdit = () => {
+        setIsEditing(false);
+        setFormError("");
+    };
+
+    const handleSave = async (event) => {
+        event.preventDefault();
+        const validation = validateFullName(fullNameDraft);
+        if (!validation.valid) {
+            setFormError(validation.message);
+            return;
+        }
+
+        setSaving(true);
+        setFormError("");
+        try {
+            const response = await PrivateApi.patch(
+                "/auth/me",
+                { fullName: validation.value },
+                { skipToast: true }
+            );
+            const updatedUser = extractUpdatedUser(response, validation.value);
+            const merged = persistProfileUser(updatedUser);
+            setLocalUser(merged);
+            onUserUpdated?.(merged);
+            setIsEditing(false);
+            toast.success("Personal information updated successfully");
+        } catch (err) {
+            const message =
+                err?.response?.data?.message ||
+                err?.message ||
+                "Failed to update personal information";
+            setFormError(message);
+            toast.error(message);
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
-        <div className="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/80 shadow-xs">
+        <form
+            onSubmit={handleSave}
+            className="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/80 shadow-xs"
+        >
             {/* Card Header */}
             <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-3">
@@ -134,14 +217,43 @@ const PersonalInfoCard = () => {
                     </h2>
                 </div>
 
-                <button
-                    type="button"
-                    className="w-[82px] h-[30px] rounded-[6px] border border-[#2563EB] text-[#2563EB] font-medium text-sm py-[4px] px-[12px] flex items-center justify-center gap-1.5 transition-all cursor-default"
-                >
-                    <Pencil className="w-3.5 h-3.5 text-[#2563EB] stroke-[2.2]" />
-                    <span>Edit</span>
-                </button>
+                {isEditing ? (
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={handleCancelEdit}
+                            disabled={saving}
+                            className="h-[30px] rounded-[6px] border border-slate-300 text-slate-600 font-medium text-sm px-3 flex items-center justify-center gap-1 hover:bg-slate-50 transition-all cursor-pointer disabled:opacity-60"
+                        >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Cancel</span>
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={saving}
+                            className="h-[30px] rounded-[6px] bg-[#2563EB] text-white font-medium text-sm px-3 flex items-center justify-center gap-1 hover:bg-[#1D4ED8] transition-all cursor-pointer disabled:opacity-60"
+                        >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>{saving ? "Saving..." : "Save"}</span>
+                        </button>
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={handleStartEdit}
+                        className="w-[82px] h-[30px] rounded-[6px] border border-[#2563EB] text-[#2563EB] font-medium text-sm py-[4px] px-[12px] flex items-center justify-center gap-1.5 hover:bg-[#EEF4FF] transition-all cursor-pointer"
+                    >
+                        <Pencil className="w-3.5 h-3.5 text-[#2563EB] stroke-[2.2]" />
+                        <span>Edit</span>
+                    </button>
+                )}
             </div>
+
+            {isEditing && (
+                <p className="mt-3 text-xs text-slate-500">
+                    You can update your display name here. Email, role, and permissions are managed by your administrator.
+                </p>
+            )}
 
             {/* Info Fields Grid: 2 Columns */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-y-5 gap-x-12 mt-6">
@@ -150,13 +262,39 @@ const PersonalInfoCard = () => {
                     {/* Full Name */}
                     <div className="flex items-start gap-3.5">
                         <User className="w-4.5 h-4.5 text-slate-400 mt-1 shrink-0" />
-                        <div>
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                        <div className="flex-1 min-w-0">
+                            <label
+                                htmlFor="subadmin-full-name-input"
+                                className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block"
+                            >
                                 Full Name
-                            </span>
-                            <span className="font-bold text-slate-900 text-sm sm:text-[15px] mt-0.5 block">
-                                {personalInfo.fullName}
-                            </span>
+                            </label>
+                            {isEditing ? (
+                                <div className="mt-1">
+                                    <input
+                                        id="subadmin-full-name-input"
+                                        type="text"
+                                        value={fullNameDraft}
+                                        maxLength={120}
+                                        disabled={saving}
+                                        onChange={(e) => {
+                                            setFullNameDraft(e.target.value);
+                                            if (formError) setFormError("");
+                                        }}
+                                        placeholder="Enter your full name"
+                                        className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-900 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                                    />
+                                    {formError && (
+                                        <p className="mt-1 text-xs font-medium text-rose-600" role="alert">
+                                            {formError}
+                                        </p>
+                                    )}
+                                </div>
+                            ) : (
+                                <span className="font-bold text-slate-900 text-sm sm:text-[15px] mt-0.5 block">
+                                    {personalInfo.fullName}
+                                </span>
+                            )}
                         </div>
                     </div>
 
@@ -252,7 +390,7 @@ const PersonalInfoCard = () => {
                     )}
                 </div>
             </div>
-        </div>
+        </form>
     );
 };
 
