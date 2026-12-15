@@ -56,6 +56,44 @@ const withinRange = (iso, startValue, endValue) => {
 
 const TAB_PLANS = ["1 Month", "3 Months", "6 Months", "1 Year"];
 
+const getEnrollmentYear = (item) => {
+  const rawDate = item.enrolledAt || item.enrollmentDate;
+  if (rawDate) {
+    const parsed = new Date(rawDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.getFullYear();
+    }
+  }
+  return new Date().getFullYear();
+};
+
+/**
+ * Generates sequential frontend Enrollment IDs (`SE-YYYY-NN`) per year
+ * in chronological order when the backend omits `enrollmentId`.
+ */
+const buildEnrollmentIds = (items) => {
+  const generatedIds = new Array(items.length);
+  const missingEntries = items
+    .map((item, index) => ({
+      item,
+      index,
+      year: getEnrollmentYear(item),
+      time: timeOfIso(item.enrolledAt) ?? timeOfIso(item.enrollmentDate) ?? 0,
+    }))
+    .filter(({ item }) => !String(item.enrollmentId || "").trim());
+
+  missingEntries.sort((a, b) => a.time - b.time || a.index - b.index);
+
+  const yearCounters = new Map();
+  for (const entry of missingEntries) {
+    const nextSeq = (yearCounters.get(entry.year) || 0) + 1;
+    yearCounters.set(entry.year, nextSeq);
+    generatedIds[entry.index] = `SE-${entry.year}-${String(nextSeq).padStart(2, "0")}`;
+  }
+
+  return generatedIds;
+};
+
 export default function CareerSupport() {
   const [enrollments, setEnrollments] = useState([]);
   const [stats, setStats] = useState(EMPTY_STATS);
@@ -87,9 +125,11 @@ export default function CareerSupport() {
     const data = result?.data?.data;
 
     if (result?.success && data) {
-      const normalizedEnrollments = (data.enrollments || []).map((item) => ({
+      const rawEnrollments = data.enrollments || [];
+      const generatedEnrollmentIds = buildEnrollmentIds(rawEnrollments);
+      const normalizedEnrollments = rawEnrollments.map((item, index) => ({
         ...item,
-        enrollmentId: item.enrollmentId || "",
+        enrollmentId: String(item.enrollmentId || "").trim() || generatedEnrollmentIds[index] || "",
         studentId: resolveStudentDisplayId(item) || formatStudentIdValue(item.uniqueId) || "",
       }));
       return { ok: true, enrollments: normalizedEnrollments, stats: data.stats || EMPTY_STATS };
