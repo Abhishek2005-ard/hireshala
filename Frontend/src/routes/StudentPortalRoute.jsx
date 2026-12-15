@@ -219,6 +219,10 @@ export default function StudentPortalRoute() {
               element={<Navigate to="../internship-program/enrolled" replace />}
             />
             <Route
+              path="premium/internship-program/apply"
+              element={<Navigate to="../internship-program/enrolled" replace />}
+            />
+            <Route
               path="corporate-launchpad"
               element={<CorporateLaunchpad />}
             />

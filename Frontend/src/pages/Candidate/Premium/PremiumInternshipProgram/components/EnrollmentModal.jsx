@@ -201,7 +201,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
 
       setShowPaymentConfirm(false);
       onClose();
-      void navigate("/candidate/premium/internship-program/apply", {
+      void navigate("/student/internship-program/enrolled", {
         replace: true,
       });
     } catch (error) {

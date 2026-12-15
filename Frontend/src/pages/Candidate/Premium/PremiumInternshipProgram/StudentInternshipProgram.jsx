@@ -3,7 +3,7 @@ import { useNavigate, Navigate } from "react-router-dom";
 import { HelpCircle } from "lucide-react";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
-import apiClient from "../../../../utils/api";
+import { getInternshipProgramStatus } from "../../../../services/student/internshipProgramPayment.service";
 
 /* Page sections */
 import HeroBanner from "./components/HeroBanner";
@@ -22,28 +22,22 @@ export default function StudentInternshipProgram() {
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
   const [disabledModalOpen, setDisabledModalOpen] = useState(false);
 
-  const [isEnrolled, setIsEnrolled] = useState(() => {
-    try {
-      return localStorage.getItem("internshipProgramEnrolled") === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [isEnrolled, setIsEnrolled] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
-    apiClient
-      .get("/premium/internship-program/payment/quote")
+    getInternshipProgramStatus()
       .then((res) => {
         if (!isMounted) return;
-        if (res?.data?.data?.alreadyPaid) {
+        const statusData = res?.data?.data;
+        if (statusData?.enrolled === true) {
           setIsEnrolled(true);
           try {
             localStorage.setItem("internshipProgramEnrolled", "true");
           } catch {
             // Ignore storage errors
           }
-        } else if (res?.data?.data && res?.data?.data?.alreadyPaid === false) {
+        } else if (statusData?.enrolled === false) {
           setIsEnrolled(false);
           try {
             localStorage.removeItem("internshipProgramEnrolled");
@@ -54,6 +48,7 @@ export default function StudentInternshipProgram() {
         }
       })
       .catch((err) => {
+        if (!isMounted) return;
         if (err?.response?.status === 404 || err?.response?.status === 401) {
           setIsEnrolled(false);
           try {
@@ -74,7 +69,7 @@ export default function StudentInternshipProgram() {
   if (isEnrolled) {
     return (
       <Navigate
-        to="/student/go-premium/internship-program/enrolled"
+        to="/student/internship-program/enrolled"
         replace
       />
     );
@@ -87,7 +82,7 @@ export default function StudentInternshipProgram() {
 
   const handleOpenEnrollment = () => {
     if (isEnrolled) {
-      navigate("/student/go-premium/internship-program/enrolled");
+      navigate("/student/internship-program/enrolled");
       return;
     }
     if (!isAvailable) {
