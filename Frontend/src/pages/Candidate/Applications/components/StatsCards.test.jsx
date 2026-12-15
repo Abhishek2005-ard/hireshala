@@ -26,4 +26,24 @@ describe("Application StatsCards", () => {
     render(<StatsCards />);
     expect((await screen.findAllByText("—")).length).toBeGreaterThan(0);
   });
+
+  it("displays non-zero Premium Opportunities count from managedHiringApplications", async () => {
+    h.getApplicationSummary.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          totalApplications: 3,
+          jobApplications: 1,
+          internshipApplications: 0,
+          managedHiringApplications: 2,
+        },
+      },
+    });
+    render(<StatsCards />);
+
+    expect(await screen.findByText("3")).toBeDefined();
+    expect(screen.getByText("1")).toBeDefined();
+    expect(screen.getByText("0")).toBeDefined();
+    expect(screen.getByText("2")).toBeDefined();
+  });
 });
