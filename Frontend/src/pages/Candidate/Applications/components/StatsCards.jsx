@@ -28,6 +28,7 @@ const StatsCards = () => {
             managedHiringApplications:
               summaryData.managedHiringApplications ??
               summaryData.managedApplications ??
+              summaryData.premiumApplications ??
               0,
           });
         } else {

@@ -11,9 +11,12 @@ async function createApplication(data) {
   }
 }
 
-async function getCandidateApplications() {
+async function getCandidateApplications(params) {
   try {
-    const response = await PrivateApi.get("/applications/candidate");
+    const response = await PrivateApi.get(
+      "/applications/candidate",
+      params ? { params } : undefined
+    );
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);

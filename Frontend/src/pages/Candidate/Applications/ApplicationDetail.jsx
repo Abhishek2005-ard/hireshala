@@ -21,6 +21,7 @@ import {
   formatPackageStr,
   formatPrettyDate,
 } from "../../../utils/helper/detailsDataHelper";
+import { isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
 import getApplicationStatus from "./utils/applicationStatus";
 
 const DetailList = ({ title, items }) => (
@@ -148,6 +149,7 @@ const ApplicationDetail = () => {
 
     return {
       isJob,
+      isManaged: Boolean(application?.isManaged || isManagedOpportunity(opportunity)),
       opportunity,
       title: opportunity?.title || (isJob ? "Job Opening" : "Internship"),
       companyName: extractCompanyName(opportunity, application),
@@ -227,9 +229,16 @@ const ApplicationDetail = () => {
                 Applied on {details.appliedOn}
               </p>
             </div>
-            <span className="rounded-lg bg-white px-3 py-1.5 font-hanken text-xs font-semibold text-[#475569] ring-1 ring-[#E2E8F0]">
-              {details.isJob ? "Job Application" : "Internship Application"}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {details.isManaged && (
+                <span className="rounded-lg bg-amber-50 px-3 py-1.5 font-hanken text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                  Premium Opportunity
+                </span>
+              )}
+              <span className="rounded-lg bg-white px-3 py-1.5 font-hanken text-xs font-semibold text-[#475569] ring-1 ring-[#E2E8F0]">
+                {details.isJob ? "Job Application" : "Internship Application"}
+              </span>
+            </div>
           </div>
         </section>
 
