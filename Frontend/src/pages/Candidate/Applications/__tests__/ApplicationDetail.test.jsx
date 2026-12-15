@@ -183,4 +183,20 @@ describe("ApplicationDetail", () => {
     unmount();
     await waitFor(() => expect(h.getApplicationById).toHaveBeenCalledTimes(1));
   });
+
+  it("renders a Premium Opportunity badge when the opportunity is managed by HireShala", async () => {
+    h.getApplicationById.mockReturnValue(
+      respond({
+        ...baseApplication,
+        jobId: {
+          ...baseApplication.jobId,
+          isManaged: true,
+          postedByType: "MANAGED_BY_HIRESHALA",
+        },
+      })
+    );
+    render(<ApplicationDetail />);
+    expect(await screen.findByText("Premium Opportunity")).toBeDefined();
+    expect(screen.getByText("Job Application")).toBeDefined();
+  });
 });

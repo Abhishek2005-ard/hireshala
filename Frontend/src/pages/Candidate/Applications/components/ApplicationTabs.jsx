@@ -13,11 +13,16 @@ const ApplicationTabs = ({
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : internalActiveTab;
   const setActiveTab = controlledSetActiveTab || setInternalActiveTab;
 
-  const isManaged = (tabId) =>
-    typeof tabId === "string" &&
-    (tabId.toLowerCase() === "managed" ||
-      tabId.toLowerCase() === "premium opportunities" ||
-      tabId.toLowerCase() === "managed-hiring");
+  const isManaged = (tabId) => {
+    if (typeof tabId !== "string") return false;
+    const normalized = tabId.trim().toLowerCase();
+    return (
+      normalized === "managed" ||
+      normalized === "premium opportunities" ||
+      normalized === "premium-opportunities" ||
+      normalized === "managed-hiring"
+    );
+  };
 
   const isJob = (tabId) =>
     typeof tabId === "string" &&
