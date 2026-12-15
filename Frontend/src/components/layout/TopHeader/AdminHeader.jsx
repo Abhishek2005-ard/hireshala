@@ -19,6 +19,7 @@ import PrivateApi from "../../../utils/privateApi";
 import { safeSetItem } from "../../../utils/helper/storageHelper";
 import { listSubAdmins } from "../../../services/admin/sub-admin.service";
 import { getGrantedFrontendModuleIds } from "../../../utils/helper/subAdminAccess";
+import { ADMIN_PROFILE_UPDATED_EVENT } from "../../../pages/admin/MyProfile/profileUtils";
 
 const getStoredUser = () => {
   try {
@@ -198,6 +199,19 @@ export default function AdminHeader({ toggleSidebar }) {
       isMounted = false;
     };
   }, [storedUser?.email]);
+
+  useEffect(() => {
+    const handleProfileUpdated = (event) => {
+      const updatedName = getUserFullName(event?.detail || getStoredUser());
+      if (updatedName) {
+        setProfileName(updatedName);
+      }
+    };
+    window.addEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    return () => {
+      window.removeEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    };
+  }, []);
 
   const closeProfileDropdown = () => {
     setIsProfileDropdownOpen(false);
