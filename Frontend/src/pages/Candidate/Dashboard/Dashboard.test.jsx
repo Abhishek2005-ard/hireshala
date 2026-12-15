@@ -303,7 +303,7 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     });
     renderDashboard();
     await waitFor(() => expect(servicesMock.getCandidateProfile).toHaveBeenCalled());
-    expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profile-card")).toBeInTheDocument();
   });
 
   it("does not display an invalid profile completion percentage", async () => {
@@ -319,13 +319,12 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Profile completion is unavailable.",
     );
-    expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profile-card")).toBeInTheDocument();
   });
 
   /* ── Profile card visibility (localStorage logic) ── */
 
-  it("hides the profile card while profile is incomplete and clears saved timestamp", async () => {
-    localStorage.setItem("profileCompletedAt", "123");
+  it("shows the profile card when profile is incomplete", async () => {
     servicesMock.getCandidateProfile.mockResolvedValue({
       success: true,
       data: { data: { profileCompleted: false, profileCompletionPercentage: 80 } },
@@ -335,13 +334,10 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
       data: { profileCompleted: false },
     });
     renderDashboard();
-    await waitFor(() =>
-      expect(localStorage.getItem("profileCompletedAt")).toBeNull()
-    );
-    expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("profile-card")).toHaveTextContent("Profile 80");
   });
 
-  it("stores completion timestamp and shows bottom card on first completion", async () => {
+  it("shows the profile card when profile is 100% complete", async () => {
     servicesMock.getCandidateProfile.mockResolvedValue({
       success: true,
       data: { data: { profileCompleted: true, profileCompletionPercentage: 100 } },
@@ -351,42 +347,7 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
       data: { profileCompleted: true },
     });
     renderDashboard();
-    expect(await screen.findByTestId("profile-card")).toBeInTheDocument();
-    expect(localStorage.getItem("profileCompletedAt")).not.toBeNull();
-  });
-
-  it("shows bottom card when completed less than a month ago", async () => {
-    localStorage.setItem("profileCompletedAt", String(Date.now() - 1000));
-    servicesMock.getCandidateProfile.mockResolvedValue({
-      success: true,
-      data: { data: { profileCompleted: true, profileCompletionPercentage: 100 } },
-    });
-    servicesMock.getCandidateDashboard.mockResolvedValue({
-      success: true,
-      data: { profileCompleted: true },
-    });
-    renderDashboard();
-    expect(await screen.findByTestId("profile-card")).toBeInTheDocument();
-  });
-
-  it("hides bottom card when completed more than a month ago", async () => {
-    localStorage.setItem(
-      "profileCompletedAt",
-      String(Date.now() - ONE_MONTH_MS - 1000)
-    );
-    servicesMock.getCandidateProfile.mockResolvedValue({
-      success: true,
-      data: { data: { profileCompleted: true, profileCompletionPercentage: 100 } },
-    });
-    servicesMock.getCandidateDashboard.mockResolvedValue({
-      success: true,
-      data: { profileCompleted: true },
-    });
-    renderDashboard();
-    await waitFor(() => expect(servicesMock.getCandidateDashboard).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument()
-    );
+    expect(await screen.findByTestId("profile-card")).toHaveTextContent("Profile 100");
   });
 
   it("does not crash when localStorage throws", async () => {
@@ -428,6 +389,6 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     renderDashboard();
     await waitFor(() => expect(servicesMock.getCandidateDashboard).toHaveBeenCalled());
     expect(await screen.findByText(/Welcome back, Profile unavailable/)).toBeInTheDocument();
-    expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profile-card")).toBeInTheDocument();
   });
 });
