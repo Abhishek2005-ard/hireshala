@@ -14,15 +14,15 @@ function ProfileBadgeItem({ label, completed, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-[4px] px-[10px] sm:px-[12px] py-[4px] h-[28px] sm:h-[32px] rounded-full cursor-pointer transition-all active:scale-95 ${bgClass}`}
+      className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-0.5 h-[24px] sm:h-[26px] rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 ${bgClass}`}
       title={completed ? `Completed: ${label} (Click to edit)` : `Incomplete: ${label} (Click to update)`}
     >
       {completed ? (
-        <CheckCircle size={14} className="text-emerald-600 shrink-0" />
+        <CheckCircle size={12} className="text-emerald-600 shrink-0" />
       ) : (
-        <AlertCircle size={14} className="text-[#BA1A1A] shrink-0" />
+        <AlertCircle size={12} className="text-[#BA1A1A] shrink-0" />
       )}
-      <span className={`text-[13px] sm:text-[14px] font-medium ${textClass}`}>
+      <span className={`text-[11px] sm:text-[12px] font-medium leading-none ${textClass}`}>
         {label}
       </span>
     </button>
@@ -99,8 +99,8 @@ export default function ProfileCompletionCard({
   const [incompleteSections, setIncompleteSections] = useState([
     "personal",
     "academics",
-    "preferences",
     "experience",
+    "preferences",
     "resume",
   ]);
   // const [badges, setBadges] = useState([
@@ -155,6 +155,10 @@ export default function ProfileCompletionCard({
       setIncompleteSections(incSections);
       if (newBadges.length > 0) {
         setBadges(newBadges);
+        const completedCount = newBadges.filter((b) => b.completed).length;
+        const derivedPct = Math.round((completedCount / newBadges.length) * 100);
+        setCompletionPercentage(derivedPct);
+        setProfileCompleted(derivedPct >= 100);
       }
     } else if (data?.badges && Array.isArray(data.badges)) {
       const formattedBadges = data.badges.map((b) => ({
@@ -167,6 +171,12 @@ export default function ProfileCompletionCard({
       setIncompleteSections(
         formattedBadges.filter((b) => !b.completed).map((b) => b.key || b.label)
       );
+      if (formattedBadges.length > 0) {
+        const completedCount = formattedBadges.filter((b) => b.completed).length;
+        const derivedPct = Math.round((completedCount / formattedBadges.length) * 100);
+        setCompletionPercentage(derivedPct);
+        setProfileCompleted(derivedPct >= 100);
+      }
     } else if (Array.isArray(data?.sections)) {
       const formattedBadges = data.sections.map((s) => ({
         key: s.key || s.name || s.label || s,
@@ -177,6 +187,12 @@ export default function ProfileCompletionCard({
       setIncompleteSections(
         formattedBadges.filter((s) => !s.completed).map((s) => s.key || s.label)
       );
+      if (formattedBadges.length > 0) {
+        const completedCount = formattedBadges.filter((s) => s.completed).length;
+        const derivedPct = Math.round((completedCount / formattedBadges.length) * 100);
+        setCompletionPercentage(derivedPct);
+        setProfileCompleted(derivedPct >= 100);
+      }
     }
   };
 
@@ -269,7 +285,7 @@ export default function ProfileCompletionCard({
 
   return (
     <div
-      className="bg-[#FFFFFF] rounded-[16px] border border-[#C3C6D5] shadow-[0px_1px_2px_0px_#0000000D] p-4 sm:p-6 flex flex-col md:flex-row items-center justify-between font-inter w-full min-h-[177px] relative overflow-hidden shrink-0 opacity-100 gap-4 md:gap-[10px]"
+      className="bg-[#FFFFFF] rounded-[16px] border border-[#C3C6D5] shadow-[0px_1px_2px_0px_#0000000D] p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row items-center justify-between font-inter w-full relative overflow-hidden shrink-0 opacity-100 gap-4 lg:gap-6"
       style={{ transform: "rotate(0deg)" }}
     >
       <div
@@ -285,8 +301,8 @@ export default function ProfileCompletionCard({
         }}
       />
 
-      <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-4 sm:gap-6 z-10 relative w-full md:w-auto">
-        <div className="relative w-[100px] h-[100px] sm:w-[128px] sm:h-[128px] flex items-center justify-center shrink-0">
+      <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-4 sm:gap-5 z-10 relative w-full lg:flex-1 min-w-0">
+        <div className="relative w-[84px] h-[84px] sm:w-[96px] sm:h-[96px] flex items-center justify-center shrink-0">
           <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
             <circle
               cx="50"
@@ -314,15 +330,15 @@ export default function ProfileCompletionCard({
           </div>
         </div>
 
-        <div className="flex flex-col items-center sm:items-start">
-          <h2 className="w-full text-[16px] font-bold leading-[24px] text-[#121C28] mb-[4px] sm:mb-[8px] flex items-center justify-center sm:justify-start">
+        <div className="flex flex-col items-center sm:items-start w-full flex-1 min-w-0">
+          <h2 className="w-full text-[15px] sm:text-[16px] font-bold leading-[22px] text-[#121C28] mb-1 flex items-center justify-center sm:justify-start">
             {getDynamicTitle()}
           </h2>
-          <p className="w-full sm:w-[396px] max-w-[448px] text-[13px] sm:text-[14px] font-medium leading-[18px] sm:leading-[20px] text-[#1F2630AD]">
+          <p className="w-full text-[12.5px] sm:text-[13.5px] font-medium leading-[18px] sm:leading-[20px] text-[#1F2630AD]">
             {getDynamicDescription()}
           </p>
 
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-[21px] mt-3 sm:mt-[16px]">
+          <div className="flex flex-wrap xl:flex-nowrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 mt-2.5 w-full">
             {badges.map((badge, index) => (
               <ProfileBadgeItem
                 key={`${badge.key || badge.label}-${index}`}
@@ -339,11 +355,11 @@ export default function ProfileCompletionCard({
         </div>
       </div>
 
-      <div className="mt-3 md:mt-0 w-full md:w-auto shrink-0 z-10 relative flex justify-center">
+      <div className="mt-1 lg:mt-0 w-full lg:w-auto shrink-0 z-10 relative flex justify-center">
         <Button
           variant="primary"
           onClick={handleActionClick}
-          className="w-full md:w-[160px] h-[48px] md:h-[56px] px-[32px] py-[16px] rounded-[12px] font-semibold text-white flex items-center justify-center cursor-pointer hover:shadow-[0_8px_20px_rgba(0,0,0,0.2)] hover:ring-2 hover:ring-white/90"
+          className="w-full sm:w-[152px] h-[42px] sm:h-[46px] px-6 py-2.5 rounded-[12px] font-semibold text-white flex items-center justify-center cursor-pointer hover:shadow-[0_8px_20px_rgba(0,0,0,0.2)] hover:ring-2 hover:ring-white/90"
           style={{
             background: "linear-gradient(180deg, #003996 0%, #005DF6 100%)",
             transition: "all 300ms linear",

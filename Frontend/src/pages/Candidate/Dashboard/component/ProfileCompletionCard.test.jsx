@@ -90,7 +90,7 @@ describe('ProfileCompletionCard - props', () => {
     renderCard({ percentage: 0 });
     expect(screen.getByText('Complete your profile')).toBeInTheDocument();
     expect(
-      screen.getByText(/Personal Info, Education, Preferences, Work Experience, Resume/)
+      screen.getByText(/Personal Information, Academic Details, Work Experience, Career Preferences, Resume Link/)
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /update now/i }));
@@ -105,11 +105,11 @@ describe('ProfileCompletionCard - props', () => {
   test('each default badge navigates to its route', async () => {
     renderCard({ percentage: 40 });
     const routes = [
-      [/personal info/i, '/personal-info'],
-      [/education/i, '/academic-credentials'],
-      [/preferences/i, '/career-preferences'],
+      [/personal information/i, '/personal-info'],
+      [/academic details/i, '/academic-credentials'],
       [/work experience/i, '/work-experience'],
-      [/resume/i, '/resume-upload'],
+      [/career preferences/i, '/career-preferences'],
+      [/resume link/i, '/resume-upload'],
     ];
     for (const [name, route] of routes) {
       await userEvent.click(screen.getByRole('button', { name }));
@@ -148,9 +148,9 @@ describe('ProfileCompletionCard - dashboardData shapes', () => {
         incomplete: ['resume', 'work_experience'],
       },
     });
-    expect(screen.getByText('Your profile is 60% complete')).toBeInTheDocument();
-    expect(screen.getByText(/Resume, Work Experience/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Personal Info' })).toBeInTheDocument();
+    expect(screen.getByText('Your profile is 50% complete')).toBeInTheDocument();
+    expect(screen.getByText(/Resume Link, Work Experience/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Personal Information' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /update now/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/resume-upload', STATE);
@@ -178,7 +178,7 @@ describe('ProfileCompletionCard - dashboardData shapes', () => {
         { key: 'skills', completed: false },
       ],
     });
-    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume Link' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Skills' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Skills' }));
@@ -197,10 +197,10 @@ describe('ProfileCompletionCard - dashboardData shapes', () => {
         'resume',
       ],
     });
-    expect(screen.getByText('Your profile is 30% complete')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Education' })).toBeInTheDocument();
+    expect(screen.getByText('Your profile is 33% complete')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Academic Details' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Work Experience' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume Link' })).toBeInTheDocument();
   });
 
   test('profileCompleted flag true marks everything complete', () => {
