@@ -45,8 +45,9 @@ describe('job status mapping', () => {
     expect(toBackendJobStatus('Rejected')).toBe('REJECTED');
     expect(toBackendJobStatus('On Hold')).toBe('ON_HOLD');
     expect(toBackendJobStatus('Under Review')).toBe('UNDER_REVIEW');
-    expect(toBackendJobStatus('Recheck')).toBe('UNDER_REVIEW');
-    expect(toBackendJobStatus('Need Improvement')).toBe('UNDER_REVIEW');
+    expect(toBackendJobStatus('Recheck')).toBe('RECHECK');
+    expect(toBackendJobStatus('Need Improvement')).toBe('RECHECK');
+    expect(toBackendJobStatus('Recheck / Need improvement')).toBe('RECHECK');
     expect(toUiJobStatus('RECHECK')).toBe('Recheck');
   });
 

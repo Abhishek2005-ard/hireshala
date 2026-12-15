@@ -157,11 +157,11 @@ describe('PostedInternships page', () => {
     );
   });
 
-  it('saves a recheck status update through the API as UNDER_REVIEW and moves the internship to the review queue', async () => {
+  it('saves a recheck status update through the API as RECHECK and moves the internship to the review queue', async () => {
     getAdminInternships.mockResolvedValue(pageResponse([backendInternship()]));
     updateAdminInternshipStatus.mockResolvedValue({
       success: true,
-      data: { data: { status: 'UNDER_REVIEW' } },
+      data: { data: { status: 'RECHECK' } },
     });
 
     render(<PostedInternships />);
@@ -170,8 +170,8 @@ describe('PostedInternships page', () => {
     fireEvent.click(screen.getByText('recheck'));
 
     await waitFor(() => expect(screen.queryByTestId('status-i1')).toBeNull());
-    expect(updateAdminInternshipStatus).toHaveBeenCalledWith('i1', 'UNDER_REVIEW');
-    expect(toast.success).toHaveBeenCalledWith('Internship status updated to "Under Review"');
+    expect(updateAdminInternshipStatus).toHaveBeenCalledWith('i1', 'RECHECK');
+    expect(toast.success).toHaveBeenCalledWith('Internship status updated to "Recheck"');
   });
 
   it('rejects an internship with a mandatory reason and moves it to the review queue', async () => {

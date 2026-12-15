@@ -112,11 +112,11 @@ describe('PostedJobs page', () => {
     expect(screen.getByTestId('status-j1').textContent).toBe('On Hold');
   });
 
-  it('saves a recheck status update through the API as UNDER_REVIEW and moves the job to the review queue', async () => {
+  it('saves a recheck status update through the API as RECHECK and moves the job to the review queue', async () => {
     getAdminJobs.mockResolvedValue({ success: true, data: { data: [backendJob()] } });
     updateAdminJobStatus.mockResolvedValue({
       success: true,
-      data: { data: { status: 'UNDER_REVIEW' } },
+      data: { data: { status: 'RECHECK' } },
     });
 
     render(<PostedJobs />);
@@ -125,8 +125,8 @@ describe('PostedJobs page', () => {
     fireEvent.click(screen.getByText('recheck'));
 
     await waitFor(() => expect(screen.queryByTestId('status-j1')).toBeNull());
-    expect(updateAdminJobStatus).toHaveBeenCalledWith('j1', 'UNDER_REVIEW');
-    expect(toast.success).toHaveBeenCalledWith('Job status updated to "Under Review"');
+    expect(updateAdminJobStatus).toHaveBeenCalledWith('j1', 'RECHECK');
+    expect(toast.success).toHaveBeenCalledWith('Job status updated to "Recheck"');
   });
 
   it('rejects a job with a mandatory reason and moves it to the review queue', async () => {

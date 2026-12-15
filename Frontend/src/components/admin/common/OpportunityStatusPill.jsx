@@ -1,33 +1,26 @@
+const STATUS_PILL_CONFIG = {
+  live: { label: 'Live', badgeClass: 'bg-[#DCFCE7] text-[#166534]' },
+  approved: { label: 'Live', badgeClass: 'bg-[#DCFCE7] text-[#166534]' },
+  rejected: { label: 'Rejected', badgeClass: 'bg-[#FEE2E2] text-[#991B1B]' },
+  delete: { label: 'Rejected', badgeClass: 'bg-[#FEE2E2] text-[#991B1B]' },
+  deleted: { label: 'Deleted', badgeClass: 'bg-[#FEE2E2] text-[#991B1B]' },
+  recheck: { label: 'Recheck', badgeClass: 'bg-purple-50 text-purple-700 border border-purple-200/60' },
+  'on hold': { label: 'On Hold', badgeClass: 'bg-slate-100 text-slate-700' },
+  expired: { label: 'Expired', badgeClass: 'bg-slate-100 text-slate-700' },
+};
+
 /**
  * Shared status pill rendered inside Admin ViewJobModal and ViewInternshipModal.
  */
 export default function OpportunityStatusPill({ status }) {
   const s = String(status || '').trim().toLowerCase();
+  const config = Object.hasOwn(STATUS_PILL_CONFIG, s) ? STATUS_PILL_CONFIG[s] : null;
+  const label = config?.label || status || 'Under Review';
+  const badgeClass = config?.badgeClass || 'bg-[#FEF3C7] text-[#92400E]';
 
-  if (s === 'live' || s === 'approved') {
-    return (
-      <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#166534]">
-        Live
-      </span>
-    );
-  }
-  if (s === 'rejected' || s === 'delete' || s === 'deleted') {
-    return (
-      <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#991B1B]">
-        {s === 'deleted' ? 'Deleted' : 'Rejected'}
-      </span>
-    );
-  }
-  if (s === 'on hold' || s === 'expired') {
-    return (
-      <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-        {s === 'expired' ? 'Expired' : 'On Hold'}
-      </span>
-    );
-  }
   return (
-    <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#92400E]">
-      {status || 'Under Review'}
+    <span className={`px-3 py-0.5 rounded-full text-xs font-semibold ${badgeClass}`}>
+      {label}
     </span>
   );
 }

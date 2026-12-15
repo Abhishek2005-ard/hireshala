@@ -50,8 +50,9 @@ describe('internship status mapping', () => {
     expect(toBackendInternshipStatus('Approved')).toBe('PUBLISHED');
     expect(toBackendInternshipStatus('Rejected')).toBe('REJECTED');
     expect(toBackendInternshipStatus('Under Review')).toBe('UNDER_REVIEW');
-    expect(toBackendInternshipStatus('Recheck')).toBe('UNDER_REVIEW');
-    expect(toBackendInternshipStatus('Need Improvement')).toBe('UNDER_REVIEW');
+    expect(toBackendInternshipStatus('Recheck')).toBe('RECHECK');
+    expect(toBackendInternshipStatus('Need Improvement')).toBe('RECHECK');
+    expect(toBackendInternshipStatus('Recheck / Need improvement')).toBe('RECHECK');
     expect(toBackendInternshipStatus('On Hold')).toBe('ON_HOLD');
   });
 
