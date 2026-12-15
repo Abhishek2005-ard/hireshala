@@ -7,6 +7,10 @@ import AdminLeftHero from "./components/AdminLeftHero";
 import ForgotPassword from "../ForgotPassword/ForgotPassword";
 import { adminLogin } from "../../../services/admin/admin-auth";
 import { getRoleDashboard, getUserRole } from "../../../routes/authUtils";
+import {
+  clearAccountDeletedNotice,
+  readAccountDeletedNotice,
+} from "../../../utils/session/accountDeletionHandler";
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -17,6 +21,17 @@ export default function AdminLogin() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [errors, setErrors] = useState({ email: "", password: "" });
+  const [accountRemovedMessage] = useState(() => readAccountDeletedNotice());
+
+  useEffect(() => {
+    if (!accountRemovedMessage) return undefined;
+    clearAccountDeletedNotice();
+    toast.error(accountRemovedMessage, {
+      id: "account-deleted-toast",
+      duration: 6000,
+    });
+    return undefined;
+  }, [accountRemovedMessage]);
 
   useEffect(() => {
     // Anti-Google & Anti-Crawler Shield: ensures Google NEVER indexes or snippets this URL
@@ -143,6 +158,15 @@ export default function AdminLogin() {
               Sign in to access the Hireshala administration platform.
             </p>
           </div>
+
+          {accountRemovedMessage && (
+            <div
+              role="alert"
+              className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+            >
+              {accountRemovedMessage}
+            </div>
+          )}
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">

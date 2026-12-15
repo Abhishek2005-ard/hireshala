@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useReducer } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { tokenStorage } from "../utils/helper/tokenStorage";
 import { subscribeSessionRevocation } from "../utils/sessionEvents";
@@ -60,8 +60,19 @@ export default function ProtectedRoute({
   children,
 }) {
   const location = useLocation();
+  const [, forceAuthCheck] = useReducer((count) => count + 1, 0);
   const token = tokenStorage.getToken();
   const validToken = token && isTokenValid(token) ? token : null;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
+      return undefined;
+    }
+    window.addEventListener("hireshala:auth-cleared", forceAuthCheck);
+    return () => {
+      window.removeEventListener("hireshala:auth-cleared", forceAuthCheck);
+    };
+  }, []);
 
   useEffect(() => {
     if (!validToken) return undefined;
