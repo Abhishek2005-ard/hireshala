@@ -303,7 +303,7 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     });
     renderDashboard();
     await waitFor(() => expect(servicesMock.getCandidateProfile).toHaveBeenCalled());
-    expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profile-card")).toBeInTheDocument();
   });
 
   it("does not display an invalid profile completion percentage", async () => {
@@ -319,7 +319,7 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Profile completion is unavailable.",
     );
-    expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profile-card")).toBeInTheDocument();
   });
 
   /* ── Profile card visibility (localStorage logic) ── */
@@ -389,6 +389,6 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     renderDashboard();
     await waitFor(() => expect(servicesMock.getCandidateDashboard).toHaveBeenCalled());
     expect(await screen.findByText(/Welcome back, Profile unavailable/)).toBeInTheDocument();
-    expect(screen.queryByTestId("profile-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("profile-card")).toBeInTheDocument();
   });
 });

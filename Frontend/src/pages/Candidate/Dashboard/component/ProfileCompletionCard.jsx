@@ -99,8 +99,8 @@ export default function ProfileCompletionCard({
   const [incompleteSections, setIncompleteSections] = useState([
     "personal",
     "academics",
-    "preferences",
     "experience",
+    "preferences",
     "resume",
   ]);
   // const [badges, setBadges] = useState([
