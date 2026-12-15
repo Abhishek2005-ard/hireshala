@@ -258,6 +258,117 @@ describe("Recruiter Applications mapping & rendering", () => {
       const bodyRows = screen.getAllByRole("row").slice(1);
       expect(within(bodyRows[2]).getAllByText("—").length).toBeGreaterThanOrEqual(2);
     });
+
+    it("renders Email immediately after Candidate, keeps Candidate name only, removes Engineering label, and handles missing emails", () => {
+      const rows = [
+        mapRecruiterApplication({
+          _id: "r-email-1",
+          applicationType: "JOB",
+          status: "APPLIED",
+          candidateId: {
+            _id: "c-e1",
+            firstName: "Asha",
+            lastName: "Rao",
+            email: "asha@gmail.com",
+            personal: { contactNumber: "9876543210" },
+            preferences: { skills: ["React"] },
+          },
+          jobId: {
+            _id: "j-e1",
+            title: "Frontend Engineer",
+            department: "Engineering",
+            package: { minCTC: 600000, maxCTC: 900000 },
+          },
+        }),
+        mapRecruiterApplication({
+          _id: "r-email-2",
+          applicationType: "JOB",
+          status: "SHORTLISTED",
+          candidateId: {
+            _id: "c-e2",
+            firstName: "Vikram",
+            lastName: "Patel",
+            email: "",
+            personal: { contactNumber: "9998887776" },
+            preferences: { skills: ["Node.js"] },
+          },
+          jobId: {
+            _id: "j-e2",
+            title: "Backend Developer",
+            department: "Engineering",
+            package: { minCTC: 700000, maxCTC: 1100000 },
+          },
+        }),
+      ];
+
+      const onPageChange = vi.fn();
+      const onLimitChange = vi.fn();
+      const onViewProfile = vi.fn();
+
+      render(
+        <ApplicationTable
+          candidates={rows}
+          pagination={{ page: 1, limit: 10, total: 15, totalPages: 2 }}
+          onPageChange={onPageChange}
+          onLimitChange={onLimitChange}
+          onViewProfile={onViewProfile}
+        />
+      );
+
+      const headers = screen.getAllByRole("columnheader").map((th) => th.textContent.trim());
+      expect(headers).toEqual([
+        "S.NO.",
+        "CANDIDATE",
+        "EMAIL",
+        "POSITION",
+        "TYPE",
+        "MOBILE NO.",
+        "EXPERIENCE",
+        "SKILLS",
+        "SALARY / STIPEND",
+        "STATUS",
+        "ACTION",
+      ]);
+
+      const bodyRows = screen.getAllByRole("row").slice(1);
+      const firstCells = within(bodyRows[0]).getAllByRole("cell");
+      expect(firstCells[1]).toHaveTextContent("Asha Rao");
+      expect(firstCells[1]).not.toHaveTextContent("asha@gmail.com");
+      expect(firstCells[2]).toHaveTextContent("asha@gmail.com");
+      expect(firstCells[3]).toHaveTextContent("Frontend Engineer");
+      expect(firstCells[3]).not.toHaveTextContent("Engineering");
+      expect(within(bodyRows[0]).getAllByText("asha@gmail.com")).toHaveLength(1);
+      expect(screen.queryByText("Engineering")).not.toBeInTheDocument();
+
+      const secondCells = within(bodyRows[1]).getAllByRole("cell");
+      expect(secondCells[1]).toHaveTextContent("Vikram Patel");
+      expect(secondCells[2]).toHaveTextContent("—");
+      expect(secondCells[3]).toHaveTextContent("Backend Developer");
+      expect(secondCells[3]).not.toHaveTextContent("Engineering");
+
+      fireEvent.click(within(firstCells[1]).getByText("Asha Rao"));
+      expect(onViewProfile).toHaveBeenCalledWith(rows[0]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+      expect(onPageChange).toHaveBeenCalledWith(2);
+
+      fireEvent.change(screen.getByLabelText("Rows per page"), { target: { value: "25" } });
+      expect(onLimitChange).toHaveBeenCalledWith(25);
+    });
+
+    it("renders loading and empty states spanning all 11 columns", () => {
+      const { rerender } = render(
+        <ApplicationTable candidates={[]} loading={true} pagination={{ page: 1, limit: 10, total: 0, totalPages: 1 }} />
+      );
+      const loadingCells = screen.getAllByRole("row").slice(1)[0].querySelectorAll("td");
+      expect(loadingCells[0]).toHaveAttribute("colspan", "11");
+
+      rerender(
+        <ApplicationTable candidates={[]} loading={false} pagination={{ page: 1, limit: 10, total: 0, totalPages: 1 }} />
+      );
+      const emptyCell = screen.getByText("No applications found").closest("td");
+      expect(emptyCell).toHaveAttribute("colspan", "11");
+    });
   });
 
   describe("CandidateProfilePanel & Applications integration", () => {
@@ -598,6 +709,114 @@ describe("Recruiter Applications mapping & rendering", () => {
       expect(within(panel).queryByRole("button", { name: /^Shortlist$/i })).not.toBeInTheDocument();
       expect(within(panel).getByRole("button", { name: /^Reject$/i })).toBeInTheDocument();
       expect(within(panel).getByRole("button", { name: /^Select Candidate$/i })).toBeInTheDocument();
+    });
+
+    it("verifies Normal Recruiter Portal Candidate Applications table columns, email separation, Engineering removal, filters, and pagination", async () => {
+      getRecruiterApplicationStats.mockResolvedValue({
+        success: true,
+        data: { total: 15, applied: 10, shortlisted: 3, selected: 2 },
+      });
+
+      const normalApps = [
+        {
+          _id: "app-nr-1",
+          applicationType: "JOB",
+          status: "APPLIED",
+          candidateId: {
+            _id: "u-nr-1",
+            firstName: "Kiran",
+            lastName: "Mehta",
+            email: "kiran.mehta@gmail.com",
+            personal: { contactNumber: "9876500001" },
+            preferences: { skills: ["React", "GraphQL"] },
+          },
+          jobId: {
+            _id: "j-nr-1",
+            title: "Fullstack Developer",
+            department: "Engineering",
+            package: { isNotDisclosed: false, minCTC: 800000, maxCTC: 1400000 },
+          },
+        },
+        {
+          _id: "app-nr-2",
+          applicationType: "INTERNSHIP",
+          status: "SHORTLISTED",
+          candidateId: {
+            _id: "u-nr-2",
+            firstName: "Ananya",
+            lastName: "Roy",
+            email: "   ",
+            personal: { contactNumber: "9876500002" },
+            skills: ["Figma"],
+          },
+          internshipId: {
+            _id: "i-nr-2",
+            title: "UI/UX Intern",
+            department: "Engineering",
+            internshipType: "Paid",
+            stipend: { min: 10000, max: 12000 },
+          },
+        },
+      ];
+
+      getRecruiterApplications.mockImplementation(async (params = {}) => ({
+        success: true,
+        data: {
+          applications: normalApps,
+          pagination: { page: params.page || 1, limit: params.limit || 10, total: 15, totalPages: 2 },
+        },
+      }));
+
+      render(
+        <MemoryRouter initialEntries={["/recruiter/applications"]}>
+          <Applications />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("Kiran Mehta")).toBeInTheDocument();
+      });
+
+      const headers = screen.getAllByRole("columnheader").map((th) => th.textContent.trim());
+      expect(headers[1]).toBe("CANDIDATE");
+      expect(headers[2]).toBe("EMAIL");
+      expect(headers[3]).toBe("POSITION");
+
+      const bodyRows = screen.getAllByRole("row").slice(1);
+      const row1Cells = within(bodyRows[0]).getAllByRole("cell");
+      expect(row1Cells[1]).toHaveTextContent("Kiran Mehta");
+      expect(row1Cells[1]).not.toHaveTextContent("kiran.mehta@gmail.com");
+      expect(row1Cells[2]).toHaveTextContent("kiran.mehta@gmail.com");
+      expect(row1Cells[3]).toHaveTextContent("Fullstack Developer");
+      expect(row1Cells[3]).not.toHaveTextContent("Engineering");
+      expect(within(bodyRows[0]).getAllByText("kiran.mehta@gmail.com")).toHaveLength(1);
+
+      const row2Cells = within(bodyRows[1]).getAllByRole("cell");
+      expect(row2Cells[1]).toHaveTextContent("Ananya Roy");
+      expect(row2Cells[2]).toHaveTextContent("—");
+      expect(row2Cells[3]).toHaveTextContent("UI/UX Intern");
+      expect(row2Cells[3]).not.toHaveTextContent("Engineering");
+      expect(screen.queryByText("Engineering")).not.toBeInTheDocument();
+
+      // Filters work
+      const comboboxes = screen.getAllByRole("combobox");
+      const statusSelect = comboboxes.find((el) =>
+        within(el).queryByRole("option", { name: "All Status" })
+      );
+      fireEvent.change(statusSelect, { target: { value: "Shortlisted" } });
+      await waitFor(() => {
+        expect(getRecruiterApplications).toHaveBeenCalledWith(
+          expect.objectContaining({ status: "SHORTLISTED", page: 1 })
+        );
+      });
+
+      // Pagination works
+      fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+      await waitFor(() => {
+        expect(getRecruiterApplications).toHaveBeenCalledWith(
+          expect.objectContaining({ page: 2, limit: 10 })
+        );
+      });
     });
   });
 });
