@@ -155,6 +155,10 @@ export default function ProfileCompletionCard({
       setIncompleteSections(incSections);
       if (newBadges.length > 0) {
         setBadges(newBadges);
+        const completedCount = newBadges.filter((b) => b.completed).length;
+        const derivedPct = Math.round((completedCount / newBadges.length) * 100);
+        setCompletionPercentage(derivedPct);
+        setProfileCompleted(derivedPct >= 100);
       }
     } else if (data?.badges && Array.isArray(data.badges)) {
       const formattedBadges = data.badges.map((b) => ({
@@ -167,6 +171,12 @@ export default function ProfileCompletionCard({
       setIncompleteSections(
         formattedBadges.filter((b) => !b.completed).map((b) => b.key || b.label)
       );
+      if (formattedBadges.length > 0) {
+        const completedCount = formattedBadges.filter((b) => b.completed).length;
+        const derivedPct = Math.round((completedCount / formattedBadges.length) * 100);
+        setCompletionPercentage(derivedPct);
+        setProfileCompleted(derivedPct >= 100);
+      }
     } else if (Array.isArray(data?.sections)) {
       const formattedBadges = data.sections.map((s) => ({
         key: s.key || s.name || s.label || s,
@@ -177,6 +187,12 @@ export default function ProfileCompletionCard({
       setIncompleteSections(
         formattedBadges.filter((s) => !s.completed).map((s) => s.key || s.label)
       );
+      if (formattedBadges.length > 0) {
+        const completedCount = formattedBadges.filter((s) => s.completed).length;
+        const derivedPct = Math.round((completedCount / formattedBadges.length) * 100);
+        setCompletionPercentage(derivedPct);
+        setProfileCompleted(derivedPct >= 100);
+      }
     }
   };
 
