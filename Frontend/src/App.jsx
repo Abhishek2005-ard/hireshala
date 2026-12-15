@@ -71,24 +71,84 @@ class RouteErrorBoundary extends Component {
   }
 }
 
+const PROTECTED_PORTAL_PREFIXES = [
+  "/recruiter",
+  "/premium-hr-recruiter",
+  "/recruiter-manage-hiring",
+  "/premium-job-manager",
+  "/hr-manager",
+  "/admin",
+  "/student",
+  "/candidate",
+  "/my-profile",
+  "/opportunities/explore-opprtunity",
+  "/opportunities/explore-job",
+];
+
+const isProtectedPortalPath = (pathname = "") => {
+  const normalized = pathname.toLowerCase();
+  return PROTECTED_PORTAL_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+  );
+};
+
 function App() {
+  const location = useLocation();
   const [isHydratingSession, setIsHydratingSession] = useState(
     () => !tokenStorage.hasToken() && hasStoredSessionHint(),
   );
+  const [hydrationTransientError, setHydrationTransientError] = useState(false);
 
   useEffect(() => {
     if (!isHydratingSession) return;
     let active = true;
-    void hydrateSessionFromCookie().finally(() => {
-      if (active) setIsHydratingSession(false);
-    });
+    void hydrateSessionFromCookie()
+      .then((result) => {
+        if (!active) return;
+        const isTransientFailure =
+          !result?.success &&
+          result?.error?.code === "REFRESH_FAILED" &&
+          isProtectedPortalPath(location.pathname);
+        setHydrationTransientError(isTransientFailure);
+      })
+      .finally(() => {
+        if (active) setIsHydratingSession(false);
+      });
     return () => {
       active = false;
     };
-  }, [isHydratingSession]);
+  }, [isHydratingSession, location.pathname]);
 
   if (isHydratingSession) {
     return <Loader fullscreen />;
+  }
+
+  if (hydrationTransientError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFD] px-4">
+        <div
+          role="alert"
+          className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xs space-y-4"
+        >
+          <h2 className="text-lg font-bold text-slate-900">
+            Reconnecting to server
+          </h2>
+          <p className="text-sm text-slate-600">
+            The server is temporarily unreachable. Retry to restore your session without signing in again.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setHydrationTransientError(false);
+              setIsHydratingSession(true);
+            }}
+            className="inline-flex items-center justify-center rounded-xl bg-[#0052CC] hover:bg-[#0041a8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -4,6 +4,7 @@ import { handleApiError, isAuthError } from "./error/errorHandler";
 import { clearAuthStorage } from "./helper/storageHelper";
 import { normalizeRole, isManagerRole } from "./helper/roleUtils";
 import { ADMIN_LOGIN_ROUTE } from "./helper/recruiterBasePath";
+import { resolveApiBaseUrl } from "./apiBaseUrl";
 import toast from "react-hot-toast";
 import {
   startTokenExpirationWatcher,
@@ -89,7 +90,7 @@ const scheduleLoginRedirect = (delayMs) => {
 };
 
 const PrivateApi = axios.create({
-  baseURL: import.meta.env.VITE_BASE_URL || "http://localhost:5000/api/v1",
+  baseURL: resolveApiBaseUrl(),
   withCredentials: true, // Automatically send cookies including refresh token
 });
 
