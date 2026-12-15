@@ -57,3 +57,4 @@ import "./admin-vacancy-summary.test.js";
 import "./admin-payment-management.test.js";
 import "./recruiter-unique-id.test.js";
 import "./backfill-recruiter-ids.test.js";
+import "./admin-refresh-session.test.js";

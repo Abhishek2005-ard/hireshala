@@ -48,7 +48,11 @@ const handleAdminRefreshToken = async (
     );
   }
 
-  const session = await Session.findById(sessionId);
+  const sessionQuery = Session.findById(sessionId);
+  const session =
+    typeof sessionQuery?.select === "function"
+      ? await sessionQuery.select("+refreshTokenHash")
+      : await sessionQuery;
 
   if (!session) {
     throw new ApiError(
