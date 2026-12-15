@@ -1,6 +1,30 @@
+import { useEffect, useState } from "react";
 import { Shield, Smartphone, History } from "lucide-react";
+import {
+    ADMIN_PROFILE_UPDATED_EVENT,
+    formatLastLogin,
+    getStoredProfileUser,
+} from "../profileUtils";
 
-const AccountSecurityCard = () => {
+const AccountSecurityCard = ({ user: controlledUser }) => {
+    const [storedUser, setStoredUser] = useState(() => getStoredProfileUser());
+
+    useEffect(() => {
+        const handleProfileUpdated = (event) => {
+            setStoredUser(event?.detail || getStoredProfileUser());
+        };
+        window.addEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleProfileUpdated);
+        return () => {
+            window.removeEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleProfileUpdated);
+        };
+    }, []);
+
+    const activeUser = controlledUser || storedUser;
+    const lastLoginDisplay = formatLastLogin(
+        activeUser?.lastLogin,
+        activeUser?.lastLoginIp
+    );
+
     return (
         <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
             <div className="flex items-center gap-3">
@@ -39,7 +63,7 @@ const AccountSecurityCard = () => {
                             Last Login
                         </h4>
                         <p className="text-[11px] text-slate-400 font-medium">
-                            Today, 08:45 AM from 192.168.1.1
+                            {lastLoginDisplay}
                         </p>
                     </div>
                 </div>
