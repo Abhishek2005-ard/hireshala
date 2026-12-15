@@ -4,6 +4,7 @@ import {
   uploadSingle,
   uploadCSV,
 } from "../../../middlewares/upload.middleware.js";
+import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 import {
   /* ---------------------------------------------------------------------- */
@@ -663,6 +664,7 @@ router.post(
   authMiddleware,
   validateCompanyParams,
   companyOwnerMiddleware,
+  uploadRateLimiter,
   uploadSingle("logo"),
   uploadCompanyLogoController,
 );
