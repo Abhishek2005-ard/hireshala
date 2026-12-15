@@ -73,7 +73,7 @@ describe("admin Career Support Enrollments page", () => {
     expect(mocks.getEnrollments).toHaveBeenCalledTimes(1);
   });
 
-  it("populates Student ID from candidate/user references and keeps Enrollment ID blank when omitted", async () => {
+  it("populates Student ID from candidate/user references and generates SE-YYYY-NN Enrollment ID when omitted", async () => {
     mocks.getEnrollments.mockResolvedValueOnce(
       reply([
         row({ id: "b10", uniqueId: "HS-FALLBACK", userId: "67a1b2c3d4e5f678901234ef" }),
@@ -83,11 +83,23 @@ describe("admin Career Support Enrollments page", () => {
     await renderPage();
 
     const cells = within(screen.getAllByRole("row")[1]).getAllByRole("cell");
-    expect(cells[1]).toHaveTextContent("");
+    expect(cells[1]).toHaveTextContent("SE-2026-01");
     expect(cells[3]).toHaveTextContent("HS1234EF");
 
     fireEvent.click(within(screen.getAllByRole("row")[1]).getByRole("button", { name: "View" }));
     expect(screen.getByText("Student ID: HS1234EF")).toBeInTheDocument();
+    expect(screen.getAllByText("SE-2026-01")).toHaveLength(2);
+  });
+
+  it("assigns sequential SE-YYYY-NN Enrollment IDs chronologically per year", async () => {
+    await renderPage();
+
+    const rows = screen.getAllByRole("row").slice(1);
+    // four() order: Asha (Nov 2026), Vikram (Aug 2026), Meera (Feb 2026), Karan (Jun 2026)
+    expect(within(rows[0]).getAllByRole("cell")[1]).toHaveTextContent("SE-2026-04");
+    expect(within(rows[1]).getAllByRole("cell")[1]).toHaveTextContent("SE-2026-03");
+    expect(within(rows[2]).getAllByRole("cell")[1]).toHaveTextContent("SE-2026-01");
+    expect(within(rows[3]).getAllByRole("cell")[1]).toHaveTextContent("SE-2026-02");
   });
 
   it("never shows the old sample students or sample totals", async () => {
