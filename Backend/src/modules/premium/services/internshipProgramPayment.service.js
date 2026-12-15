@@ -14,6 +14,18 @@ import ApiError from "../../../utils/apiError.util.js";
 import InternshipEnrollment from "../../admin/enrollment-management/models/internship-enrollment.model.js";
 import logger from "../../../config/logger.config.js";
 import Payment from "../../payment/models/payment.model.js";
+import enrollmentEmailService from "../../../services/enrollment-email.service.js";
+
+const buildInternshipEnrollmentId = (userId, date = new Date()) => {
+  const parsedDate =
+    date instanceof Date ? date : date ? new Date(date) : new Date();
+  const year =
+    parsedDate instanceof Date && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.getFullYear()
+      : new Date().getFullYear();
+  const suffix = String(userId || "").slice(-6).toUpperCase();
+  return `HS-INT-${year}-${suffix || "000000"}`;
+};
 
 const DAY_MS = 86_400_000;
 
@@ -124,6 +136,7 @@ export const ensureEnrollmentAtomic = async (candidateId, applicationId = null) 
         "ENROLLMENT_CREATION_FAILED"
       );
     }
+
   } catch (err) {
     if (err.code === 11000) {
       enrollment = await InternshipEnrollment.findOne({ candidateId });
@@ -359,12 +372,14 @@ const getPaymentQuote = async (userId) => {
       moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
       referenceId: candidate._id,
     });
-
   return {
     paymentRequired: !existingPayment,
     alreadyPaid: Boolean(existingPayment),
     amount,
     currency,
+    enrollmentId: existingPayment
+      ? buildInternshipEnrollmentId(userId, existingPayment.paymentDate)
+      : null,
   };
 };
 
@@ -520,10 +535,30 @@ const verifyPayment = async (
       payload.razorpay_payment_id
     ) {
       // Repeat verification of already-successful payment: ensure enrollment exists
-      await ensureCandidateEnrollmentOrThrow(
-        userId,
-        payload.razorpay_order_id
-      );
+      const candidateForExisting = await findCandidateByUserId(userId);
+      if (candidateForExisting) {
+        try {
+          const enrollmentResult = await ensureEnrollmentAtomic(
+            candidateForExisting._id,
+          );
+          if (enrollmentResult.linkStatus === "CREATED") {
+            await enrollmentEmailService.sendEnrollmentConfirmationSafely({
+              userId,
+              candidate: candidateForExisting,
+              programName: "Internship Program",
+              enrollmentId: buildInternshipEnrollmentId(userId, existing.paymentDate),
+              enrollmentDate: existing.paymentDate || new Date(),
+              amountPaid: existing.amount,
+            });
+          }
+        } catch (enrollErr) {
+          logger.error("Failed to ensure enrollment on idempotent payment retry:", {
+            candidateId: candidateForExisting._id,
+            orderId: payload.razorpay_order_id,
+            stack: enrollErr?.stack || enrollErr?.message,
+          });
+        }
+      }
 
       return {
         paymentStatus: existing.paymentStatus,
@@ -564,10 +599,29 @@ const verifyPayment = async (
   }
 
   // After payment is confirmed SUCCESS, ensure an enrollment exists
-  await ensureCandidateEnrollmentOrThrow(
-    userId,
-    payload.razorpay_order_id
-  );
+  const candidate = await findCandidateByUserId(userId);
+  if (candidate) {
+    try {
+      const enrollmentResult = await ensureEnrollmentAtomic(candidate._id);
+      if (enrollmentResult.linkStatus === "CREATED") {
+        await enrollmentEmailService.sendEnrollmentConfirmationSafely({
+          userId,
+          candidate,
+          programName: "Internship Program",
+          enrollmentId: buildInternshipEnrollmentId(userId, payment.paymentDate),
+          enrollmentDate: payment.paymentDate || new Date(),
+          amountPaid: payment.amount,
+        });
+      }
+    } catch (enrollErr) {
+      logger.error("Failed to ensure enrollment after payment verification:", {
+        candidateId: candidate._id,
+        orderId: payload.razorpay_order_id,
+        stack: enrollErr?.stack || enrollErr?.message,
+      });
+      // Do not reverse or invalidate a successful payment because enrollment creation failed
+    }
+  }
 
   return {
     paymentStatus: payment.paymentStatus,

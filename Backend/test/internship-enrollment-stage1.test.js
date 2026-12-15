@@ -1,25 +1,38 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
+const sendEnrollmentConfirmationEmail = async () => {};
+mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
+  namedExports: { sendEnrollmentConfirmationEmail },
+  defaultExport: { sendEnrollmentConfirmationEmail },
+});
+
 import Candidate from "../src/modules/candidate/models/candidate.model.js";
 import InternshipEnrollment from "../src/modules/admin/enrollment-management/models/internship-enrollment.model.js";
-import internshipProgramPaymentService, {
-  ensureEnrollmentAtomic,
-} from "../src/modules/premium/services/internshipProgramPayment.service.js";
 import paymentRepository from "../src/modules/payment/repositories/payment.repository.js";
 import paymentService from "../src/modules/payment/services/payment.service.js";
 import {
   PAYMENT_MODULES,
   PAYMENT_STATUSES,
 } from "../src/modules/payment/models/payment.model.js";
-import premiumService from "../src/modules/premium/services/premium.service.js";
 import premiumRepository from "../src/modules/premium/repositories/premium.repository.js";
 import candidateRepository from "../src/modules/candidate/repositories/candidate.repository.js";
 import ApiError from "../src/utils/apiError.util.js";
+
+const {
+  default: internshipProgramPaymentService,
+  ensureEnrollmentAtomic,
+} = await import("../src/modules/premium/services/internshipProgramPayment.service.js");
+const { default: premiumService } = await import(
+  "../src/modules/premium/services/premium.service.js"
+);
+const enrollmentEmailService = (
+  await import("../src/services/enrollment-email.service.js")
+).default;
 
 /* -------------------------------------------------------------------------- */
 /*                                TASK A TESTS                                */
@@ -273,12 +286,18 @@ test("Task B: verifyPayment triggers ensureEnrollmentAtomic on success and repea
   const origVerify = paymentService.verifyPayment;
   const origFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
   const origCandFindOne = Candidate.findOne;
+  const origSendEnrollmentEmail =
+    enrollmentEmailService.sendEnrollmentConfirmationSafely;
 
   const candidateId = new mongoose.Types.ObjectId();
   const userId = new mongoose.Types.ObjectId();
   let ensureCalls = 0;
+  const sentEmails = [];
 
   try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async (data) => {
+      sentEmails.push(data);
+    };
     Candidate.findOne = () => ({
       lean: () => Promise.resolve({ _id: candidateId, userId }),
     });
@@ -290,7 +309,7 @@ test("Task B: verifyPayment triggers ensureEnrollmentAtomic on success and repea
           candidateId,
           status: "PENDING",
         },
-        lastErrorObject: { updatedExisting: false },
+        lastErrorObject: { updatedExisting: ensureCalls > 1 },
       };
     };
 
@@ -316,6 +335,8 @@ test("Task B: verifyPayment triggers ensureEnrollmentAtomic on success and repea
 
     assert.equal(res1.paymentStatus, PAYMENT_STATUSES.SUCCESS);
     assert.equal(ensureCalls, 1, "ensureEnrollmentAtomic should be called on fresh payment");
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].programName, "Internship Program");
 
     // Case 2: idempotent repeat verification
     paymentRepository.findPaymentByOrderId = async () => ({
@@ -336,6 +357,7 @@ test("Task B: verifyPayment triggers ensureEnrollmentAtomic on success and repea
 
     assert.equal(res2.paymentStatus, PAYMENT_STATUSES.SUCCESS);
     assert.equal(ensureCalls, 2, "ensureEnrollmentAtomic should be called on repeat verification");
+    assert.equal(sentEmails.length, 1, "repeat verification must not resend the email");
 
     // Case 3: enrollment creation failure surfaces 500 ENROLLMENT_CREATION_FAILED so caller can retry without voiding payment
     InternshipEnrollment.findOneAndUpdate = async () => {
@@ -367,6 +389,7 @@ test("Task B: verifyPayment triggers ensureEnrollmentAtomic on success and repea
     paymentService.verifyPayment = origVerify;
     InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;
     Candidate.findOne = origCandFindOne;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
   }
 });
 
@@ -384,10 +407,16 @@ test("Task C: updatePremiumApplication SUBMIT links enrollment if payment comple
   const origUpdateApp = premiumRepository.updateApplication;
   const origFindPayment = paymentRepository.findSuccessfulPayment;
   const origFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
+  const origSendEnrollmentEmail =
+    enrollmentEmailService.sendEnrollmentConfirmationSafely;
 
   let ensureCalled = false;
+  const sentEmails = [];
 
   try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async (data) => {
+      sentEmails.push(data);
+    };
     candidateRepository.getProfile = async () => ({ _id: candidateId, userId });
     premiumRepository.findByCandidateId = async () => ({ applicationStatus: "DRAFT" });
     premiumRepository.updateApplication = async () => ({
@@ -434,12 +463,15 @@ test("Task C: updatePremiumApplication SUBMIT links enrollment if payment comple
     const result = await premiumService.updatePremiumApplication(userId, "SUBMIT", submitData);
     assert.equal(result.applicationStatus, "SUBMITTED");
     assert.equal(ensureCalled, true, "ensureEnrollmentAtomic must be called on paid SUBMIT");
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].programName, "Internship Program");
   } finally {
     candidateRepository.getProfile = origGetProfile;
     premiumRepository.findByCandidateId = origFindByCandId;
     premiumRepository.updateApplication = origUpdateApp;
     paymentRepository.findSuccessfulPayment = origFindPayment;
     InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
   }
 });
 
