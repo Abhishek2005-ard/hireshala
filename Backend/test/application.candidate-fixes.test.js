@@ -470,3 +470,122 @@ test("CAND-11: candidate application queries stay scoped to the authenticated ca
     Candidate.findOne = originals.candidateFindOne;
   }
 });
+
+test("CAND-12: application summary counts managed job and internship applications under managedHiringApplications", async () => {
+  const originals = {
+    aggregate: Application.aggregate,
+  };
+  let seenPipeline;
+  const candidateId = "507f1f77bcf86cd799439011";
+
+  Application.aggregate = async (pipeline) => {
+    seenPipeline = pipeline;
+    return [
+      {
+        applicationType: "JOB",
+        job: { isManaged: false, postedByType: "POSTED_DIRECTLY_BY_COMPANY", badge: "Posted Directly by Company" },
+      },
+      {
+        applicationType: "JOB",
+        job: { isManaged: true, postedByType: "MANAGED_BY_HIRESHALA", badge: "Managed by Hireshala" },
+      },
+      {
+        applicationType: "INTERNSHIP",
+        internship: { isManaged: true, postedByType: "MANAGED_BY_HIRESHALA", badge: "Posted Directly by Company" },
+      },
+      {
+        applicationType: "INTERNSHIP",
+        internship: { isManaged: false, postedByType: "POSTED_DIRECTLY_BY_COMPANY", badge: "Posted Directly by Company" },
+      },
+      {
+        applicationType: "INTERNSHIP",
+        internship: { badge: "Managed by Hireshala" },
+      },
+    ];
+  };
+
+  try {
+    const emptySummary = await applicationService.getApplicationSummary("not-an-id");
+    assert.deepEqual(emptySummary, {
+      totalApplications: 0,
+      jobApplications: 0,
+      internshipApplications: 0,
+      managedHiringApplications: 0,
+    });
+
+    const summary = await applicationService.getApplicationSummary(candidateId);
+
+    assert.equal(String(seenPipeline[0].$match.candidateId), candidateId);
+    assert.equal(seenPipeline[1].$lookup.from, "jobs");
+    assert.equal(seenPipeline[2].$lookup.from, "internships");
+    assert.deepEqual(summary, {
+      totalApplications: 5,
+      jobApplications: 1,
+      internshipApplications: 1,
+      managedHiringApplications: 3,
+    });
+  } finally {
+    Application.aggregate = originals.aggregate;
+  }
+});
+
+test("CAND-12: getApplications populates managed opportunity fields and exposes isManaged flag", async () => {
+  const originals = {
+    applicationFind: Application.find,
+    applicationCount: Application.countDocuments,
+    candidateFindOne: Candidate.findOne,
+  };
+  const populateArgs = [];
+  Application.find = () => ({
+    sort() { return this; },
+    skip() { return this; },
+    limit() { return this; },
+    populate(arg) {
+      populateArgs.push(arg);
+      return this;
+    },
+    lean: async () => [
+      {
+        _id: "app-managed-job",
+        applicationType: "JOB",
+        jobId: {
+          _id: "job-1",
+          title: "Premium Engineer",
+          isManaged: true,
+          postedByType: "MANAGED_BY_HIRESHALA",
+          badge: "Managed by Hireshala",
+        },
+      },
+      {
+        _id: "app-direct-intern",
+        applicationType: "INTERNSHIP",
+        internshipId: {
+          _id: "int-1",
+          title: "Direct Intern",
+          isManaged: false,
+          postedByType: "POSTED_DIRECTLY_BY_COMPANY",
+        },
+      },
+    ],
+  });
+  Application.countDocuments = async () => 2;
+  Candidate.findOne = () => ({
+    select() { return this; },
+    lean: async () => null,
+  });
+
+  try {
+    const result = await applicationService.getApplications("candidate-id", undefined, 1, 100);
+
+    assert.match(populateArgs[1].select, /\bisManaged\b/);
+    assert.match(populateArgs[1].select, /\bpostedByType\b/);
+    assert.match(populateArgs[2].select, /\bisManaged\b/);
+    assert.match(populateArgs[2].select, /\bpostedByType\b/);
+    assert.equal(result.applications[0].isManaged, true);
+    assert.equal(result.applications[1].isManaged, false);
+  } finally {
+    Application.find = originals.applicationFind;
+    Application.countDocuments = originals.applicationCount;
+    Candidate.findOne = originals.candidateFindOne;
+  }
+});
