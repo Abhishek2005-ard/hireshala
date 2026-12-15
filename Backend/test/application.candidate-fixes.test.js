@@ -43,6 +43,9 @@ const { default: Notification } = await import(
 const applicationRepository = await import(
   "../src/modules/application/repositories/application.repository.js"
 );
+const { default: paymentRepository } = await import(
+  "../src/modules/payment/repositories/payment.repository.js"
+);
 const { default: managedPaymentService } = await import(
   "../src/modules/managed-payment/services/managed-payment.service.js"
 );
@@ -75,6 +78,7 @@ const createApplyMocks = ({ candidateProfile, job = null, internship = null }) =
     notificationCreate: Notification.create,
     findExistingApplication: applicationRepository.default.findExistingApplication,
     createApplication: applicationRepository.default.createApplication,
+    findSuccessfulPayment: paymentRepository.findSuccessfulPayment,
     assertPaymentCompleted: managedPaymentService.assertPaymentCompleted,
   };
   const calls = {};
@@ -109,6 +113,7 @@ const createApplyMocks = ({ candidateProfile, job = null, internship = null }) =
     };
   };
   managedPaymentService.assertPaymentCompleted = async () => {};
+  paymentRepository.findSuccessfulPayment = async () => null;
 
   return {
     calls,
@@ -120,6 +125,7 @@ const createApplyMocks = ({ candidateProfile, job = null, internship = null }) =
       Notification.create = originals.notificationCreate;
       applicationRepository.default.findExistingApplication = originals.findExistingApplication;
       applicationRepository.default.createApplication = originals.createApplication;
+      paymentRepository.findSuccessfulPayment = originals.findSuccessfulPayment;
       managedPaymentService.assertPaymentCompleted = originals.assertPaymentCompleted;
     },
   };
@@ -319,7 +325,7 @@ test("CAND: email delivery failure does not turn a saved application into a fail
     });
 
     assert.equal(application._id, "application-id");
-    assert.match(emailState.messages[0].html, /this Premium Opportunity opportunity/);
+    assert.match(emailState.messages[0].html, /Hireshala Premium Opportunities/);
     assert.equal(loggerState.errors.length, 1);
   } finally {
     mocks.restore();
