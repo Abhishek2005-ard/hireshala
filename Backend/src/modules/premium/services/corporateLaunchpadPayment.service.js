@@ -15,6 +15,7 @@ import CorporateLaunchpadApplication from "../models/corporateLaunchpadApplicati
 import LaunchpadEnrollment from "../../admin/enrollment-management/models/launchpad-enrollment.model.js";
 import LaunchpadEnrollmentCounter from "../../admin/enrollment-management/models/launchpadEnrollmentCounter.model.js";
 import Payment from "../../payment/models/payment.model.js";
+import enrollmentEmailService from "../../../services/enrollment-email.service.js";
 
 /**
  * Clean what the registration form sent about the candidate's choice.
@@ -253,7 +254,13 @@ const generateEnrollmentId = async () => {
  * CorporateLaunchpadApplication and LaunchpadEnrollment so that
  * the candidate immediately appears in the admin Enrollments table.
  */
-const autoCreateEnrollmentOnPayment = async (candidateId, selection = {}) => {
+const autoCreateEnrollmentOnPayment = async (
+  candidateId,
+  selection = {},
+  userId,
+  candidateProfile,
+  paymentRecord,
+) => {
   const selectedProfile = selection?.selectedProfile || null;
   const selectedCandidateType = selection?.selectedCandidateType || null;
 
@@ -296,7 +303,7 @@ const autoCreateEnrollmentOnPayment = async (candidateId, selection = {}) => {
 
   // 3. Create the enrollment (status = PENDING — admin will approve)
   const enrollmentId = await generateEnrollmentId();
-  return LaunchpadEnrollment.create({
+  const enrollment = await LaunchpadEnrollment.create({
     enrollmentId,
     candidateId,
     applicationId: application._id,
@@ -305,6 +312,26 @@ const autoCreateEnrollmentOnPayment = async (candidateId, selection = {}) => {
     startDate: null,
     completedAt: null,
   });
+
+  let fee = { programFee: 0 };
+  try {
+    fee = await getCorporateLaunchpadFee();
+  } catch (_) {}
+
+  await enrollmentEmailService.sendEnrollmentConfirmationSafely({
+    userId,
+    candidate: candidateProfile,
+    programName: "Corporate Launchpad",
+    enrollmentId: enrollment.enrollmentId,
+    registrationDate: paymentRecord?.paymentDate || new Date(),
+    amountPaid: paymentRecord?.amount || 0,
+    totalFee: fee.programFee,
+    remainingAmount: Math.max(
+      0,
+      fee.programFee - (paymentRecord?.amount || 0),
+    ),
+  });
+  return enrollment;
 };
 
 /**
@@ -370,10 +397,16 @@ const verifyPayment = async (
       const candidateForExisting = await findCandidateByUserId(userId);
       if (candidateForExisting) {
         try {
-          await autoCreateEnrollmentOnPayment(candidateForExisting._id, {
-            selectedProfile: existing.selectedProfile,
-            selectedCandidateType: existing.selectedCandidateType,
-          });
+          await autoCreateEnrollmentOnPayment(
+            candidateForExisting._id,
+            {
+              selectedProfile: existing.selectedProfile,
+              selectedCandidateType: existing.selectedCandidateType,
+            },
+            userId,
+            candidateForExisting,
+            existing,
+          );
         } catch (_) {
           // Non-fatal
         }
@@ -420,10 +453,16 @@ const verifyPayment = async (
   const candidate = await findCandidateByUserId(userId);
   if (candidate) {
     try {
-      await autoCreateEnrollmentOnPayment(candidate._id, {
-        selectedProfile: existing.selectedProfile,
-        selectedCandidateType: existing.selectedCandidateType,
-      });
+      await autoCreateEnrollmentOnPayment(
+        candidate._id,
+        {
+          selectedProfile: existing.selectedProfile,
+          selectedCandidateType: existing.selectedCandidateType,
+        },
+        userId,
+        candidate,
+        payment,
+      );
     } catch (enrollErr) {
       // Non-fatal: enrollment creation failure should not block payment confirmation
       console.error("Auto-enrollment failed after payment:", enrollErr?.message);
