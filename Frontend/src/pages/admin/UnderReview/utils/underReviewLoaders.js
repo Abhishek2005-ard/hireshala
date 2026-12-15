@@ -24,6 +24,17 @@ const isUnsupportedRecheckError = (status, result) =>
   (result?.error?.status === 400 ||
     String(result?.message || "").toLowerCase().includes("validation failed"));
 
+const dedupeById = (items) => {
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = item?.id;
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 /** All jobs in the review queue, or an error message. */
 export const loadReviewJobs = async () => {
   const results = await Promise.all(
@@ -41,8 +52,10 @@ export const loadReviewJobs = async () => {
   }
 
   return {
-    items: mapBackendJobs(
-      results.flatMap(({ result }) => (result.success ? result.data?.data || [] : []))
+    items: dedupeById(
+      mapBackendJobs(
+        results.flatMap(({ result }) => (result.success ? result.data?.data || [] : []))
+      )
     ),
     error: "",
   };
@@ -79,7 +92,10 @@ export const loadReviewInternships = async () => {
     return { items: [], error: failed.error };
   }
 
-  return { items: mapBackendInternships(results.flatMap((result) => result.items)), error: "" };
+  return {
+    items: dedupeById(mapBackendInternships(results.flatMap((result) => result.items))),
+    error: "",
+  };
 };
 
 /**

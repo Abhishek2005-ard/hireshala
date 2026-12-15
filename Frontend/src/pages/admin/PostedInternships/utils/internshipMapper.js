@@ -26,9 +26,9 @@ const UI_TO_BACKEND_STATUS = {
   approved: "PUBLISHED",
   rejected: "REJECTED",
   "under review": "UNDER_REVIEW",
-  recheck: "UNDER_REVIEW",
-  "recheck / need improvement": "UNDER_REVIEW",
-  "need improvement": "UNDER_REVIEW",
+  recheck: "RECHECK",
+  "recheck / need improvement": "RECHECK",
+  "need improvement": "RECHECK",
   "on hold": "ON_HOLD",
 };
 

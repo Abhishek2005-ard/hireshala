@@ -43,6 +43,42 @@ const filterOptions = [
   { value: "Deleted", label: "Deleted by Admin" },
 ];
 
+const LISTING_BADGE_MAP = {
+  recheck: { label: "Recheck", pill: "bg-purple-50 text-purple-700 border-purple-200/60", dot: "bg-purple-500" },
+  underReview: { label: "Under Review", pill: "bg-amber-50 text-amber-700 border-amber-200/60", dot: "bg-amber-500" },
+  pendingPayment: { label: "Pending Payment", pill: "bg-orange-50 text-orange-700 border-orange-200/60", dot: "bg-orange-500" },
+  draft: { label: "Draft", pill: "bg-slate-100 text-slate-700 border-slate-200/60", dot: "bg-slate-400" },
+  deleted: { label: "Deleted by Admin", pill: "bg-rose-50 text-rose-700 border-rose-200/60", dot: "bg-rose-600" },
+  rejected: { label: "Rejected", pill: "bg-rose-50 text-rose-700 border-rose-200/60", dot: "bg-rose-500" },
+  active: { label: "Active", pill: "bg-emerald-50 text-emerald-700 border-emerald-200/60", dot: "bg-emerald-500" },
+  closed: { label: "Closed", pill: "bg-slate-100 text-slate-700 border-slate-200/60", dot: "bg-slate-400" },
+};
+
+const resolveListingStatusBadge = ({
+  isRecheck,
+  isUnderReview,
+  isPendingPayment,
+  isDraft,
+  isDeleted,
+  isRejected,
+  isActiveStatus,
+  rejectionReason,
+}) => {
+  if (isRecheck) return LISTING_BADGE_MAP.recheck;
+  if (isUnderReview) return LISTING_BADGE_MAP.underReview;
+  if (isPendingPayment) return LISTING_BADGE_MAP.pendingPayment;
+  if (isDraft) return LISTING_BADGE_MAP.draft;
+  if (isDeleted) return LISTING_BADGE_MAP.deleted;
+  if (isRejected) {
+    return {
+      ...LISTING_BADGE_MAP.rejected,
+      title: rejectionReason ? `Reason: ${rejectionReason}` : undefined,
+    };
+  }
+  if (isActiveStatus) return LISTING_BADGE_MAP.active;
+  return LISTING_BADGE_MAP.closed;
+};
+
 const ListingsTable = ({
   listings = [],
   loading = false,
@@ -519,6 +555,7 @@ const ListingsTable = ({
                     item.rawStatus || item.status || item.rawJob?.status || ""
                   ).toUpperCase().replace(/[-_]/g, " ");
                   const isUnderReview = rawStatusNormalized.includes("REVIEW");
+                  const isRecheck = rawStatusNormalized === "RECHECK";
                   const isDraft = rawStatusNormalized === "DRAFT";
                   const isPendingPayment = rawStatusNormalized === "PENDING PAYMENT";
                   const isRejected = ["REJECT", "REJECTED"].includes(rawStatusNormalized);
@@ -526,8 +563,18 @@ const ListingsTable = ({
                   const deletionReason = item.deletionReason || item.rawJob?.deletionReason || "";
                   const rejectionReason = item.rejectionReason || item.rawJob?.rejectionReason || "";
                   const moderationReason = isDeleted ? deletionReason : isRejected ? rejectionReason : "";
-                  const isActiveStatus = !isDeleted && !isUnderReview && !isDraft && !isPendingPayment && !isRejected && (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
-                  const isEditable = !isDeleted && ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(rawStatusNormalized);
+                  const isActiveStatus = !isDeleted && !isUnderReview && !isRecheck && !isDraft && !isPendingPayment && !isRejected && (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
+                  const isEditable = !isDeleted && ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT", "RECHECK"].includes(rawStatusNormalized);
+                  const statusBadge = resolveListingStatusBadge({
+                    isRecheck,
+                    isUnderReview,
+                    isPendingPayment,
+                    isDraft,
+                    isDeleted,
+                    isRejected,
+                    isActiveStatus,
+                    rejectionReason,
+                  });
 
                   return (
                     <tr
@@ -627,45 +674,13 @@ const ListingsTable = ({
 
                       {/* STATUS */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-left">
-                        {isUnderReview ? (
-                          <span className="bg-amber-50 text-amber-700 border border-amber-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            Under Review
-                          </span>
-                        ) : isPendingPayment ? (
-                          <span className="bg-orange-50 text-orange-700 border border-orange-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-                            Pending Payment
-                          </span>
-                        ) : isDraft ? (
-                          <span className="bg-slate-100 text-slate-700 border border-slate-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                            Draft
-                          </span>
-                        ) : isDeleted ? (
-                          <span className="bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
-                            Deleted by Admin
-                          </span>
-                        ) : isRejected ? (
-                          <span
-                            title={rejectionReason ? `Reason: ${rejectionReason}` : undefined}
-                            className="bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1"
-                          >
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                            Rejected
-                          </span>
-                        ) : isActiveStatus ? (
-                          <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            Active
-                          </span>
-                        ) : (
-                          <span className="bg-slate-100 text-slate-700 border border-slate-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                            Closed
-                          </span>
-                        )}
+                        <span
+                          title={statusBadge.title}
+                          className={`border px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 ${statusBadge.pill}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
+                          {statusBadge.label}
+                        </span>
                       </td>
 
                       {/* ACTIONS */}

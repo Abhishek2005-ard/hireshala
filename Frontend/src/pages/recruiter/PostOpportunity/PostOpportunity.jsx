@@ -25,6 +25,7 @@ import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
 
 const STATUS_FILTER_MAP = {
   "Under Review": "UNDER_REVIEW",
+  Recheck: "RECHECK",
   Onhold: "ON_HOLD",
   Accepted: "PUBLISHED",
   Published: "PUBLISHED",
@@ -55,6 +56,7 @@ const formatListingItem = (item, isInternship) => {
     rawStatusUpper === "EXPIRED";
 
   const isUnderReview = rawStatusUpper === "UNDER_REVIEW" || rawStatusUpper === "UNDER REVIEW";
+  const isRecheck = rawStatusUpper === "RECHECK";
   const isPendingPayment = rawStatusUpper === "PENDING_PAYMENT" || rawStatusUpper === "PENDING PAYMENT";
   const isRejected = rawStatusUpper === "REJECTED" || rawStatusUpper === "REJECT";
   const isDeleted = rawStatusUpper === "DELETED";
@@ -62,6 +64,7 @@ const formatListingItem = (item, isInternship) => {
   let displayStatus = "Active";
   if (isDeleted) displayStatus = "Deleted by Admin";
   else if (isClosedStatus) displayStatus = "Closed";
+  else if (isRecheck) displayStatus = "Recheck";
   else if (isUnderReview) displayStatus = "Under Review";
   else if (isPendingPayment) displayStatus = "Pending Payment";
   else if (isDraft) displayStatus = "Draft";
@@ -319,7 +322,9 @@ const PostOpportunity = ({ listType = "all" }) => {
       <OpportunityModerationBanners items={listings} basePath={basePath} />
       <VerificationPending
         underReviewCount={
-          listings.filter((item) => item.status === "Under Review").length
+          listings.filter(
+            (item) => item.status === "Under Review" || item.status === "Recheck"
+          ).length
         }
       />
       <ListingsTable
