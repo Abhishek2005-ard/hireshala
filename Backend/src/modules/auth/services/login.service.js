@@ -196,7 +196,8 @@ export const loginUser = async (data, requestMeta = {}) => {
   const refreshToken = generateRefreshToken(user, session?._id);
 
   await persistRefreshToken(user._id, refreshToken, session);
-  await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } });
+  const loggedInAt = new Date();
+  await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
 
   const userResponse = {
     id: user._id,
@@ -204,6 +205,10 @@ export const loginUser = async (data, requestMeta = {}) => {
     role: user.role,
     isEmailVerified: user.isEmailVerified,
     isActive: user.isActive,
+    lastLogin: loggedInAt,
+    ...(session?.ipAddress && session.ipAddress !== "Unknown"
+      ? { lastLoginIp: session.ipAddress }
+      : {}),
   };
 
   if (user.role === ROLES.SUB_ADMIN) {
