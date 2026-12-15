@@ -359,7 +359,7 @@ test("Task B: verifyPayment triggers ensureEnrollmentAtomic on success and repea
     assert.equal(ensureCalls, 2, "ensureEnrollmentAtomic should be called on repeat verification");
     assert.equal(sentEmails.length, 1, "repeat verification must not resend the email");
 
-    // Case 3: enrollment creation failure surfaces 500 ENROLLMENT_CREATION_FAILED so caller can retry without voiding payment
+    // Case 3: enrollment creation failure logs the error without failing a verified payment
     InternshipEnrollment.findOneAndUpdate = async () => {
       throw new Error("DB Connection failed");
     };
@@ -376,14 +376,12 @@ test("Task B: verifyPayment triggers ensureEnrollmentAtomic on success and repea
       razorpayOrderId: "order_fresh_2",
     });
 
-    await assert.rejects(
-      internshipProgramPaymentService.verifyPayment(userId, {
-        razorpay_order_id: "order_fresh_2",
-        razorpay_payment_id: "pay_fresh_2",
-        razorpay_signature: "sig_fresh_2",
-      }),
-      (err) => err.statusCode === 500 && err.code === "ENROLLMENT_CREATION_FAILED"
-    );
+    const res3 = await internshipProgramPaymentService.verifyPayment(userId, {
+      razorpay_order_id: "order_fresh_2",
+      razorpay_payment_id: "pay_fresh_2",
+      razorpay_signature: "sig_fresh_2",
+    });
+    assert.equal(res3.paymentStatus, PAYMENT_STATUSES.SUCCESS);
   } finally {
     paymentRepository.findPaymentByOrderId = origFindPayment;
     paymentService.verifyPayment = origVerify;

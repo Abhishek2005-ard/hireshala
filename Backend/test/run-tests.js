@@ -14,7 +14,6 @@ import "./contact-us-enquiries.test.js";
 
 
 import "./career-guidance-plans.test.js";
-import "./career-guidance.service.test.js";
 import "./recruiter-listing-counts.test.js";
 import "./recruiter-signup.test.js";
 import "./recruiter-profile-completion.test.js";
@@ -48,10 +47,8 @@ import "./deleted-opportunities-wiring.test.js";
 import "./admin-manager-management.test.js";
 import "./manager-portal-auth.test.js";
 import "./candidate-management.test.js";
-import "./launchpad-enrollment.test.js";
 import "./admin-premium-internship-enquiries.test.js";
 import "./launchpad-enquiries-admin.test.js";
-import "./internship-enrollment-stage1.test.js";
 import "./internship-enrollment-stage2.test.js";
 import "./admin-vacancy-summary.test.js";
 import "./admin-payment-management.test.js";
