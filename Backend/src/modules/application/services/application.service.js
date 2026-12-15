@@ -17,6 +17,8 @@ import managedPaymentService from "../../managed-payment/services/managed-paymen
 import logger from "../../../config/logger.config.js";
 import emailService from "../../../services/email.service.js";
 import applicationSubmittedTemplate from "../../../templates/emails/application-submitted.template.js";
+import paymentRepository from "../../payment/repositories/payment.repository.js";
+import { PAYMENT_MODULES } from "../../payment/models/payment.model.js";
 
 
 
@@ -163,6 +165,17 @@ const sendApplicationConfirmationEmail = async ({
       targetOpportunity?.companyId?.organizationName ||
       targetOpportunity?.companyId?.name ||
       "";
+    let premiumPayment = null;
+    if (isPremiumOpportunity) {
+      premiumPayment = await paymentRepository.findSuccessfulPayment({
+        userId: candidateId,
+        moduleType:
+          applicationType === "JOB"
+            ? PAYMENT_MODULES.JOB
+            : PAYMENT_MODULES.INTERNSHIP,
+        referenceId: targetOpportunity._id,
+      });
+    }
     const template = applicationSubmittedTemplate({
       studentName: [candidateProfile.firstName, candidateProfile.lastName]
         .filter(Boolean)
@@ -171,6 +184,9 @@ const sendApplicationConfirmationEmail = async ({
       companyName,
       opportunityType,
       applicationCode: application.applicationCode,
+      isPremiumOpportunity,
+      premiumPayment,
+      jobId: String(targetOpportunity?._id || ""),
     });
 
     await emailService.sendMail({

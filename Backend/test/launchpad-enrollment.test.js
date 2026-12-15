@@ -1,11 +1,16 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
-import corporateLaunchpadPaymentService from "../src/modules/premium/services/corporateLaunchpadPayment.service.js";
+const sendEnrollmentConfirmationEmail = async () => {};
+mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
+  namedExports: { sendEnrollmentConfirmationEmail },
+  defaultExport: { sendEnrollmentConfirmationEmail },
+});
+
 import paymentRepository from "../src/modules/payment/repositories/payment.repository.js";
 import paymentService from "../src/modules/payment/services/payment.service.js";
 import {
@@ -39,6 +44,13 @@ import {
   updateLaunchpadPaymentSchema,
 } from "../src/modules/admin/enrollment-management/validations/enrollment-management.validation.js";
 
+const { default: corporateLaunchpadPaymentService } = await import(
+  "../src/modules/premium/services/corporateLaunchpadPayment.service.js"
+);
+const enrollmentEmailService = (
+  await import("../src/services/enrollment-email.service.js")
+).default;
+
 const createMockRes = () => {
   const res = {
     statusCode: 200,
@@ -65,8 +77,14 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
   const origEnrollCreate = LaunchpadEnrollment.create;
   const origCounterUpdate = LaunchpadEnrollmentCounter.findOneAndUpdate;
+  const origSendEnrollmentEmail =
+    enrollmentEmailService.sendEnrollmentConfirmationSafely;
+  const sentEmails = [];
 
   try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async (data) => {
+      sentEmails.push(data);
+    };
     const userId = new mongoose.Types.ObjectId();
     const candidateId = new mongoose.Types.ObjectId();
     const appId = new mongoose.Types.ObjectId();
@@ -122,6 +140,9 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
     assert.strictEqual(String(createdPayload.candidateId), String(candidateId));
     assert.strictEqual(String(createdPayload.applicationId), String(appId));
     assert.match(createdPayload.enrollmentId, /^LPE-\d{4}-0007$/);
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].programName, "Corporate Launchpad");
+    assert.equal(String(sentEmails[0].userId), String(userId));
   } finally {
     paymentRepository.findPaymentByOrderId = origFindOrder;
     paymentService.verifyPayment = origVerify;
@@ -132,6 +153,7 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
     LaunchpadEnrollment.findOne = origEnrollFindOne;
     LaunchpadEnrollment.create = origEnrollCreate;
     LaunchpadEnrollmentCounter.findOneAndUpdate = origCounterUpdate;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
   }
 });
 
@@ -141,8 +163,14 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
   const origCandFindOne = Candidate.findOne;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
+  const origSendEnrollmentEmail =
+    enrollmentEmailService.sendEnrollmentConfirmationSafely;
+  const sentEmails = [];
 
   try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async (data) => {
+      sentEmails.push(data);
+    };
     const userId = new mongoose.Types.ObjectId();
     const candidateId = new mongoose.Types.ObjectId();
     const appId = new mongoose.Types.ObjectId();
@@ -176,6 +204,7 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
     });
     assert.strictEqual(retryRes.paymentStatus, PAYMENT_STATUSES.SUCCESS);
     assert.strictEqual(appSaved, true);
+    assert.equal(sentEmails.length, 0, "an existing enrollment must not resend the email");
 
     // 2. Non-fatal error inside autoCreateEnrollmentOnPayment on new payment
     paymentRepository.findPaymentByOrderId = async () => ({
@@ -206,6 +235,7 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
     Candidate.findOne = origCandFindOne;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
     LaunchpadEnrollment.findOne = origEnrollFindOne;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
   }
 });
 
