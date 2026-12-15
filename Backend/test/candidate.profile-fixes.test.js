@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
-const { getSectionStatus } = await import(
+const { getSectionStatus, calculateProfileCompletion } = await import(
   "../src/modules/candidate/helper/profileCompletion.helper.js"
 );
 const { default: Candidate } = await import(
@@ -62,10 +62,11 @@ test("education remains incomplete when required education credentials are missi
   );
 });
 
-test("candidate with both experience flags false has a complete experience section", () => {
+test("candidate with both experience flags false and saved fresher summary has a complete experience section", () => {
   assert.equal(
     getSectionStatus({
       experience: {
+        workingExperience: "Fresher",
         hasInternshipExperience: false,
         internshipExperiences: [],
         hasFullTimeExperience: false,
