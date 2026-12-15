@@ -40,3 +40,7 @@ export const verifyInternshipProgramPayment = async ({
     }
   );
 };
+
+export const getInternshipProgramStatus = async () => {
+  return apiClient.get("/premium/internship-program/status");
+};
