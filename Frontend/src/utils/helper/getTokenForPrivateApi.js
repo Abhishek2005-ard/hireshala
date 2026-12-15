@@ -61,7 +61,52 @@ export const hasStoredSessionHint = () => {
   }
 };
 
-const refreshAccessTokenFromCookie = async () => {
+const DEFAULT_HYDRATION_RETRY_DELAYS_MS = [800, 1500];
+
+const waitMs = (ms) =>
+  ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+
+const isDeadRefreshError = (refreshErr) => {
+  const errorCode = refreshErr?.response?.data?.code;
+  return (
+    errorCode === "REFRESH_TOKEN_INVALID" ||
+    errorCode === "REFRESH_TOKEN_EXPIRED" ||
+    errorCode === "REFRESH_TOKEN_MISSING" ||
+    errorCode === "SESSION_NOT_FOUND" ||
+    errorCode === "SESSION_INVALID" ||
+    errorCode === "SESSION_INACTIVE" ||
+    errorCode === "SESSION_EXPIRED" ||
+    refreshErr?.response?.status === 401 ||
+    refreshErr?.response?.status === 403
+  );
+};
+
+const isTransientRefreshError = (refreshErr) =>
+  !isDeadRefreshError(refreshErr) &&
+  (!refreshErr?.response || refreshErr.response.status >= 500);
+
+const requestTokenRefresh = async () => {
+  try {
+    return await API.post(
+      "/auth/refresh-token",
+      {},
+      {
+        withCredentials: true,
+        suppressErrorToast: true,
+      },
+    );
+  } catch (postErr) {
+    if (postErr.response?.status === 404 || postErr.response?.status === 405) {
+      return await API.get("/auth/refresh-token", {
+        withCredentials: true,
+        suppressErrorToast: true,
+      });
+    }
+    throw postErr;
+  }
+};
+
+const refreshAccessTokenFromCookie = async ({ retryDelaysMs = [] } = {}) => {
   if (refreshPromise) {
     return refreshPromise;
   }
@@ -69,23 +114,19 @@ const refreshAccessTokenFromCookie = async () => {
   refreshPromise = (async () => {
     try {
       let response;
-      try {
-        response = await API.post(
-          "/auth/refresh-token",
-          {},
-          {
-            withCredentials: true,
-            suppressErrorToast: true,
-          },
-        );
-      } catch (postErr) {
-        if (postErr.response?.status === 404 || postErr.response?.status === 405) {
-          response = await API.get("/auth/refresh-token", {
-            withCredentials: true,
-            suppressErrorToast: true,
-          });
-        } else {
-          throw postErr;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          response = await requestTokenRefresh();
+          break;
+        } catch (refreshErr) {
+          if (
+            attempt < retryDelaysMs.length &&
+            isTransientRefreshError(refreshErr)
+          ) {
+            await waitMs(retryDelaysMs[attempt]);
+            continue;
+          }
+          throw refreshErr;
         }
       }
 
@@ -110,22 +151,10 @@ const refreshAccessTokenFromCookie = async () => {
       return ApiResponseMessage.success({ token: newToken });
     } catch (refreshErr) {
       console.error("Token refresh error:", refreshErr.response?.data || refreshErr.message);
-      clearTokenExpiredFlag();
-      clearAuthStorage();
 
-      const errorCode = refreshErr.response?.data?.code;
-      const isRefreshTokenDead =
-        errorCode === "REFRESH_TOKEN_INVALID" ||
-        errorCode === "REFRESH_TOKEN_EXPIRED" ||
-        errorCode === "REFRESH_TOKEN_MISSING" ||
-        errorCode === "SESSION_NOT_FOUND" ||
-        errorCode === "SESSION_INVALID" ||
-        errorCode === "SESSION_INACTIVE" ||
-        errorCode === "SESSION_EXPIRED" ||
-        refreshErr.response?.status === 401 ||
-        refreshErr.response?.status === 403;
-
-      if (isRefreshTokenDead) {
+      if (isDeadRefreshError(refreshErr)) {
+        clearTokenExpiredFlag();
+        clearAuthStorage();
         toast.error("Your session has expired. Please log in again.", {
           id: "session-expired-toast",
         });
@@ -141,7 +170,7 @@ const refreshAccessTokenFromCookie = async () => {
       }
 
       return ApiResponseMessage.err({
-        status: HttpStatusCode.Unauthorized,
+        status: refreshErr.response?.status || HttpStatusCode.ServiceUnavailable,
         message: "Failed to refresh token",
         response: { data: { code: "REFRESH_FAILED" } },
       });
@@ -153,7 +182,9 @@ const refreshAccessTokenFromCookie = async () => {
   return refreshPromise;
 };
 
-export const hydrateSessionFromCookie = async () => {
+export const hydrateSessionFromCookie = async ({
+  retryDelaysMs = DEFAULT_HYDRATION_RETRY_DELAYS_MS,
+} = {}) => {
   if (tokenStorage.hasToken()) {
     return ApiResponseMessage.success({ token: tokenStorage.getToken() });
   }
@@ -164,7 +195,7 @@ export const hydrateSessionFromCookie = async () => {
       response: { data: { code: "NO_TOKEN" } },
     });
   }
-  return refreshAccessTokenFromCookie();
+  return refreshAccessTokenFromCookie({ retryDelaysMs });
 };
 
 /**
