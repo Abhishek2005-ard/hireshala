@@ -16,7 +16,7 @@ const ApplicationTabs = ({
   const isManaged = (tabId) =>
     typeof tabId === "string" &&
     (tabId.toLowerCase() === "managed" ||
-      tabId.toLowerCase() === "Premium Opportunities" ||
+      tabId.toLowerCase() === "premium opportunities" ||
       tabId.toLowerCase() === "managed-hiring");
 
   const isJob = (tabId) =>
