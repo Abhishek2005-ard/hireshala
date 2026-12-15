@@ -4,6 +4,12 @@ import { clearAuthStorage } from "./storageHelper";
 import API from "../api";
 import toast from "react-hot-toast";
 import { HttpStatusCode } from "axios";
+import {
+  ACCOUNT_DELETED_CODE,
+  ACCOUNT_DELETED_MESSAGE,
+  isDeletedAccountError,
+  persistAccountDeletedNotice,
+} from "../session/accountDeletionHandler";
 
 const isValidToken = (token) => {
   if (typeof token !== "string") {
@@ -83,6 +89,7 @@ const isDeadRefreshError = (refreshErr) => {
 
 const isTransientRefreshError = (refreshErr) =>
   !isDeadRefreshError(refreshErr) &&
+  !isDeletedAccountError(refreshErr) &&
   (!refreshErr?.response || refreshErr.response.status >= 500);
 
 const requestTokenRefresh = async () => {
@@ -151,9 +158,31 @@ const refreshAccessTokenFromCookie = async ({ retryDelaysMs = [] } = {}) => {
       return ApiResponseMessage.success({ token: newToken });
     } catch (refreshErr) {
       console.error("Token refresh error:", refreshErr.response?.data || refreshErr.message);
+      if (isDeletedAccountError(refreshErr)) {
+        clearTokenExpiredFlag();
+        tokenStorage.removeToken();
+        clearAuthStorage();
+        persistAccountDeletedNotice(ACCOUNT_DELETED_MESSAGE);
+        toast.error(ACCOUNT_DELETED_MESSAGE, {
+          id: "account-deleted-toast",
+          duration: 6000,
+        });
+        return ApiResponseMessage.err({
+          status: HttpStatusCode.Forbidden,
+          message: ACCOUNT_DELETED_MESSAGE,
+          response: {
+            status: HttpStatusCode.Forbidden,
+            data: {
+              code: ACCOUNT_DELETED_CODE,
+              message: ACCOUNT_DELETED_MESSAGE,
+            },
+          },
+        });
+      }
 
       if (isDeadRefreshError(refreshErr)) {
         clearTokenExpiredFlag();
+        tokenStorage.removeToken();
         clearAuthStorage();
         toast.error("Your session has expired. Please log in again.", {
           id: "session-expired-toast",
