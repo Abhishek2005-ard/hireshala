@@ -9,6 +9,14 @@ import {
   startTokenExpirationWatcher,
   stopTokenExpirationWatcher,
 } from "./session/tokenExpirationHandler";
+import {
+  ACCOUNT_DELETED_CODE,
+  ACCOUNT_DELETED_MESSAGE,
+  RECRUITER_DELETED_CODE,
+  handleAccountDeletedSession,
+  isDeletedAccountError,
+  isDeletedAccountPayload,
+} from "./session/accountDeletionHandler";
 
 const getLoginRedirectPath = () => {
   const path = typeof window !== "undefined" ? window.location.pathname : "";
@@ -87,7 +95,8 @@ const PrivateApi = axios.create({
 
 PrivateApi.interceptors.request.use(
   async (config) => {
-    const { data, success } = await getTokenForPrivateApi();
+    const tokenResult = await getTokenForPrivateApi();
+    const { data, success } = tokenResult;
 
     if (success && data?.token) {
       if (config.headers?.set) {
@@ -102,6 +111,18 @@ PrivateApi.interceptors.request.use(
       startTokenExpirationWatcher(data.token);
 
       return config;
+    }
+
+    if (isDeletedAccountError(tokenResult)) {
+      handleAccountDeletedSession({
+        redirectPath: getLoginRedirectPath(),
+        onBeforeClear: clearPendingLoginRedirect,
+      });
+
+      const deletedErr = new Error(ACCOUNT_DELETED_MESSAGE);
+      deletedErr.code = ACCOUNT_DELETED_CODE;
+      deletedErr.isAuthError = true;
+      throw deletedErr;
     }
 
     // Stop watcher & clear auth state
@@ -138,10 +159,27 @@ const NON_REFRESHABLE_CODES = new Set([
   "SESSION_REVOKED",
   "SESSION_INVALID",
   "PASSWORD_CHANGED",
+  ACCOUNT_DELETED_CODE,
+  RECRUITER_DELETED_CODE,
 ]);
 
 PrivateApi.interceptors.response.use(
   (response) => {
+    if (
+      response?.data?.success === false &&
+      isDeletedAccountPayload({
+        code: response?.data?.code,
+        message: response?.data?.message,
+        status: response?.status,
+      })
+    ) {
+      handleAccountDeletedSession({
+        redirectPath: getLoginRedirectPath(),
+        onBeforeClear: clearPendingLoginRedirect,
+      });
+      return response;
+    }
+
     // Check if backend returns 200 OK with success: false and USER_NOT_FOUND
     if (
       response?.data?.success === false &&
@@ -158,6 +196,15 @@ PrivateApi.interceptors.response.use(
     const originalConfig = error.config || {};
     const errCode = error.response?.data?.code;
     const errMsg = error.response?.data?.message || error?.message;
+
+    // Immediately terminate session when backend reports account deletion
+    if (isDeletedAccountError(error)) {
+      handleAccountDeletedSession({
+        redirectPath: getLoginRedirectPath(),
+        onBeforeClear: clearPendingLoginRedirect,
+      });
+      throw error;
+    }
 
     // Check for USER_NOT_FOUND in error response
     if (isUserNotFoundPayload(errCode, errMsg)) {
@@ -177,9 +224,10 @@ PrivateApi.interceptors.response.use(
       originalConfig._retry = true;
 
       // Get fresh token (forceRefresh bypasses stale client clock checks; concurrency lock in getTokenForPrivateApi prevents duplicate calls)
-      const { data: tokenData, success } = await getTokenForPrivateApi({
+      const refreshResult = await getTokenForPrivateApi({
         forceRefresh: true,
       });
+      const { data: tokenData, success } = refreshResult;
 
       if (success && tokenData?.token) {
         if (originalConfig.headers?.set) {
@@ -193,6 +241,14 @@ PrivateApi.interceptors.response.use(
 
         // Retry original request
         return PrivateApi(originalConfig);
+      }
+
+      if (isDeletedAccountError(refreshResult)) {
+        handleAccountDeletedSession({
+          redirectPath: getLoginRedirectPath(),
+          onBeforeClear: clearPendingLoginRedirect,
+        });
+        throw error;
       }
 
       // Refresh failed - clean auth and redirect
