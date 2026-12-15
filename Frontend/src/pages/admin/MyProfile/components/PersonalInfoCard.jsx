@@ -122,15 +122,38 @@ const extractUpdatedUser = (response, fallbackName) => {
     return { fullName: fallbackName };
 };
 
-const validateFullName = (value) => {
+const validateFullName = (value, maxLength) => {
     const trimmed = String(value || "").trim();
+
     if (trimmed.length < 2) {
-        return { valid: false, message: "Full name must be at least 2 characters" };
+        return {
+            valid: false,
+            message: "Full name must be at least 2 characters",
+        };
     }
-    if (trimmed.length > 120) {
-        return { valid: false, message: "Full name cannot exceed 120 characters" };
+
+    if (trimmed.length > maxLength) {
+        return {
+            valid: false,
+            message: `Full name cannot exceed ${maxLength} characters`,
+        };
     }
+
     return { valid: true, value: trimmed };
+};
+const getFullNameMaxLength = (user) => {
+    const storedRole =
+        typeof user.role === "object" ? user.role?.name : user.role;
+
+    const roleFromStorage =
+        typeof localStorage === "undefined"
+            ? ""
+            : localStorage.getItem("userRole");
+
+    const role =
+        storedRole || user.userRole || user.roleName || roleFromStorage;
+
+    return normalizeRole(role) === "admin" ? 100 : 120;
 };
 
 const PersonalInfoCard = ({ user: controlledUser, onUserUpdated }) => {
@@ -141,6 +164,7 @@ const PersonalInfoCard = ({ user: controlledUser, onUserUpdated }) => {
     const [formError, setFormError] = useState("");
 
     const user = controlledUser || localUser || {};
+    const maxFullNameLength = getFullNameMaxLength(user);
     const fullName = getDisplayValue(
         user.fullName,
         user.name,
@@ -169,7 +193,10 @@ const PersonalInfoCard = ({ user: controlledUser, onUserUpdated }) => {
 
     const handleSave = async (event) => {
         event.preventDefault();
-        const validation = validateFullName(fullNameDraft);
+        const validation = validateFullName(
+        fullNameDraft,
+        maxFullNameLength
+    );
         if (!validation.valid) {
             setFormError(validation.message);
             return;
@@ -275,7 +302,7 @@ const PersonalInfoCard = ({ user: controlledUser, onUserUpdated }) => {
                                         id="subadmin-full-name-input"
                                         type="text"
                                         value={fullNameDraft}
-                                        maxLength={120}
+                                        maxLength={maxFullNameLength}
                                         disabled={saving}
                                         onChange={(e) => {
                                             setFullNameDraft(e.target.value);

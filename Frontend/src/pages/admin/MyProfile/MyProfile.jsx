@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminPageHeader } from "../../../components/admin/common";
 import PrivateApi from "../../../utils/privateApi";
 import PersonalInfoCard from "./components/PersonalInfoCard";
@@ -19,21 +19,31 @@ const extractMePayload = (response) => {
 
 const MyProfile = () => {
     const [profileUser, setProfileUser] = useState(() => getStoredProfileUser());
-
+     const profileUpdateVersion = useRef(0);
     useEffect(() => {
         let isMounted = true;
 
-        const syncProfile = async () => {
-            try {
-                const response = await PrivateApi.get("/auth/me", { skipToast: true });
-                const fetched = extractMePayload(response);
-                if (!isMounted || !fetched) return;
-                const merged = persistProfileUser(fetched);
-                setProfileUser(merged);
-            } catch {
-                // Keep stored profile details if background refresh fails
-            }
-        };
+    const syncProfile = async () => {
+    const requestVersion = profileUpdateVersion.current;
+
+    try {
+        const response = await PrivateApi.get("/auth/me", { skipToast: true });
+        const fetched = extractMePayload(response);
+
+        if (
+            !isMounted ||
+            !fetched ||
+            requestVersion !== profileUpdateVersion.current
+        ) {
+            return;
+        }
+
+        const merged = persistProfileUser(fetched);
+        setProfileUser(merged);
+    } catch {
+        // Keep stored profile details if background refresh fails
+    }
+};
 
         void syncProfile();
         return () => {
@@ -51,7 +61,10 @@ const MyProfile = () => {
             />
 
             {/* TOP SECTION: Personal Information Card */}
-            <PersonalInfoCard user={profileUser} onUserUpdated={setProfileUser} />
+            <PersonalInfoCard user={profileUser} onUserUpdated={(updatedUser) => {
+        profileUpdateVersion.current += 1;
+        setProfileUser(updatedUser);
+    }} />
 
             {/* BOTTOM SECTION: 2 Column Grid (Left 65%, Right 35%) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
