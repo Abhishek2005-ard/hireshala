@@ -1,14 +1,6 @@
-const stripTrailingSlashes = (value) => {
-  let result = String(value || "");
-  while (result.endsWith("/")) {
-    result = result.slice(0, -1);
-  }
-  return result;
-};
+import { resolveApiBaseUrl } from "./apiBaseUrl";
 
-const BASE_API_URL = stripTrailingSlashes(
-  import.meta.env.VITE_BASE_URL || "http://localhost:5000/api/v1"
-);
+const BASE_API_URL = resolveApiBaseUrl();
 
 const listeners = new Set();
 let sharedEventSource = null;

@@ -1,22 +1,13 @@
 import toast from "react-hot-toast";
 import { clearAuthStorage } from "./helper/storageHelper";
 import { stopTokenExpirationWatcher } from "./session/tokenExpirationHandler";
+import { resolveApiBaseUrl } from "./apiBaseUrl";
 import {
   ACCOUNT_DELETED_CODE,
   handleAccountDeletedSession,
 } from "./session/accountDeletionHandler";
 
-const stripTrailingSlashes = (value) => {
-  let result = String(value || "");
-  while (result.endsWith("/")) {
-    result = result.slice(0, -1);
-  }
-  return result;
-};
-
-const BASE_API_URL = stripTrailingSlashes(
-  import.meta.env.VITE_BASE_URL || "http://localhost:5000/api/v1"
-);
+const BASE_API_URL = resolveApiBaseUrl();
 
 let activeSource = null;
 let activeToken = null;
