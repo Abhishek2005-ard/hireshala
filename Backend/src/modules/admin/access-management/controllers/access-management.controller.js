@@ -63,14 +63,14 @@ export const listRoles = asyncHandler(async (req, res) =>
 
 export const createRole = asyncHandler(async (req, res) => 
   {
-  return response(res, 201, await service.addRole(validate(createRoleSchema, req.body)), 
+  return response(res, 201, await service.addRole(validate(createRoleSchema, req.body), req.user.id),
   "Role created successfully");
 });
 
 export const updateRole = asyncHandler(async (req, res) => 
   {
-  return response(res, 200, await service.editRole(roleId(req.params.roleId), 
-  validate(updateRoleSchema, req.body)), "Role updated successfully");
+  return response(res, 200, await service.editRole(roleId(req.params.roleId),
+  validate(updateRoleSchema, req.body), req.user.id), "Role updated successfully");
 });
 
 export const deleteRole = asyncHandler(async (req, res) => {

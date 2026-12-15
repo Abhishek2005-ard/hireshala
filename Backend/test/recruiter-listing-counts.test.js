@@ -12,6 +12,9 @@ const { default: Internship } = await import(
 const { default: Application } = await import(
   "../src/modules/application/models/application.model.js"
 );
+const { default: Company } = await import(
+  "../src/modules/company/models/company.model.js"
+);
 const { findRecruiterPostedJobs } = await import(
   "../src/modules/job/repositories/job.repository.js"
 );
@@ -84,17 +87,30 @@ test("jobs: skips the count query when there are no jobs", async () => {
   assert.equal(aggregate.mock.callCount(), 0);
 });
 
-test("jobs: applies the status, work mode and default paging filters", async () => {
+test("jobs: applies the active status, deadline, work mode and default paging filters", async () => {
   const { query, calls } = fakeQuery([]);
   const find = mock.method(Job, "find", () => query);
 
   await findRecruiterPostedJobs(id(), { status: "PUBLISHED", workMode: "REMOTE" });
 
   const [filter] = find.mock.calls[0].arguments;
-  assert.equal(filter.status, "PUBLISHED");
+  assert.deepEqual(filter.status, { $in: ["PUBLISHED", "ACCEPTED", "ACTIVE"] });
+  assert.equal(filter.$or[0].applicationEndDate, null);
+  assert.ok(filter.$or[1].applicationEndDate.$gte instanceof Date);
   assert.equal(filter.workMode, "REMOTE");
   assert.equal(calls.skip, 0);
   assert.equal(calls.limit, 10);
+});
+
+test("jobs: filters CLOSED and EXPIRED listings by status or past applicationEndDate", async () => {
+  const { query } = fakeQuery([]);
+  const find = mock.method(Job, "find", () => query);
+
+  await findRecruiterPostedJobs(id(), { status: "CLOSED" });
+
+  const [filter] = find.mock.calls[0].arguments;
+  assert.deepEqual(filter.$or[0], { status: { $in: ["CLOSED", "EXPIRED"] } });
+  assert.ok(filter.$or[1].applicationEndDate.$lt instanceof Date);
 });
 
 test("jobs: searches by text when a search term is given", async () => {
@@ -144,15 +160,27 @@ test("internships: skips the count query when there are none", async () => {
   assert.equal(aggregate.mock.callCount(), 0);
 });
 
-test("internships: applies the status and work mode filters", async () => {
+test("internships: applies closed status or past applicationDeadline and preserves search $or", async () => {
   const { query } = fakeQuery([]);
   const find = mock.method(Internship, "find", () => query);
+  mock.method(Company, "find", () => ({
+    select: () => ({ limit: () => ({ lean: async () => [] }) }),
+  }));
   const recruiterId = id();
 
   await getRecruiterInternships(recruiterId, { status: "CLOSED", workMode: "HYBRID" });
 
   const [filter] = find.mock.calls[0].arguments;
-  assert.equal(filter.status, "CLOSED");
+  assert.deepEqual(filter.$or[0], { status: { $in: ["CLOSED", "EXPIRED"] } });
+  assert.ok(filter.$or[1].applicationDeadline.$lt instanceof Date);
   assert.equal(filter.workMode, "HYBRID");
   assert.equal(filter.recruiterId, recruiterId);
+
+  await getRecruiterInternships(recruiterId, { status: "ACTIVE", search: "node" });
+  const [activeSearchFilter] = find.mock.calls[1].arguments;
+  assert.deepEqual(activeSearchFilter.status, { $in: ["PUBLISHED", "ACCEPTED", "ACTIVE"] });
+  assert.ok(Array.isArray(activeSearchFilter.$or));
+  assert.ok(Array.isArray(activeSearchFilter.$and));
+  assert.equal(activeSearchFilter.$and[0].$or[0].applicationDeadline, null);
+  assert.ok(activeSearchFilter.$and[0].$or[1].applicationDeadline.$gte instanceof Date);
 });

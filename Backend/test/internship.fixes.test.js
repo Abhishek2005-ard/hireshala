@@ -13,7 +13,9 @@ import {
   createInternshipSchema,
   updateInternshipSchema,
   publicInternshipQuerySchema,
+  recruiterInternshipQuerySchema,
   validateInternshipParams,
+  validateRecruiterInternshipQuery,
 } from "../src/modules/internship/validations/internship.validation.js";
 import { normalizeInternshipDeadline } from "../src/modules/internship/utils/internship.utils.js";
 import {
@@ -329,4 +331,36 @@ test("L2: expected 4xx answers are not logged as errors", async () => {
   try { await assert.rejects(getPublicInternshipByIdService(String(oid())), (e) => e.statusCode === 404 && e.code === "INTERNSHIP_NOT_FOUND"); }
   finally { logger.error = orig; Internship.findOne = o; }
   assert.equal(logged, 0);
+});
+
+test("recruiter internship query validation accepts all listing statuses and rejects unsupported params with field-level errors", () => {
+  for (const status of [
+    "published",
+    "active",
+    "ACCEPTED",
+    "draft",
+    "under_review",
+    "on_hold",
+    "closed",
+    "expired",
+    "rejected",
+    "pending_payment",
+  ]) {
+    const parsed = recruiterInternshipQuerySchema.safeParse({ status });
+    assert.equal(parsed.success, true, `Expected ${status} to pass`);
+    assert.equal(parsed.data.status, status.toUpperCase());
+  }
+
+  let err;
+  validateRecruiterInternshipQuery(
+    { query: { status: "bogus", badParam: "foo" } },
+    {},
+    (e) => {
+      err = e;
+    },
+  );
+  assert.equal(err.statusCode, 400);
+  assert.equal(err.code, "VALIDATION_ERROR");
+  assert.ok(err.errors.some((item) => item.field === "status" && item.message.includes("Invalid status")));
+  assert.ok(err.errors.some((item) => item.field === "badParam" && item.message.includes("Unsupported query parameter 'badParam'")));
 });

@@ -21,6 +21,9 @@ const MODULE_ALIASES = {
   "premium-management": "premium-internship-program",
   "enrollment-management": "enroll-internship-program",
   "candidate-management": "student-account-status",
+  "user-management": "student-account-status",
+  "student-accounts": "student-account-status",
+  "student-management": "student-account-status",
   "audit-logs": "audit-logs",
   reports: "reports",
   support: "support-management",
@@ -38,6 +41,12 @@ const MODULE_ALIASES = {
   "hrmanager-management": "manager-management",
   vacancies: "total-vacancies",
   "total-vacancies": "total-vacancies",
+  "premium-opportunities": "job-posted-list",
+  "managed-hiring": "recruiter-account-management",
+  "managed-hr": "recruiter-account-management",
+  "college-enquiries": "premium-internship-program",
+  "internship-profiles": "content-management",
+  "launchpad-profiles": "content-management",
 };
 
 const actionForMethod = (method) => ({

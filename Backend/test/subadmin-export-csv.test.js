@@ -32,17 +32,22 @@ const state = {
 
 await mock.module("../src/modules/admin/access-management/models/adminProfile.model.js", {
   defaultExport: {
-    findOne: () => ({
+    findOne: (query = {}) => ({
       select: (proj) => {
         state.selectedProjection = proj;
         return {
-          lean: async () => ({
-            isActive: true,
-            expiryDate: null,
-            role: "role-1",
-            permissions: [],
-            canExportCsv: state.subAdminCanExportCsv,
-          }),
+          lean: async () => {
+            // Full admins have no sub-admin profile; only the sub-admin
+            // user-1 resolves here.
+            if (query.user && String(query.user) !== "user-1") return null;
+            return {
+              isActive: true,
+              expiryDate: null,
+              role: "role-1",
+              permissions: [],
+              canExportCsv: state.subAdminCanExportCsv,
+            };
+          },
         };
       },
     }),

@@ -26,6 +26,7 @@ import {
   validateUpdateInternship,
   validateInternshipParams,
   validatePublicInternshipQuery,
+  validateRecruiterInternshipQuery,
 } from "../validations/internship.validation.js";
 
 const router = Router();
@@ -155,7 +156,7 @@ router.get(
  *         schema:
  *           type: integer
  *           minimum: 1
- *           maximum: 50
+ *           maximum: 100
  *           default: 10
  *         description: Number of internships per page
  *       - in: query
@@ -167,7 +168,7 @@ router.get(
  *         name: status
  *         schema:
  *           type: string
- *           enum: [DRAFT,UNDER_REVIEW, PUBLISHED,REJECTED, CLOSED]
+ *           enum: [PUBLISHED, ACTIVE, ACCEPTED, DRAFT, UNDER_REVIEW, ON_HOLD, CLOSED, EXPIRED, REJECTED, PENDING_PAYMENT]
  *         description: Filter by internship status
  *     responses:
  *       200:
@@ -179,7 +180,7 @@ router.get(
   "/recruiter",
   authMiddleware,
   recruiterOnly,
-  validatePublicInternshipQuery,
+  validateRecruiterInternshipQuery,
   getRecruiterInternshipsController,
 );
 

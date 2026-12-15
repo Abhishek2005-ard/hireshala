@@ -15,6 +15,7 @@ import {
     changeEmailController,
     googleLoginController
 } from "../controllers/auth.controller.js";
+import { subscribeSessionEventsController } from "../../../utils/sessionEvents.util.js";
 
 import {
     changePasswordSchema
@@ -32,6 +33,12 @@ import { resetPasswordSchema } from "../validations/resetpassword.valdiation.js"
 
 
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import {
+    loginRateLimiter,
+    otpRateLimiter,
+    otpVerifyRateLimiter,
+    refreshTokenRateLimiter,
+} from "../../../middlewares/rateLimiter.middleware.js";
 import {
     changeEmailSchema
 } from "../validations/changeemail.validation.js";
@@ -116,6 +123,7 @@ const router = express.Router();
 
 router.post(
     "/send-otp",
+    otpRateLimiter,
     validate(sendOtpSchema),
     authenticateChangeEmailOtp,
     sendOtpController
@@ -168,6 +176,7 @@ router.post(
 
 router.post(
     "/verify-otp",
+    otpVerifyRateLimiter,
     validate(verifyOtpSchema),
     authenticateChangeEmailOtp,
     verifyOtp
@@ -223,6 +232,7 @@ router.post(
 
 router.post(
     "/login",
+    loginRateLimiter,
     validate(loginSchema),
     loginController
 );
@@ -282,6 +292,7 @@ router.post(
 
 router.post(
     "/refresh-token",
+    refreshTokenRateLimiter,
     refreshTokenController
 );
 
@@ -368,6 +379,7 @@ router.post(
 
 router.post(
     "/forgot-password",
+    otpRateLimiter,
     validate(forgotPasswordSchema),
     forgotPasswordController
 );
@@ -425,6 +437,7 @@ router.post(
 
 router.post(
     "/verify-reset-otp",
+    otpVerifyRateLimiter,
     validate(verifyResetOtpSchema),
     verifyResetOtpController
 );
@@ -501,6 +514,7 @@ router.post(
 
 router.post(
     "/reset-password",
+    otpVerifyRateLimiter,
     validate(resetPasswordSchema),
     resetPasswordController
 );
@@ -720,5 +734,7 @@ router.post(
     validate(googleLoginSchema),
     googleLoginController
 );
+
+router.get("/session-events", subscribeSessionEventsController);
 
 export default router;

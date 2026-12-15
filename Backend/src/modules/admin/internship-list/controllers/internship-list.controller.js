@@ -5,6 +5,7 @@ import {
   getAdminInternshipListService,
   getAdminInternshipDetailsService,
   updateAdminInternshipStatusService,
+  deleteAdminInternshipService,
 } from "../services/internship-list.service.js";
 
 
@@ -72,10 +73,16 @@ export const getAdminInternshipDetailsController = asyncHandler(
  */
 export const updateAdminInternshipStatusController = asyncHandler(
   async (req, res) => {
+    const { status, reason, rejectionReason, comment } = req.validatedBody;
+    const resolvedReason = reason || rejectionReason || comment || "";
+
     const updatedInternship = await updateAdminInternshipStatusService(
       req.validatedParams.id,
-      req.validatedBody.status,
-      req.user.id,
+      status,
+      {
+        reason: resolvedReason,
+        adminUserId: req.user?.id || null,
+      },
     );
 
     return res
@@ -85,6 +92,31 @@ export const updateAdminInternshipStatusController = asyncHandler(
           200,
           updatedInternship,
           "Internship status updated successfully.",
+        ),
+      );
+  },
+);
+
+/**
+ * PATCH /api/v1/admin/internship-list/:id/delete
+ *
+ * Soft-deletes an internship post with a mandatory admin reason.
+ */
+export const deleteAdminInternshipController = asyncHandler(
+  async (req, res) => {
+    const deletedInternship = await deleteAdminInternshipService(
+      req.validatedParams.id,
+      req.validatedBody.reason,
+      req.user?.id || null,
+    );
+
+    return res
+      .status(200)
+      .json(
+        new ApiResponse(
+          200,
+          deletedInternship,
+          "Internship post deleted successfully.",
         ),
       );
   },

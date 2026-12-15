@@ -67,6 +67,8 @@ export const sendOtpController = asyncHandler(async (req, res) => {
 // Login Controller
 // ===============================
 
+const omitRefreshToken = ({ refreshToken: _refreshToken, ...safePayload }) => safePayload;
+
 export const loginController = asyncHandler(async (req, res) => {
   const result = await loginUser(req.body, {
     ipAddress: req.ip,
@@ -84,7 +86,9 @@ export const loginController = asyncHandler(async (req, res) => {
     getCookieOptions(jwtConfig.refreshTokenExpiry),
   );
 
-  return res.status(200).json(new ApiResponse(200, result, "Login successful"));
+  return res
+    .status(200)
+    .json(new ApiResponse(200, omitRefreshToken(result), "Login successful"));
 });
 
 // ===============================
@@ -139,7 +143,9 @@ export const refreshTokenController = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, tokens, "Token refreshed successfully"));
+    .json(
+      new ApiResponse(200, omitRefreshToken(tokens), "Token refreshed successfully"),
+    );
 });
 
 // ===============================
@@ -266,9 +272,7 @@ export const googleLoginController = asyncHandler(async (req, res) => {
   return res.status(200).json(
     new ApiResponse(
       200,
-
-      result,
-
+      omitRefreshToken(result),
       "Google login successful",
     ),
   );

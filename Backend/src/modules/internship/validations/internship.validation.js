@@ -15,6 +15,10 @@ import {
   decodeCursor,
 } from "../utils/internship.utils.js";
 import {
+  recruiterStatusQuerySchema,
+  formatZodValidationIssues,
+} from "../../../helpers/recruiterListingQuery.helper.js";
+import {
   optionalBooleanSchema,
   optionalAllableEnumSchema,
 } from "../../../utils/validation.util.js";
@@ -289,84 +293,104 @@ export const createInternshipSchema = z
 /*                               Public Query                                 */
 /* -------------------------------------------------------------------------- */
 
-export const publicInternshipQuerySchema = z
-  .object({
-    page: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
-    ),
+const internshipQueryObject = z.object({
+  page: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
+  ),
 
-    limit: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).max(100).default(10),
-    ),
+  limit: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce.number().int().min(1).max(100).default(10),
+  ),
 
-    search: optionalFilterSchema("Search"),
+  search: optionalFilterSchema("Search"),
 
-    workMode: z.preprocess(
-      normalizeWorkMode,
-      z.enum(Object.values(INTERNSHIP_WORK_MODES)).optional(),
-    ),
+  workMode: z.preprocess(
+    normalizeWorkMode,
+    z.enum(Object.values(INTERNSHIP_WORK_MODES)).optional(),
+  ),
 
-    department: optionalFilterSchema("Department"),
+  department: optionalFilterSchema("Department"),
 
-    category: optionalFilterSchema("Category"),
+  category: optionalFilterSchema("Category"),
 
-    location: optionalFilterSchema("Location"),
+  location: optionalFilterSchema("Location"),
 
-    duration: optionalFilterSchema("Duration"),
+  duration: optionalFilterSchema("Duration"),
 
-    // internships that pay at least this much (compared with the top of the range)
-    minStipend: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().min(0).max(MAX_STIPEND).optional(),
-    ),
+  // internships that pay at least this much (compared with the top of the range)
+  minStipend: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce.number().min(0).max(MAX_STIPEND).optional(),
+  ),
 
-    featured: optionalBooleanSchema(),
+  featured: optionalBooleanSchema(),
 
-    isManaged: optionalBooleanSchema(),
-
-    postedByType: optionalAllableEnumSchema(Object.values(INTERNSHIP_POSTED_BY_TYPES)),
-
-    sort: z.preprocess((value) => {
-      if (typeof value === "string") {
-        return value.trim().toLowerCase() || undefined;
-      }
-      return value;
-    }, z.enum(["newest", "stipend", "deadline"]).optional()),
-
-    // "load more" without skip: pass the nextCursor of the previous page
-    cursor: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(100).optional(),
-    ),
-
-    status: z.preprocess((value) => {
-      if (typeof value === "string") {
-        const upper = value.trim().toUpperCase();
-        return upper === "" || upper === "ALL" ? undefined : upper;
-      }
-      return value;
-    }, z.enum(Object.values(INTERNSHIP_STATUS)).optional()),
-  })
-  .superRefine((query, ctx) => {
-    if (query.cursor === undefined) return;
-
-    if (!decodeCursor(query.cursor)) {
-      ctx.addIssue({ code: "custom", path: ["cursor"], message: "Invalid cursor" });
-    } else if (query.sort && query.sort !== "newest") {
-      ctx.addIssue({
-        code: "custom",
-        path: ["cursor"],
-        message: "cursor works only with sort=newest",
-      });
+  sort: z.preprocess((value) => {
+    if (typeof value === "string") {
+      return value.trim().toLowerCase() || undefined;
     }
-  })
-  .transform((query) =>
-    Object.fromEntries(
-      Object.entries(query).filter(([, value]) => value !== undefined),
-    ),
+    return value;
+  }, z.enum(["newest", "stipend", "deadline"]).optional()),
+
+  // "load more" without skip: pass the nextCursor of the previous page
+  cursor: z.preprocess(
+    emptyStringToUndefined,
+    z.string().trim().max(100).optional(),
+  ),
+
+  status: recruiterStatusQuerySchema,
+});
+
+const validateCursorRules = (query, ctx) => {
+  if (query.cursor === undefined) return;
+
+  if (!decodeCursor(query.cursor)) {
+    ctx.addIssue({ code: "custom", path: ["cursor"], message: "Invalid cursor" });
+  } else if (query.sort && query.sort !== "newest") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["cursor"],
+      message: "cursor works only with sort=newest",
+    });
+  }
+};
+
+const stripUndefinedQueryEntries = (query) =>
+  Object.fromEntries(
+    Object.entries(query).filter(([, value]) => value !== undefined),
   );
+
+const RECRUITER_INTERNSHIP_QUERY_KEYS = new Set([
+  "page",
+  "limit",
+  "search",
+  "workMode",
+  "department",
+  "category",
+  "location",
+  "duration",
+  "minStipend",
+  "featured",
+  "sort",
+  "cursor",
+  "status",
+]);
+
+export const publicInternshipQuerySchema = internshipQueryObject
+  .extend({
+    isManaged: optionalBooleanSchema(),
+    postedByType: optionalAllableEnumSchema(Object.values(INTERNSHIP_POSTED_BY_TYPES)),
+    status: optionalAllableEnumSchema(Object.values(INTERNSHIP_STATUS)),
+  })
+  .superRefine(validateCursorRules)
+  .transform(stripUndefinedQueryEntries);
+
+export const recruiterInternshipQuerySchema = internshipQueryObject
+  .strict()
+  .superRefine(validateCursorRules)
+  .transform(stripUndefinedQueryEntries);
 /* -------------------------------------------------------------------------- */
 /*                               Update Schema                                */
 /* -------------------------------------------------------------------------- */
@@ -482,14 +506,11 @@ export const analyticsQuerySchema = z
 /*                            Validation Middleware                           */
 /* -------------------------------------------------------------------------- */
 
-const parseRequestPart = (schema, key) => (req, res, next) => {
+const parseRequestPart = (schema, key, allowedKeys = null) => (req, res, next) => {
   const result = schema.safeParse(req[key]);
 
   if (!result.success) {
-    const errors = result.error.issues.map((issue) => ({
-      field: issue.path.join("."),
-      message: issue.message,
-    }));
+    const errors = formatZodValidationIssues(result.error.issues, key, allowedKeys);
 
     return next(
       new ApiError(
@@ -542,6 +563,12 @@ export const validateInternshipParams = parseRequestPart(
 export const validatePublicInternshipQuery = parseRequestPart(
   publicInternshipQuerySchema,
   "query",
+);
+
+export const validateRecruiterInternshipQuery = parseRequestPart(
+  recruiterInternshipQuerySchema,
+  "query",
+  RECRUITER_INTERNSHIP_QUERY_KEYS,
 );
 
 export const validatePaginationQuery = parseRequestPart(

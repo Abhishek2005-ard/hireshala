@@ -173,6 +173,34 @@ export const assertSubAdminPermission = (profile, module, action) => {
   return profile;
 };
 
+// A sub-admin may never hand out access they do not hold themselves - that
+// would let anyone with roles-and-permissions escalate their own privileges.
+// Full admins have no sub-admin profile and are unrestricted.
+const assertCanGrantAccess = async (actorId, permissions, canExportCsv) => {
+  if (!actorId) return;
+  const actorProfile = await repository.findProfileByUserId(actorId);
+  if (!actorProfile) return;
+
+  const owned = new Set(
+    (actorProfile.permissions || []).flatMap(({ module, actions }) =>
+      (actions || []).flatMap((action) =>
+        [module, EQUIVALENT_MODULES[module]]
+          .filter(Boolean)
+          .map((acceptedModule) => `${acceptedModule}:${action}`)
+      )
+    )
+  );
+  const denied = (permissions || []).find(({ module, actions }) =>
+    (actions || []).some((action) => !owned.has(`${module}:${action}`))
+  );
+  if (denied) {
+    throw new ApiError(403, "You cannot grant permissions you do not have");
+  }
+  if (canExportCsv === true && !actorProfile.canExportCsv) {
+    throw new ApiError(403, "You cannot grant CSV export access you do not have");
+  }
+};
+
 export const getRoles = async () => {
   await ensureDefaultRoles();
   return repository.findRoles();
@@ -183,25 +211,28 @@ export const getAccessStats = async () => {
   return repository.getAccessStats();
 };
 
-export const addRole = async (payload) => {
+export const addRole = async (payload, actorId) => {
   await ensureDefaultRoles();
   if (DEFAULT_ROLES.includes(payload.name)) {
     throw new ApiError(409, "A default role with this name already exists");
   }
   if (await repository.findRoleByName(payload.name))
     throw new ApiError(409, "A role with this name already exists");
+  const permissions = normalisePermissions(payload.permissions || []);
+  await assertCanGrantAccess(actorId, permissions);
   return repository.createRole({
     ...payload,
-    permissions: normalisePermissions(payload.permissions || []),
+    permissions,
   });
 };
 
-export const editRole = async (id, payload) => {
+export const editRole = async (id, payload, actorId) => {
   await ensureRole(id);
   const existing = payload.name && await repository.findRoleByName(payload.name);
   if (existing && existing._id.toString() !== id)
     throw new ApiError(409, "A role with this name already exists");
   const normalised = payload.permissions ? normalisePermissions(payload.permissions) : undefined;
+  if (normalised) await assertCanGrantAccess(actorId, normalised);
   const role = await repository.updateRoleById(id, {
     ...payload,
     ...(normalised ? { permissions: normalised } : {}),
@@ -232,6 +263,11 @@ export const addSubAdmin = async (payload, createdBy) => {
   const email = String(payload.email || "").trim().toLowerCase();
   if (await repository.findUserByEmail(email))
     throw new ApiError(409, "An account with this email already exists");
+  const permissions = normalisePermissions(
+    payload.permissions !== undefined ? payload.permissions : role.permissions || []
+  );
+  // Check before creating anything so a rejected grant leaves no user behind.
+  await assertCanGrantAccess(createdBy, permissions, payload.canExportCsv);
   let user;
   try {
     user = await repository.createUser({
@@ -250,9 +286,6 @@ export const addSubAdmin = async (payload, createdBy) => {
   }
 
   try {
-    const permissions = normalisePermissions(
-      payload.permissions !== undefined ? payload.permissions : role.permissions || []
-    );
     const profile = await repository.createProfile({
       fullName: payload.fullName,
       user: user._id,
@@ -304,6 +337,21 @@ export const editSubAdmin = async (id, payload, actorId) => {
     throw new ApiError(404, "Sub-admin not found");
   assertNotSelf(profile, actorId);
   const nextRole = payload.roleId ? await ensureRole(payload.roleId) : null;
+
+  // Work out the permissions this account will end up with before writing
+  // anything, so an over-grant is rejected without partial updates.
+  const explicitPermissions = payload.permissions !== undefined
+    ? normalisePermissions(payload.permissions)
+    : undefined;
+  const inheritedPermissions =
+    explicitPermissions === undefined && payload.roleId && !profile.permissionsOverridden
+      ? normalisePermissions(nextRole.permissions || [])
+      : undefined;
+  const permissionsUpdate = explicitPermissions ?? inheritedPermissions;
+  if (permissionsUpdate !== undefined || payload.canExportCsv === true) {
+    await assertCanGrantAccess(actorId, permissionsUpdate || [], payload.canExportCsv);
+  }
+
   // Apply all user-level changes in one write. Multiple independent
   // find/save calls can lose updates when two admins edit the same account.
   const userUpdates = {};
@@ -339,19 +387,19 @@ export const editSubAdmin = async (id, payload, actorId) => {
   });
 
   if (payload.roleId) updates.role = payload.roleId;
-  // Moving an account to another role carries that role's permissions along
-  // unless the account's permissions were customised independently.
-  if (payload.roleId && payload.permissions === undefined && !profile.permissionsOverridden) {
-    updates.permissions = normalisePermissions(nextRole.permissions || []);
+  if (inheritedPermissions !== undefined) {
+    // Moving to another role carries its permissions along unless the
+    // account's permissions were customised independently.
+    updates.permissions = inheritedPermissions;
   }
-  if (payload.permissions !== undefined) {
-    updates.permissions = normalisePermissions(payload.permissions);
+  if (explicitPermissions !== undefined) {
+    updates.permissions = explicitPermissions;
     // Re-evaluate the override flag against the role the account will have,
     // so saving unrelated fields does not silently detach it from its role.
     const roleForPermissions =
       nextRole || await ensureRole(profile.role?._id || profile.role);
     updates.permissionsOverridden = hasCustomPermissions(
-      updates.permissions,
+      explicitPermissions,
       roleForPermissions.permissions || []
     );
   }

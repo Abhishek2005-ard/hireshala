@@ -879,3 +879,72 @@ test("enrollment-management validation schemas and routes expose Launchpad statu
   assert.ok(routePaths.includes("PATCH /corporate-launchpad/:enrollmentId/payments/:paymentId"));
   assert.ok(routePaths.includes("DELETE /corporate-launchpad/:enrollmentId/payments/:paymentId"));
 });
+
+test("Corporate Launchpad list and profile pipelines and enrichLaunchpadEnrollment include studentId alongside enrollmentId", async () => {
+  const origAggregate = LaunchpadEnrollment.aggregate;
+
+  try {
+    const capturedPipelines = [];
+    LaunchpadEnrollment.aggregate = async (pipeline) => {
+      capturedPipelines.push(pipeline);
+      if (pipeline.some((stage) => stage.$facet)) {
+        return [
+          {
+            data: [
+              {
+                _id: new mongoose.Types.ObjectId(),
+                enrollmentId: "LPE-2026-0008",
+                studentId: "HS-STU-0042",
+                candidate: { _id: new mongoose.Types.ObjectId(), studentId: "HS-STU-0042" },
+              },
+            ],
+            total: [{ count: 1 }],
+          },
+        ];
+      }
+      return [
+        {
+          _id: new mongoose.Types.ObjectId(),
+          enrollmentId: "LPE-2026-0008",
+          studentId: "HS-STU-0042",
+          candidate: { _id: new mongoose.Types.ObjectId(), studentId: "HS-STU-0042" },
+        },
+      ];
+    };
+
+    const listRes = await enrollmentRepository.getLaunchpadEnrollments({
+      page: 1,
+      limit: 10,
+      search: "HS-STU",
+      sortBy: "createdAt",
+      sortOrder: "desc",
+    });
+
+    const listSearchMatch = capturedPipelines[0].find((s) => s.$match && s.$match.$or);
+    assert.ok(
+      listSearchMatch.$match.$or.some((clause) => Object.hasOwn(clause, "user.studentId")),
+      "list search should include user.studentId",
+    );
+    const listProject = capturedPipelines[0]
+      .find((s) => s.$facet)
+      .$facet.data.find((s) => s.$project).$project;
+    assert.ok(listProject.studentId, "list projection should include top-level studentId");
+    assert.ok(listProject.candidate.studentId, "list projection should include candidate.studentId");
+    assert.strictEqual(listRes.enrollments[0].studentId, "HS-STU-0042");
+
+    const profileRes = await enrollmentRepository.findLaunchpadEnrollmentById("LPE-2026-0008");
+    const profileProject = capturedPipelines[1].find((s) => s.$project).$project;
+    assert.ok(profileProject.studentId, "profile projection should include top-level studentId");
+    assert.ok(profileProject.candidate.studentId, "profile projection should include candidate.studentId");
+    assert.strictEqual(profileRes.studentId, "HS-STU-0042");
+
+    const fromCandidateFallback = enrichLaunchpadEnrollment({
+      enrollmentId: "LPE-2026-0009",
+      candidate: { _id: "c1", uniqueId: "HS-STU-0099" },
+    });
+    assert.strictEqual(fromCandidateFallback.studentId, "HS-STU-0099");
+    assert.strictEqual(fromCandidateFallback.candidate.studentId, "HS-STU-0099");
+  } finally {
+    LaunchpadEnrollment.aggregate = origAggregate;
+  }
+});

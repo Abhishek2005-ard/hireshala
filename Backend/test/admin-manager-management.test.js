@@ -263,20 +263,13 @@ test("controller handlers invoke service and return ApiResponse", async () => {
    ========================================================================= */
 
 test("managerService createManager creates user, manager profile, and handles duplicate", async () => {
-  const origStartSession = mongoose.startSession;
   const origUserFindOne = User.findOne;
   const origUserCreate = User.create;
+  const origUserDelete = User.findByIdAndDelete;
   const origCounterUpdate = Counter.findOneAndUpdate;
   const origMgrCreate = Manager.create;
 
-  const mockSession = {
-    withTransaction: async (fn) => fn(),
-    endSession: async () => {},
-  };
-
   try {
-    mongoose.startSession = async () => mockSession;
-
     const dummyUserId = new mongoose.Types.ObjectId();
     const dummyMgrId = new mongoose.Types.ObjectId();
 
@@ -291,8 +284,10 @@ test("managerService createManager creates user, manager profile, and handles du
 
     User.findOne = () => createQuery(null);
     User.create = async (arr) => {
-      const data = Array.isArray(arr) ? arr[0] : arr;
-      return [{ _id: dummyUserId, email: data.email, isActive: true }];
+      const isArr = Array.isArray(arr);
+      const data = isArr ? arr[0] : arr;
+      const doc = { _id: dummyUserId, email: data.email, isActive: true };
+      return isArr ? [doc] : doc;
     };
     Counter.findOneAndUpdate = async () => ({ seq: 99 });
     Manager.create = async (arr) => {
@@ -322,6 +317,21 @@ test("managerService createManager creates user, manager profile, and handles du
     assert.equal(res.name, "New Manager");
     assert.equal(res.email, "newmgr@test.com");
 
+    // Test rollback of User if Manager profile creation fails
+    let deletedUserId = null;
+    User.findByIdAndDelete = async (id) => {
+      deletedUserId = id;
+      return null;
+    };
+    Manager.create = async () => {
+      throw new Error("Profile insert failed");
+    };
+    await assert.rejects(
+      async () => managerService.createManager({ email: "rollback@test.com", password: "Password@123" }),
+      (err) => err.message === "Profile insert failed"
+    );
+    assert.equal(deletedUserId, dummyUserId);
+
     // Test duplicate email
     User.findOne = () => createQuery({ _id: dummyUserId, email: "exists@test.com" });
     await assert.rejects(
@@ -340,9 +350,9 @@ test("managerService createManager creates user, manager profile, and handles du
       (err) => err.statusCode === 409 || err.code === 11000
     );
   } finally {
-    mongoose.startSession = origStartSession;
     User.findOne = origUserFindOne;
     User.create = origUserCreate;
+    User.findByIdAndDelete = origUserDelete;
     Counter.findOneAndUpdate = origCounterUpdate;
     Manager.create = origMgrCreate;
   }
@@ -1113,10 +1123,125 @@ test("getPeriodDateRange handles all period options and invalid from/to", () => 
   assert.equal(rTwo.start instanceof Date, true);
 
   const customValid = getPeriodDateRange("custom", "2026-01-01", "2026-01-31");
-  assert.equal(customValid.start.toISOString().startsWith("2026-01-01"), true);
+  assert.equal(customValid.start.toISOString(), "2026-01-01T00:00:00.000Z");
+  assert.equal(customValid.end.toISOString(), "2026-01-31T23:59:59.999Z");
+
+  const customIso = getPeriodDateRange(
+    "custom",
+    "2026-12-10T18:30:00.000Z",
+    "2026-12-11T18:29:59.999Z"
+  );
+  assert.equal(customIso.start.toISOString(), "2026-12-10T18:30:00.000Z");
+  assert.equal(customIso.end.toISOString(), "2026-12-11T18:29:59.999Z");
 
   const customInvalid = getPeriodDateRange("custom", "invalid-date", "also-invalid");
   assert.equal(customInvalid.start instanceof Date, true);
+});
+
+test("targetHistory and setHrTarget return ISO UTC createdAt and Asia/Kolkata formatted dateTime", async () => {
+  const origMgrFindOne = Manager.findOne;
+  const origRecFind = Recruiter.find;
+  const origRecFindOne = Recruiter.findOne;
+  const origTargetFind = Target.find;
+  const origTargetFindOne = Target.findOne;
+  const origTargetCreate = Target.create;
+  const origJobFind = Job.find;
+  const origInternFind = Internship.find;
+  const origAppAggregate = Application.aggregate;
+
+  try {
+    const fixedIso = "2026-12-11T07:30:00.000Z";
+    const fixedDate = new Date(fixedIso);
+    const mgrId = new mongoose.Types.ObjectId();
+    const recId = new mongoose.Types.ObjectId();
+
+    const expectedIstDateTime = fixedDate.toLocaleString("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+
+    const mockLog = {
+      _id: new mongoose.Types.ObjectId(),
+      recruiterId: { firstName: "Anita", lastName: "Rao", managedHiringHrId: "HS-HR-50" },
+      month: "December 2026",
+      previousTarget: 40,
+      targetApplications: 85,
+      changedBy: "Manager",
+      note: "Q4 bump",
+      createdAt: fixedDate,
+    };
+
+    Target.find = (query) => {
+      const chain = {
+        populate: () => chain,
+        sort: () => chain,
+        limit: () => chain,
+        lean: async () => [mockLog],
+      };
+      return chain;
+    };
+
+    const historyLogs = await managerRepo.getTargetHistory({ limit: 5 });
+    assert.equal(historyLogs.length, 1);
+    assert.equal(historyLogs[0].createdAt, fixedIso);
+    assert.equal(historyLogs[0].timestamp, fixedIso);
+    assert.equal(historyLogs[0].dateTime, expectedIstDateTime);
+    assert.match(historyLogs[0].dateTime.toLowerCase(), /11 dec 2026.*1:00\s*pm|11 dec 2026.*01:00\s*pm/);
+
+    Manager.findOne = () => ({
+      populate: () => ({ sort: async () => ({ _id: mgrId, managerID: "HSMG-010", fullName: "Test Mgr" }) }),
+      sort: async () => ({ _id: mgrId, managerID: "HSMG-010", fullName: "Test Mgr" }),
+    });
+    Recruiter.find = () => ({
+      select: () => ({ lean: async () => [{ _id: recId, firstName: "Anita", lastName: "Rao" }] }),
+    });
+    Job.find = () => ({ select: () => ({ lean: async () => [] }) });
+    Internship.find = () => ({ select: () => ({ lean: async () => [] }) });
+    Application.aggregate = async () => [];
+
+    const dashboard = await managerRepo.getManagerPortalDashboard("default", { period: "This month" });
+    assert.equal(dashboard.targetHistory.length, 1);
+    assert.equal(dashboard.targetHistory[0].createdAt, fixedIso);
+    assert.equal(dashboard.targetHistory[0].timestamp, fixedIso);
+    assert.equal(dashboard.targetHistory[0].dateTime, expectedIstDateTime);
+
+    Recruiter.findOne = async () => ({
+      _id: recId,
+      managedHiringHrId: "HS-HR-50",
+      firstName: "Anita",
+      lastName: "Rao",
+    });
+    Target.findOne = () => ({ sort: async () => null });
+    Target.create = async (doc) => ({
+      _id: new mongoose.Types.ObjectId(),
+      ...doc,
+      createdAt: fixedDate,
+    });
+
+    const createdTarget = await managerRepo.setHrTarget({
+      recruiterId: "HS-HR-50",
+      targetApplications: 85,
+      month: "December 2026",
+    });
+    assert.equal(createdTarget.createdAt, fixedIso);
+    assert.equal(createdTarget.timestamp, fixedIso);
+    assert.equal(createdTarget.dateTime, expectedIstDateTime);
+  } finally {
+    Manager.findOne = origMgrFindOne;
+    Recruiter.find = origRecFind;
+    Recruiter.findOne = origRecFindOne;
+    Target.find = origTargetFind;
+    Target.findOne = origTargetFindOne;
+    Target.create = origTargetCreate;
+    Job.find = origJobFind;
+    Internship.find = origInternFind;
+    Application.aggregate = origAppAggregate;
+  }
 });
 
 test("managerService portal methods execute and wrap errors cleanly", async () => {
@@ -1169,5 +1294,56 @@ test("managerService portal methods execute and wrap errors cleanly", async () =
     Manager.findOne = origMgrFindOne;
     Recruiter.findOne = origRecFindOne;
     Target.find = origTargetFind;
+  }
+});
+
+test("createManagerSchema and updateManagerSchema enforce 4-digit year and valid calendar expiry dates", () => {
+  const baseInput = {
+    fullName: "Rohan Verma",
+    email: "rohan.v@example.com",
+    mobileNumber: "9876543210",
+    password: "Password@123",
+    confirmPassword: "Password@123",
+    status: "active",
+  };
+
+  for (const goodDate of ["2026-12-31", "2027-01-15", "2030-06-30", "2028-02-29"]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...baseInput, expiryDate: goodDate }).success,
+      true,
+      `expected createManagerSchema to accept ${goodDate}`
+    );
+    assert.equal(
+      updateManagerSchema.safeParse({ expiryDate: goodDate }).success,
+      true,
+      `expected updateManagerSchema to accept ${goodDate}`
+    );
+  }
+
+  for (const badDate of [
+    "26-12-31",
+    "202-12-31",
+    "0026-12-31",
+    "0202-12-31",
+    "20267-12-31",
+    "202600-12-31",
+    "abcd-12-31",
+    "20ab-12-31",
+    "20@6-12-31",
+    "2026-02-29",
+    "2026-02-30",
+    "2026-04-31",
+    "2026-13-01",
+  ]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...baseInput, expiryDate: badDate }).success,
+      false,
+      `expected createManagerSchema to reject ${badDate}`
+    );
+    assert.equal(
+      updateManagerSchema.safeParse({ expiryDate: badDate }).success,
+      false,
+      `expected updateManagerSchema to reject ${badDate}`
+    );
   }
 });

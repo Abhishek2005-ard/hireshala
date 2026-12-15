@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 
 import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../models/job.model.js";
 import Application from "../../application/models/application.model.js";
+import {
+  buildRecruiterStatusFilter,
+  applyRecruiterStatusFilter,
+} from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
 
 import logger from "../../../config/logger.config.js";
@@ -84,6 +88,10 @@ const RecruiterJobBaseSelect = `
   postingPlan
   plan
   isPaid
+  deletionReason
+  deletedAt
+  rejectionReason
+  rejectedAt
 `;
 
 const RecruiterJobDetailSelect = `
@@ -95,6 +103,10 @@ const RecruiterJobDetailSelect = `
   postingPlan
   plan
   isPaid
+  deletionReason
+  deletedAt
+  rejectionReason
+  rejectedAt
 `;
 
 /* -------------------------------------------------------------------------- */
@@ -220,22 +232,12 @@ const buildRecruiterJobQuery = ({
     query.workMode = workMode;
   }
 
-  if (status) {
-    query.status = status;
-  } else {
-    // If no status filter, show all recruiter jobs.
-    query.status = {
-      $in: [
-        JOB_STATUS.DRAFT,
-        JOB_STATUS.PENDING_PAYMENT,
-        JOB_STATUS.PUBLISHED,
-        JOB_STATUS.CLOSED,
-        JOB_STATUS.EXPIRED,
-        JOB_STATUS.UNDER_REVIEW,
-        JOB_STATUS.REJECTED,
-      ],
-    };
-  }
+  const statusFilter = buildRecruiterStatusFilter({
+    status,
+    deadlineField: "applicationEndDate",
+    allStatuses: Object.values(JOB_STATUS),
+  });
+  applyRecruiterStatusFilter(query, statusFilter);
 
   if (recruiterId) {
     query.recruiterId = recruiterId;

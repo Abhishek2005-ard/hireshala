@@ -90,6 +90,101 @@ test("admin middleware maps access-management to the roles-and-permissions modul
   });
 });
 
+test("admin middleware maps sidebar section routers to their permission modules", async () => {
+  const cases = [
+    ["/api/v1/managed-hiring", "recruiter-account-management"],
+    // Path-scoped router.use keeps the scoped segment in req.baseUrl.
+    ["/api/v1/admin/recruiter-management/managed-hr", "recruiter-account-management"],
+    ["/api/v1/college-enquiries", "premium-internship-program"],
+    ["/api/v1/admin/internship-profiles", "content-management"],
+    ["/api/v1/admin/launchpad-profiles", "content-management"],
+    ["/api/v1/admin/premium-opportunities", "job-posted-list"],
+    ["/api/v1/admin/student-accounts", "student-account-status"],
+    ["/api/v1/admin/student-management", "student-account-status"],
+    ["/api/v1/admin/user-management", "student-account-status"],
+  ];
+
+  for (const [baseUrl, module] of cases) {
+    const req = {
+      user: { role: "subadmin" },
+      baseUrl,
+      method: "GET",
+      subAdminProfile: {
+        isActive: true,
+        expiryDate: new Date("2099-01-01"),
+        permissions: [{ module, actions: ["view"] }],
+      },
+    };
+    await new Promise((resolve, reject) => {
+      adminMiddleware(req, {}, (err) => {
+        try {
+          assert.equal(err, undefined, `${baseUrl} should map to ${module}`);
+          resolve();
+        } catch (e) {
+          reject(e);
+        }
+      });
+    });
+  }
+});
+
+test("company admin middleware lets sub-admins with the partner module through", async () => {
+  const { adminMiddleware: companyAdminMiddleware } = await import(
+    "../src/modules/company/permissions/company.permissions.js"
+  );
+  const profile = {
+    isActive: true,
+    expiryDate: new Date("2099-01-01"),
+    permissions: [{ module: "industry-partner-management", actions: ["view"] }],
+  };
+
+  await new Promise((resolve, reject) => {
+    companyAdminMiddleware(
+      { user: { role: "subadmin" }, method: "GET", subAdminProfile: profile },
+      {},
+      (err) => {
+        try {
+          assert.equal(err, undefined);
+          resolve();
+        } catch (e) {
+          reject(e);
+        }
+      }
+    );
+  });
+
+  await new Promise((resolve, reject) => {
+    companyAdminMiddleware(
+      {
+        user: { role: "subadmin" },
+        method: "GET",
+        subAdminProfile: { ...profile, permissions: [] },
+      },
+      {},
+      (err) => {
+        try {
+          assert.equal(err?.statusCode, 403);
+          resolve();
+        } catch (e) {
+          reject(e);
+        }
+      }
+    );
+  });
+
+  // Non-admin, non-sub-admin roles keep the legacy rejection.
+  await new Promise((resolve, reject) => {
+    companyAdminMiddleware({ user: { role: "recruiter" }, method: "GET" }, {}, (err) => {
+      try {
+        assert.equal(err?.message, "Only admin can perform this action.");
+        resolve();
+      } catch (e) {
+        reject(e);
+      }
+    });
+  });
+});
+
 test("sub-admin update payload accepts a status-only hold or activate request", () => {
   const parsed = updateSubAdminSchema.safeParse({ isActive: false });
   assert.ok(parsed.success);
@@ -180,6 +275,38 @@ test("permission middleware returns 403 when a sub-admin permission is absent", 
       }
     });
   });
+});
+
+test("managed-HR admin routes require authentication", async () => {
+  const app = express();
+  app.use("/api/v1/admin", adminRouter);
+  app.use((err, _req, res, _next) =>
+    res.status(err.statusCode || 500).json({ message: err.message })
+  );
+
+  const res = await request(app).get(
+    "/api/v1/admin/recruiter-management/managed-hr/accounts"
+  );
+  assert.equal(res.status, 401);
+});
+
+test("college-enquiry admin routes require authentication", async () => {
+  const { default: collegeEnquiryRouter } = await import(
+    "../src/modules/college-enquiry/index.js"
+  );
+  const app = express();
+  app.use("/api/v1/college-enquiries", collegeEnquiryRouter);
+  app.use((err, _req, res, _next) =>
+    res.status(err.statusCode || 500).json({ message: err.message })
+  );
+
+  const listRes = await request(app).get("/api/v1/college-enquiries");
+  assert.equal(listRes.status, 401);
+
+  const patchRes = await request(app)
+    .patch("/api/v1/college-enquiries/507f1f77bcf86cd799439011")
+    .send({ status: "CONTACTED" });
+  assert.equal(patchRes.status, 401);
 });
 
 test("access-management router contains the add, list, view, update, status and delete flow", () => {

@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
-const { publicJobQuerySchema, validatePublicJobQuery } = await import("../src/modules/job/validations/job.validation.js");
+const {
+  publicJobQuerySchema,
+  recruiterJobQuerySchema,
+  validatePublicJobQuery,
+  validateRecruiterJobQuery,
+} = await import("../src/modules/job/validations/job.validation.js");
 const { validateCreateJobBody } = await import("../src/modules/job/validations/job.validation.js");
 const { createJobController } = await import("../src/modules/job/controllers/job.controller.js");
 const { default: Job } = await import("../src/modules/job/models/job.model.js");
@@ -243,6 +248,41 @@ test("public job queries exclude expired deadlines without losing location filte
   } finally {
     Job.find = originalFind;
   }
+});
+
+test("recruiter job query validation accepts all listing statuses case-insensitively and rejects unsupported query params", () => {
+  for (const status of [
+    "published",
+    "ACTIVE",
+    "accepted",
+    "draft",
+    "under_review",
+    "on_hold",
+    "closed",
+    "expired",
+    "rejected",
+    "pending_payment",
+  ]) {
+    const parsed = recruiterJobQuerySchema.safeParse({ status });
+    assert.equal(parsed.success, true, `Expected ${status} to pass`);
+    assert.equal(parsed.data.status, status.toUpperCase());
+  }
+
+  assert.equal("status" in recruiterJobQuerySchema.parse({ status: "all" }), false);
+  assert.equal(recruiterJobQuerySchema.safeParse({ limit: "100" }).success, true);
+
+  let err;
+  validateRecruiterJobQuery(
+    { query: { status: "unknown_status", extraParam: "123" } },
+    {},
+    (e) => {
+      err = e;
+    },
+  );
+  assert.equal(err.statusCode, 400);
+  assert.equal(err.code, "VALIDATION_ERROR");
+  assert.ok(err.errors.some((item) => item.field === "status" && item.message.includes("Invalid status")));
+  assert.ok(err.errors.some((item) => item.field === "extraParam" && item.message.includes("Unsupported query parameter 'extraParam'")));
 });
 
 test("public job query validation and repository support isManaged and postedByType", async () => {

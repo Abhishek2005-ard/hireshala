@@ -5,6 +5,8 @@ import {
    updateCollegeEnquiryController ,
  } from "../controllers/collegeEnquiry.controller.js";
 import { validateCreateCollegeEnquiry, validateUpdateCollegeEnquiry } from "../validations/collegeEnquiry.validation.js";
+import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { adminMiddleware } from "../../../middlewares/admin.middleware.js";
 
 const router = Router();
 
@@ -244,9 +246,12 @@ router.post("/", validateCreateCollegeEnquiry, createCollegeEnquiryController);
  *         description: Internal server error.
  */
 
-// TODO: add authMiddleware and adminMiddleware at the route after complete admin portal development
-
-router.get("/" ,   getAllCollegeEnquiriesController);
+router.get(
+  "/",
+  authMiddleware,
+  adminMiddleware,
+  getAllCollegeEnquiriesController
+);
 
 // admin udates the status and internal notes of the college enquiry
 /**
@@ -404,6 +409,12 @@ router.get("/" ,   getAllCollegeEnquiriesController);
  *         description: Internal server error.
  */
 
-router.patch("/:id", validateUpdateCollegeEnquiry, updateCollegeEnquiryController);
+router.patch(
+  "/:id",
+  authMiddleware,
+  adminMiddleware,
+  validateUpdateCollegeEnquiry,
+  updateCollegeEnquiryController
+);
 
 export default router;

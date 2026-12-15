@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
 
 export const JOB_WORK_MODES = Object.freeze({
   REMOTE: "REMOTE",
@@ -9,12 +10,14 @@ export const JOB_WORK_MODES = Object.freeze({
 export const JOB_STATUS = Object.freeze({
   DRAFT: "DRAFT",
   UNDER_REVIEW: "UNDER_REVIEW",
+  RECHECK: "RECHECK",
   PUBLISHED: "PUBLISHED",
   REJECTED: "REJECTED",
   CLOSED: "CLOSED",
   EXPIRED: "EXPIRED",
   ON_HOLD: "ON_HOLD",
   PENDING_PAYMENT: "PENDING_PAYMENT",
+  DELETED: "DELETED",
 });
 
 export const JOB_POSTED_BY_TYPES = Object.freeze({
@@ -240,6 +243,36 @@ const jobSchema = new mongoose.Schema(
       default: JOB_STATUS.DRAFT,
       index: true,
     },
+    deletionReason: {
+      type: String,
+      trim: true,
+      maxLength: 500,
+      default: "",
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxLength: 500,
+      default: "",
+    },
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     postingPlan: {
       type: String,
       enum: ["FREE", "PREMIUM", "free", "premium"],
@@ -287,6 +320,10 @@ jobSchema.index({
 });
 
 jobSchema.index({ workMode: 1, status: 1, createdAt: -1 });
+
+jobSchema.virtual("isExpired").get(function () {
+  return this.status === JOB_STATUS.EXPIRED || isDeadlinePassed(this.applicationEndDate);
+});
 
 const Job = mongoose.model("Job", jobSchema);
 

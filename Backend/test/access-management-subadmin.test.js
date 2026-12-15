@@ -12,6 +12,7 @@ const resetState = () => {
   state.userUpdates = [];
   state.profileUpdates = [];
   state.userByEmail = null;
+  state.actorProfile = null;
   state.sessionRevocations = [];
 };
 
@@ -64,7 +65,7 @@ mock.module(
         return stored;
       },
       findProfileById: async (id) => state.profilesById.get(String(id)) || null,
-      findProfileByUserId: async () => null,
+      findProfileByUserId: async () => state.actorProfile,
       updateProfileById: async (id, payload) => {
         state.profileUpdates.push(payload);
         const base = state.profilesById.get(String(id)) || { _id: id };
@@ -92,7 +93,7 @@ mock.module(
   }
 );
 
-const { addSubAdmin, editSubAdmin } = await import(
+const { addSubAdmin, addRole, editSubAdmin } = await import(
   "../src/modules/admin/access-management/services/access-management.service.js"
 );
 
@@ -220,6 +221,91 @@ test("editing a sub-admin writes all user-level changes in a single update", asy
   assert.equal(state.profileUpdates.at(-1).isActive, false);
   // canExportCsv is a profile field, not a user field.
   assert.equal(state.profileUpdates.at(-1).canExportCsv, true);
+});
+
+test("a sub-admin cannot grant permissions they do not hold", async () => {
+  state.actorProfile = {
+    permissions: [{ module: "dashboard", actions: ["view"] }],
+    canExportCsv: false,
+  };
+
+  await assert.rejects(
+    () =>
+      addSubAdmin(
+        {
+          ...baseCreatePayload,
+          permissions: [
+            { module: "dashboard", actions: ["view"] },
+            { module: "payment-management", actions: ["view"] },
+          ],
+        },
+        "subadmin-actor"
+      ),
+    { statusCode: 403, message: "You cannot grant permissions you do not have" }
+  );
+  assert.equal(state.createdProfile, null);
+
+  // Granting within their own permissions is allowed.
+  await addSubAdmin(
+    { ...baseCreatePayload, permissions: [{ module: "dashboard", actions: ["view"] }] },
+    "subadmin-actor"
+  );
+  assert.deepEqual(state.createdProfile.permissions, [
+    { module: "dashboard", actions: ["view"] },
+  ]);
+});
+
+test("a sub-admin cannot grant CSV export access they do not hold", async () => {
+  state.actorProfile = {
+    permissions: [{ module: "dashboard", actions: ["view"] }],
+    canExportCsv: false,
+  };
+
+  await assert.rejects(
+    () =>
+      addSubAdmin(
+        {
+          ...baseCreatePayload,
+          canExportCsv: true,
+          permissions: [{ module: "dashboard", actions: ["view"] }],
+        },
+        "subadmin-actor"
+      ),
+    {
+      statusCode: 403,
+      message: "You cannot grant CSV export access you do not have",
+    }
+  );
+
+  state.actorProfile.canExportCsv = true;
+  await addSubAdmin(
+    {
+      ...baseCreatePayload,
+      canExportCsv: true,
+      permissions: [{ module: "dashboard", actions: ["view"] }],
+    },
+    "subadmin-actor"
+  );
+  assert.equal(state.createdProfile.canExportCsv, true);
+});
+
+test("a sub-admin cannot create a role with permissions beyond their own", async () => {
+  state.actorProfile = {
+    permissions: [{ module: "dashboard", actions: ["view"] }],
+    canExportCsv: false,
+  };
+
+  await assert.rejects(
+    () =>
+      addRole(
+        {
+          name: "Escalated Role",
+          permissions: [{ module: "payment-management", actions: ["view"] }],
+        },
+        "subadmin-actor"
+      ),
+    { statusCode: 403, message: "You cannot grant permissions you do not have" }
+  );
 });
 
 test("a sub-admin cannot edit or disable their own account", async () => {

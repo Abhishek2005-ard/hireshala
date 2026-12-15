@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
 
 export const INTERNSHIP_WORK_MODES = Object.freeze({
   ONSITE: "ONSITE",
@@ -14,11 +15,14 @@ export const INTERNSHIP_POSTED_BY_TYPES = Object.freeze({
 export const INTERNSHIP_STATUS = Object.freeze({
   DRAFT: "DRAFT",
   UNDER_REVIEW: "UNDER_REVIEW",
+  RECHECK: "RECHECK",
   PUBLISHED: "PUBLISHED",
   REJECTED: "REJECTED",
   CLOSED: "CLOSED",
+  EXPIRED: "EXPIRED",
   ON_HOLD: "ON_HOLD",
   PENDING_PAYMENT: "PENDING_PAYMENT",
+  DELETED: "DELETED",
 });
 
 // Drafts may be saved incomplete. Every other status needs the full listing.
@@ -248,6 +252,42 @@ const internshipSchema = new mongoose.Schema(
       index: true,
     },
 
+    deletionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     publishedAt: {
       type: Date,
       default: null,
@@ -302,6 +342,13 @@ internshipSchema.index({
   department: "text",
   category: "text",
   location: "text",
+});
+
+internshipSchema.virtual("isExpired").get(function () {
+  return (
+    this.status === INTERNSHIP_STATUS.EXPIRED ||
+    isDeadlinePassed(this.applicationDeadline)
+  );
 });
 
 const Internship = mongoose.model("Internship", internshipSchema);

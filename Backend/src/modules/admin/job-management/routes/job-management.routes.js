@@ -5,6 +5,7 @@ import {
   getAdminStatsController,
   updateJobStatusController,
   publishJobController,
+  deleteAdminJobController,
   exportJobDataController,
 } from "../controllers/job-management.controller.js";
 
@@ -12,10 +13,12 @@ import { getJobApplicantsController } from "../controllers/job-applicants.contro
 
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import {
   validateJobQuery,
   validateJobParams,
   validateJobBody,
+  validateDeleteJobBody,
 } from "../validations/job-management.validation.js";
 
 const router = express.Router();
@@ -83,6 +86,7 @@ router.get(
  */
 router.get(
   "/export",
+  requireExportCsvPermission,
   exportJobDataController
 );
 
@@ -147,11 +151,34 @@ router.patch(
   updateJobStatusController
 );
 
+router.patch(
+  "/:jobId/status",
+  validateJobParams,
+  validateJobBody,
+  updateJobStatusController
+);
+
 router.put(
   "/:jobId",
   validateJobParams,
   validateJobBody,
   updateJobStatusController
+);
+
+/**
+ * @swagger
+ * /api/v1/admin/jobs/{jobId}/delete:
+ *   patch:
+ *     summary: Soft-delete a job post with a required admin reason
+ *     tags: [Admin Job Management]
+ *     security:
+ *       - bearerAuth: []
+ */
+router.patch(
+  "/:jobId/delete",
+  validateJobParams,
+  validateDeleteJobBody,
+  deleteAdminJobController
 );
 
 export default router;

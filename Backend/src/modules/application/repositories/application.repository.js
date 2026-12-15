@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import Application from "../models/application.model.js";
+import Application, { Status } from "../models/application.model.js";
 import { generateApplicationCode } from "../utils/applicationCode.util.js";
 import Candidate from "../../candidate/models/candidate.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
@@ -528,6 +528,57 @@ const updateApplicationStatus = async (
 };
 
 
+const SELECTED_STATUS_LIST = [
+  Status.SELECTED,
+  Status.ACCEPTED,
+  Status.OFFER_ACCEPTED,
+  Status.JOINING_PENDING,
+  Status.JOINED,
+];
+
+const REJECTED_STATUS_LIST = [
+  Status.REJECTED,
+  Status.WITHDRAWN,
+  Status.OFFER_DECLINED,
+  Status.NOT_JOINED,
+];
+
+const getJobApplicationActivityStats = async (jobIds = []) => {
+  if (!Array.isArray(jobIds) || jobIds.length === 0) return [];
+  return await Application.aggregate([
+    {
+      $match: {
+        jobId: {
+          $in: jobIds,
+        },
+      },
+    },
+    {
+      $group: {
+        _id: "$jobId",
+        totalApplications: { $sum: 1 },
+        selected: {
+          $sum: { $cond: [{ $in: ["$status", SELECTED_STATUS_LIST] }, 1, 0] },
+        },
+        rejected: {
+          $sum: { $cond: [{ $in: ["$status", REJECTED_STATUS_LIST] }, 1, 0] },
+        },
+      },
+    },
+    {
+      $project: {
+        _id: 1,
+        totalApplications: 1,
+        selected: 1,
+        rejected: 1,
+        pendingInterview: {
+          $subtract: ["$totalApplications", { $add: ["$selected", "$rejected"] }],
+        },
+      },
+    },
+  ]);
+};
+
 const countApplicationPerJobId = async (jobIds)=>{
   return await Application.aggregate([
     {
@@ -589,5 +640,6 @@ export default {
   verifyRecruiterOwnership,
 
   countApplicationPerJobId,
-  countApplicationPerInternshipId
+  countApplicationPerInternshipId,
+  getJobApplicationActivityStats,
 };

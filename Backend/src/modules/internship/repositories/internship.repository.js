@@ -11,6 +11,10 @@ import mongoose from "mongoose";
 import Application from "../../application/models/application.model.js";
 import { escapeRegex, decodeCursor } from "../utils/internship.utils.js";
 import logger from "../../../config/logger.config.js";
+import {
+  buildRecruiterStatusFilter,
+  applyRecruiterStatusFilter,
+} from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
 
 /* -------------------------------------------------------------------------- */
@@ -22,7 +26,7 @@ export const publicInternshipBaseSelect =
   "internshipId title companyId department category postedByType isManaged badge workMode location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
 
 // The owner's own views also carry the recruiter reference.
-const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views`;
+const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt rejectionReason rejectedAt`;
 
 const detailFields = `
   aboutRole
@@ -156,27 +160,18 @@ const buildRecruiterInternshipQuery = async ({
 } = {}) => {
   const query = { recruiterId };
 
-  if (status) {
-    query.status = status;
-  } else {
-    query.status = {
-      $in: [
-        INTERNSHIP_STATUS.DRAFT,
-        INTERNSHIP_STATUS.PENDING_PAYMENT,
-        INTERNSHIP_STATUS.UNDER_REVIEW,
-        INTERNSHIP_STATUS.PUBLISHED,
-        INTERNSHIP_STATUS.REJECTED,
-        INTERNSHIP_STATUS.CLOSED,
-        INTERNSHIP_STATUS.ON_HOLD,
-      ],
-    };
-  }
-
   if (workMode) {
     query.workMode = workMode;
   }
 
   await applySearch(query, search);
+
+  const statusFilter = buildRecruiterStatusFilter({
+    status,
+    deadlineField: "applicationDeadline",
+    allStatuses: Object.values(INTERNSHIP_STATUS),
+  });
+  applyRecruiterStatusFilter(query, statusFilter);
 
   return query;
 };

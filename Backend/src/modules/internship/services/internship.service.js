@@ -42,6 +42,7 @@ import {
 } from "../repositories/internship.repository.js";
 import env from "../../../config/env.config.js";
 import logger from "../../../config/logger.config.js";
+import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
 import {
   cached,
   publicListCacheKey,
@@ -59,6 +60,7 @@ const RECRUITER_SETTABLE_STATUSES = [
 const RECRUITER_EDITABLE_STATUSES = [
   INTERNSHIP_STATUS.DRAFT,
   INTERNSHIP_STATUS.REJECTED,
+  INTERNSHIP_STATUS.RECHECK,
   INTERNSHIP_STATUS.PENDING_PAYMENT,
 ];
 
@@ -410,16 +412,33 @@ export const updateInternshipService = async (
 
     const isAdminManaged = isManagedHiringRecruiter(recruiter);
 
+    if (internship.status === INTERNSHIP_STATUS.DELETED) {
+      throw new ApiError(
+        400,
+        "Deleted internships cannot be modified.",
+        CODES.NOT_EDITABLE,
+      );
+    }
 
+    const isExpiredForRecruiter =
+      internship.status === INTERNSHIP_STATUS.EXPIRED ||
+      ([
+        INTERNSHIP_STATUS.PUBLISHED,
+        INTERNSHIP_STATUS.UNDER_REVIEW,
+        INTERNSHIP_STATUS.ON_HOLD,
+        INTERNSHIP_STATUS.CLOSED,
+      ].includes(internship.status) &&
+        isDeadlinePassed(internship.applicationDeadline));
 
     if (
       !isAdminManaged &&
+      !isExpiredForRecruiter &&
       !RECRUITER_EDITABLE_STATUSES.includes(internship.status) &&
       internshipData.status !== INTERNSHIP_STATUS.CLOSED
     ) {
       throw new ApiError(
         400,
-        "Only draft or rejected internships can be modified.",
+        "Only draft, rejected or recheck internships can be modified.",
         CODES.NOT_EDITABLE,
       );
     }
@@ -446,7 +465,36 @@ export const updateInternshipService = async (
     const previousStatus = internship.status;
     internship.set(fields);
 
-    if (newStatus !== undefined) {
+    if (isExpiredForRecruiter && newStatus !== INTERNSHIP_STATUS.CLOSED) {
+      if (
+        !internship.applicationDeadline ||
+        Number.isNaN(new Date(internship.applicationDeadline).getTime()) ||
+        new Date(internship.applicationDeadline).getTime() <= Date.now()
+      ) {
+        throw new ApiError(
+          400,
+          "Please provide a future application deadline to reopen this expired internship.",
+          CODES.VALIDATION,
+        );
+      }
+
+      if (newStatus === INTERNSHIP_STATUS.DRAFT) {
+        internship.status = INTERNSHIP_STATUS.DRAFT;
+      } else if (isAdminManaged && newStatus === INTERNSHIP_STATUS.PUBLISHED) {
+        internship.status = INTERNSHIP_STATUS.PUBLISHED;
+      } else {
+        internship.status = INTERNSHIP_STATUS.UNDER_REVIEW;
+      }
+
+      internship.isActive = internship.status === INTERNSHIP_STATUS.PUBLISHED;
+      internship.publishedAt =
+        internship.status === INTERNSHIP_STATUS.PUBLISHED
+          ? internship.publishedAt || new Date()
+          : null;
+      internship.rejectionReason = "";
+      internship.rejectedAt = null;
+      internship.rejectedBy = null;
+    } else if (newStatus !== undefined) {
       internship.status = newStatus;
       if (newStatus === INTERNSHIP_STATUS.PUBLISHED) {
         internship.isActive = true;

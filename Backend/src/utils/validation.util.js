@@ -7,6 +7,82 @@ export const emptyStringToUndefined = (value) => {
   return value;
 };
 
+export const EMAIL_REGEX =
+  /^[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
+
+const MANAGED_HR_LOCAL_PART_REGEX = /^[a-z0-9_%+-]+(?:\.[a-z0-9_%+-]+)*$/;
+const DOMAIN_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+const damerauLevenshteinDistance = (a, b) => {
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
+
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + cost);
+      }
+    }
+  }
+  return dp[m][n];
+};
+
+const isMisspelledGmailLabel = (label) => {
+  if (!label || label === "gmail") return false;
+  if (label === "gmailcom") return true;
+  return label.startsWith("g") && damerauLevenshteinDistance(label, "gmail") <= 1;
+};
+
+export const normalizeEmail = (value) =>
+  typeof value === "string" ? value.trim().toLowerCase() : "";
+
+export const isValidEmailSyntax = (value) => {
+  const normalized = normalizeEmail(value);
+  if (!normalized || normalized.length > 254) return false;
+  const atIndex = normalized.indexOf("@");
+  if (atIndex <= 0 || atIndex > 64) return false;
+  return EMAIL_REGEX.test(normalized);
+};
+
+export const isValidManagedHrEmail = (value) => {
+  const normalized = normalizeEmail(value);
+  if (!normalized || normalized.length > 254) return false;
+
+  const parts = normalized.split("@");
+  if (parts.length !== 2) return false;
+
+  const [localPart, domain] = parts;
+  if (!localPart || localPart.length > 64) return false;
+  if (!MANAGED_HR_LOCAL_PART_REGEX.test(localPart)) return false;
+
+  if (!domain || domain.length > 253) return false;
+  const labels = domain.split(".");
+  if (labels.length < 2) return false;
+  if (labels.some((label) => !DOMAIN_LABEL_REGEX.test(label))) return false;
+
+  if (labels[labels.length - 1] !== "com") return false;
+  const primaryLabel = labels[labels.length - 2];
+  if (primaryLabel.length < 2 || !/^[a-z]/.test(primaryLabel)) return false;
+
+  if (labels.some((label) => label === "gmail") && domain !== "gmail.com") {
+    return false;
+  }
+  if (labels.some((label) => isMisspelledGmailLabel(label))) {
+    return false;
+  }
+
+  return true;
+};
+
 export const optionalText = (fieldName, max = 120) => z.preprocess(
   emptyStringToUndefined,
   z.string().trim().min(1, `${fieldName} cannot be empty`).max(max, `${fieldName} cannot exceed ${max} characters`).optional()

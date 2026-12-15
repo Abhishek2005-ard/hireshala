@@ -69,6 +69,12 @@ export const applicationSubmittedTemplate = ({
           ${code ? `<br /><span style="color:#6b7280;">Application ID: ${escapeHtml(code)}</span>` : ""}
         </td></tr>
       </table>`;
+  const rawFrontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  let baseFrontendUrl = rawFrontendUrl;
+  while (baseFrontendUrl.endsWith("/")) {
+    baseFrontendUrl = baseFrontendUrl.slice(0, -1);
+  }
+  const applicationsUrl = `${baseFrontendUrl}/student/applications`;
 
   return {
     subject,

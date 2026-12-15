@@ -219,9 +219,24 @@ export const enrichLaunchpadEnrollment = (enrollment) => {
   const portalTxnId = portalEntry?.reference || enrollment.enrollmentId || "—";
 
   const { portalPayments: _omitPortalPayments, ...rest } = enrollment;
+  const studentId =
+    enrollment.studentId ||
+    enrollment.candidate?.studentId ||
+    enrollment.candidate?.uniqueId ||
+    enrollment.user?.studentId ||
+    null;
 
   return {
     ...rest,
+    studentId,
+    ...(rest.candidate
+      ? {
+          candidate: {
+            ...rest.candidate,
+            studentId: rest.candidate.studentId || studentId,
+          },
+        }
+      : {}),
     totalFee,
     portalPaid,
     offlinePaid,

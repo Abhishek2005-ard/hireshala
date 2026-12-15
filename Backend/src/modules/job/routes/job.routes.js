@@ -18,11 +18,13 @@ import {
 //======================validations=======================//
 import {
   validatePublicJobQuery,
+  validateRecruiterJobQuery,
   validateJobSuggestionQuery,
   validateJobParams,
   validateUpdateJobBody,
   validateCreateJobBody,
 } from "../validations/job.validation.js";
+import { subscribeOpportunityEventsController } from "../events/opportunity.events.js";
 
 //======================permissions=======================//
 import { allowRecruiter , allowRecruiterOrAdmin } from "../permissions/job.permissions.js";
@@ -134,6 +136,7 @@ router.get("/", validatePublicJobQuery, getPublicJobsController);
  *         description: Public job filter options fetched successfully
  */
 router.get("/filters", getPublicJobFiltersController);
+router.get("/events/stream", subscribeOpportunityEventsController);
 
 /**
  * @swagger
@@ -210,7 +213,7 @@ router.get(
  *         schema:
  *           type: integer
  *           minimum: 1
- *           maximum: 50
+ *           maximum: 100
  *           default: 10
  *         description: Number of jobs per page
  *       - in: query
@@ -228,7 +231,7 @@ router.get(
  *         name: status
  *         schema:
  *           type: string
- *           enum: [DRAFT, PUBLISHED, CLOSED, EXPIRED]
+ *           enum: [PUBLISHED, ACTIVE, ACCEPTED, DRAFT, UNDER_REVIEW, ON_HOLD, CLOSED, EXPIRED, REJECTED, PENDING_PAYMENT]
  *         description: Filter by job status
  *     responses:
  *       200:
@@ -240,7 +243,7 @@ router.get(
   "/recruiterPosted",
   authMiddleware,
   allowRecruiter,
-  validatePublicJobQuery,
+  validateRecruiterJobQuery,
   getRecruiterPostedJobsController,
 );
 
