@@ -298,11 +298,11 @@ test("resume deletion recalculates completion for the same candidate", async () 
     assert.deepEqual(calls, [
       ["getProfile", "user-1"],
       ["removeResume", "user-1"],
-      ["updateProfileStatus", "user-1", 20, false],
+      ["updateProfileStatus", "user-1", 0, false],
     ]);
     assert.deepEqual(result, {
       userId: "user-1",
-      profileCompletionPercentage: 20,
+      profileCompletionPercentage: 0,
       profileCompleted: false,
     });
   } finally {
@@ -786,4 +786,40 @@ test("candidateController.getProfile sets Cache-Control: no-store and returns fu
   } finally {
     candidateService.getCandidateProfile = originalGetCandidateProfile;
   }
+});
+
+test("unfilled default experience stays incomplete until fresher or role details are saved", () => {
+  const unfilled = calculateProfileCompletion({
+    personal: {},
+    academics: {},
+    experience: {
+      workingExperience: "",
+      totalExperience: "",
+      hasInternshipExperience: false,
+      internshipExperiences: [],
+      hasFullTimeExperience: false,
+      fullTimeExperiences: [],
+    },
+    preferences: {},
+    resume: null,
+  });
+  assert.equal(unfilled.status.experience, false);
+  assert.equal(unfilled.percentage, 0);
+
+  const fresherSaved = calculateProfileCompletion({
+    personal: {},
+    academics: {},
+    experience: {
+      workingExperience: "Fresher",
+      totalExperience: "Fresher",
+      hasInternshipExperience: false,
+      internshipExperiences: [],
+      hasFullTimeExperience: false,
+      fullTimeExperiences: [],
+    },
+    preferences: {},
+    resume: null,
+  });
+  assert.equal(fresherSaved.status.experience, true);
+  assert.equal(fresherSaved.percentage, 20);
 });
