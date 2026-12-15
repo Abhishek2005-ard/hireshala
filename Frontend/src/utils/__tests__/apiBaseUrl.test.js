@@ -2,35 +2,23 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { resolveApiBaseUrl } from "../apiBaseUrl";
 
 describe("resolveApiBaseUrl", () => {
-  it("keeps localhost base URL unchanged when running on localhost", () => {
-    expect(
-      resolveApiBaseUrl("http://localhost:5000/api/v1", { hostname: "localhost" })
-    ).toBe("http://localhost:5000/api/v1");
-  });
-
-  it("rewrites cross-origin Render URL to same-origin /api/v1 on deployed domains", () => {
-    expect(
-      resolveApiBaseUrl("https://hireshala-202.onrender.com/api/v1/", {
-        hostname: "hireshala.com",
-      })
-    ).toBe("/api/v1");
-
-    expect(
-      resolveApiBaseUrl("https://hireshala-202.onrender.com/api/v1", {
-        hostname: "hireshala-preview.vercel.app",
-      })
-    ).toBe("/api/v1");
-  });
-
-  it("preserves already same-origin URLs", () => {
-    expect(resolveApiBaseUrl("/api/v1/", { hostname: "hireshala.com" })).toBe(
-      "/api/v1"
+  it("keeps localhost base URL unchanged", () => {
+    expect(resolveApiBaseUrl("http://localhost:5000/api/v1")).toBe(
+      "http://localhost:5000/api/v1"
     );
-    expect(
-      resolveApiBaseUrl("https://hireshala.com/api/v1", {
-        hostname: "hireshala.com",
-      })
-    ).toBe("https://hireshala.com/api/v1");
+  });
+
+  it("preserves same-site API subdomain URL on deployed domain (avoids nginx 405)", () => {
+    expect(resolveApiBaseUrl("https://api.hireshala.com/api/v1/")).toBe(
+      "https://api.hireshala.com/api/v1"
+    );
+    expect(resolveApiBaseUrl("https://api.hireshala.com/api/v1")).toBe(
+      "https://api.hireshala.com/api/v1"
+    );
+  });
+
+  it("preserves already relative URLs", () => {
+    expect(resolveApiBaseUrl("/api/v1/")).toBe("/api/v1");
   });
 });
 
