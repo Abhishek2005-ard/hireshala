@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import JobsTable from '../components/JobsTable';
+import { REVIEW_STATUS_TABS } from '../../../../components/admin/common/opportunityStatusTabs';
 
 const job = {
   id: 'j1',
@@ -178,5 +179,25 @@ describe('JobsTable data source', () => {
     fireEvent.change(searchInput, { target: { value: 'asha@acme.com' } });
     expect(screen.getByText('Backend Engineer')).toBeTruthy();
     expect(screen.queryByText('QA Engineer')).toBeNull();
+  });
+
+  it('filters cleanly between Under Review, Rejected, and Recheck tabs', () => {
+    const reviewJobs = [
+      { ...job, id: 'j1', job_id: 'j1', jobTitle: 'Pending Role', status: 'Under Review' },
+      { ...job, id: 'j2', job_id: 'j2', jobTitle: 'Rejected Role', status: 'Rejected' },
+      { ...job, id: 'j3', job_id: 'j3', jobTitle: 'Recheck Role', status: 'Recheck' },
+    ];
+
+    render(<JobsTable jobs={reviewJobs} statusTabs={REVIEW_STATUS_TABS} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Rejected/i }));
+    expect(screen.getByText('Rejected Role')).toBeTruthy();
+    expect(screen.queryByText('Pending Role')).toBeNull();
+    expect(screen.queryByText('Recheck Role')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Recheck/i }));
+    expect(screen.getByText('Recheck Role')).toBeTruthy();
+    expect(screen.queryByText('Pending Role')).toBeNull();
+    expect(screen.queryByText('Rejected Role')).toBeNull();
   });
 });

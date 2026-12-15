@@ -94,6 +94,23 @@ describe('loadReviewJobs', () => {
     expect(error).toBe('');
     expect(items.map((item) => item.status).sort()).toEqual(['Rejected', 'Under Review']);
   });
+
+  it('deduplicates overlapping IDs when RECHECK returns UNDER_REVIEW records', async () => {
+    getAdminJobs.mockImplementation(async ({ status }) => ({
+      success: true,
+      data: {
+        data:
+          status === 'REJECTED'
+            ? [job('r1', 'REJECTED')]
+            : [job('u1', 'UNDER_REVIEW'), job('u2', 'UNDER_REVIEW')],
+      },
+    }));
+
+    const { items, error } = await loadReviewJobs();
+
+    expect(error).toBe('');
+    expect(items.map((item) => item.id)).toEqual(['u1', 'u2', 'r1']);
+  });
 });
 
 describe('loadReviewInternships', () => {
@@ -156,6 +173,24 @@ describe('loadReviewInternships', () => {
 
     expect(error).toBe('');
     expect(items.map((item) => item.status).sort()).toEqual(['Rejected', 'Under Review']);
+  });
+
+  it('deduplicates overlapping internship IDs across status queries', async () => {
+    getAdminInternships.mockImplementation(async ({ status }) => ({
+      success: true,
+      data: {
+        data: {
+          internships:
+            status === 'REJECTED' ? [internship('ir1', 'REJECTED')] : [internship('iu1', 'UNDER_REVIEW')],
+          pagination: { totalPages: 1 },
+        },
+      },
+    }));
+
+    const { items, error } = await loadReviewInternships();
+
+    expect(error).toBe('');
+    expect(items.map((item) => item.id)).toEqual(['iu1', 'ir1']);
   });
 });
 
