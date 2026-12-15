@@ -439,7 +439,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     };
 
     payload.applicationEndDate = formData.deadline
-      ? new Date(formData.deadline).toISOString()
+      ? new Date(
+          /^\d{4}-\d{2}-\d{2}$/.test(formData.deadline)
+            ? `${formData.deadline}T23:59:59`
+            : formData.deadline
+        ).toISOString()
       : isDraft
       ? null
       : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -463,7 +467,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         toast.success("Job draft saved successfully!");
         navigate(isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs");
       } else {
-        toast.error(res.message || res.error?.message || "Failed to save draft.");
+        const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
+        toast.error(firstErr || res.message || res.error?.message || "Failed to save draft.");
       }
     } catch (err) {
       toast.error("An error occurred: " + err.message);
@@ -629,7 +634,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       setIsPlanModalOpen(false);
       setIsModalOpen(true);
     } else {
-      toast.error(res.message || res.error?.message || "Failed to submit job opportunity.");
+      const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
+      toast.error(firstErr || res.message || res.error?.message || "Failed to submit job opportunity.");
     }
     setIsSubmitting(false);
   };

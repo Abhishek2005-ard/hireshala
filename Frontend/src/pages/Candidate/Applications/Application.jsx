@@ -67,6 +67,12 @@ const formatAppRecord = (item, idx, oppMap) => {
     formatLocationStr(targetOpp?.location) ||
     "India";
 
+  const isManaged = Boolean(
+    targetOpp?.isManaged ||
+      String(targetOpp?.postedByType || "").toUpperCase() === "MANAGED_BY_HIRESHALA" ||
+      item?.applicationType === "MANAGED_HIRING"
+  );
+
   // Return formatted object
   // which ApplicationTabs can display
   return {
@@ -83,6 +89,7 @@ const formatAppRecord = (item, idx, oppMap) => {
     appliedDate: formatAppliedDate(item),
     status: item?.status?.toLowerCase() || "pending",
     type: isJob ? "job" : "internship",
+    isManaged,
     rawApplication: item,
     companyId: targetOpp?.companyId || item?.companyId,
   };
