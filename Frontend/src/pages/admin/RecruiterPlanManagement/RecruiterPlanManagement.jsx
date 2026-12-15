@@ -9,6 +9,8 @@ import PlanKpiStrip from "./components/PlanKpiStrip";
 import RecruiterPlansTable from "./components/RecruiterPlansTable";
 import ManageRecruiterPlanView from "./components/ManageRecruiterPlanView";
 import LoadErrorBanner from "../../../components/admin/common/LoadErrorBanner";
+import { AdminSearchBar } from "../../../components/admin/common";
+import { RotateCcw } from "lucide-react";
 
 const RecruiterPlanManagement = () => {
   const [recruiters, setRecruiters] = useState([]);
@@ -179,38 +181,45 @@ const RecruiterPlanManagement = () => {
   };
 
   return (
-    <div className="space-y-4 pb-12 font-['Inter',sans-serif]">
+    <div className="space-y-5 pb-12 font-['Inter',sans-serif]">
       {/* Page Header & Search / Filter Controls */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs">
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 shadow-2xs">
         <div>
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
             <span>Recruiter Management</span>
             <span>/</span>
-            <span className="text-[#0B2E7A]">Recruiter Plan Management</span>
+            <span className="text-[#005DF6]">Recruiter Plan Management</span>
             {selectedRecruiter && (
               <span className="text-slate-500">/ View &amp; Manage Plan</span>
             )}
           </div>
-          <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
+          <h1 className="text-base sm:text-lg font-semibold tracking-tight text-slate-900 mt-0.5">
             Recruiter Plan Management
           </h1>
+          <p className="text-xs text-slate-500 font-normal mt-0.5">
+            Monitor monthly free job quotas, custom overrides, and paid postings.
+          </p>
         </div>
 
         {!selectedRecruiter && (
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
+          <div className="flex flex-wrap items-center gap-2.5">
+            <AdminSearchBar
+              className="w-full sm:w-64"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onClear={() => {
+                setSearch("");
+                setDebouncedSearch("");
+                setPage(1);
+              }}
               placeholder="Search ID, name, company, email..."
-              className="w-full sm:w-56 px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:bg-white focus:border-[#0B2E7A] focus:ring-2 focus:ring-[#0B2E7A]/15 transition"
             />
 
             <select
               aria-label="Filter recruiters by plan"
               value={activeFilter}
               onChange={(e) => handleSelectFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:bg-white focus:border-[#0B2E7A] cursor-pointer"
+              className="h-9 px-3 text-xs font-medium bg-white border border-slate-200/90 rounded-xl text-slate-700 focus:outline-none focus:border-[#005DF6] focus:ring-2 focus:ring-[#005DF6]/15 cursor-pointer shadow-2xs"
             >
               <option value="All">All Recruiters</option>
               <option value="Default">Default Plan</option>
@@ -224,9 +233,10 @@ const RecruiterPlanManagement = () => {
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-800 text-[11px] font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100/70 border border-rose-200/70 text-rose-600 hover:text-rose-700 text-xs font-medium transition-colors cursor-pointer shadow-2xs"
               >
-                Clear Filter
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Clear Filter</span>
               </button>
             )}
           </div>
