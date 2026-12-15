@@ -1,6 +1,15 @@
 import jwt from "jsonwebtoken";
 import jwtConfig from "../config/jwt.config.js";
+import ROLES from "../constants/roles.constant.js";
+import {
+  ACCOUNT_DELETED_CODE,
+  RECRUITER_DELETED_MESSAGE,
+} from "../constants/access.constant.js";
 import User from "../modules/auth/models/user.model.js";
+import Recruiter from "../modules/recruiter/models/recruiter.model.js";
+import RecruiterAccessAction, {
+  ACCESS_STATUS,
+} from "../modules/admin/recruiter-management/models/recruiter-access-action.model.js";
 
 const clientsByUserId = new Map();
 
@@ -45,7 +54,11 @@ export const emitSessionRevoked = (userId, reason = "PASSWORD_CHANGED") => {
   const clients = clientsByUserId.get(key);
   if (!clients || clients.size === 0) return;
 
-  const payload = `event: session-revoked\ndata: ${JSON.stringify({ reason })}\n\n`;
+  const data =
+    reason === ACCOUNT_DELETED_CODE
+      ? { reason, message: RECRUITER_DELETED_MESSAGE }
+      : { reason };
+  const payload = `event: session-revoked\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of Array.from(clients)) {
     try {
       res.write(payload);
@@ -58,6 +71,33 @@ export const emitSessionRevoked = (userId, reason = "PASSWORD_CHANGED") => {
   if (clients.size === 0) {
     clientsByUserId.delete(key);
   }
+};
+
+const isDeletedRecruiterUser = async (userId, decodedRole) => {
+  if (decodedRole === ROLES.RECRUITER) {
+    const recruiter = await Recruiter.findOne({ userId }).select("_id").lean();
+    if (!recruiter) {
+      return true;
+    }
+    const latest = await RecruiterAccessAction.findOne({
+      recruiterId: recruiter._id,
+      resultingStatus: { $in: Object.values(ACCESS_STATUS) },
+    })
+      .sort({ createdAt: -1 })
+      .lean();
+    return latest?.resultingStatus === ACCESS_STATUS.DELETED;
+  }
+  return false;
+};
+
+const writeSseRevokedAndEnd = (res, data) => {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+  res.write(`event: session-revoked\ndata: ${JSON.stringify(data)}\n\n`);
+  return res.end();
 };
 
 /**
@@ -80,9 +120,25 @@ export const subscribeSessionEventsController = async (req, res) => {
     return res.status(401).json({ success: false, message: "Invalid token" });
   }
 
-  const user = await User.findById(decoded.id).select("_id isActive passwordChangedAt").lean();
+  const user = await User.findById(decoded.id)
+    .select("_id role isActive passwordChangedAt")
+    .lean();
   if (!user || !user.isActive) {
+    const effectiveRole = user?.role || decoded.role;
+    if (effectiveRole === ROLES.RECRUITER && (!user || (await isDeletedRecruiterUser(decoded.id, effectiveRole)))) {
+      return writeSseRevokedAndEnd(res, {
+        reason: ACCOUNT_DELETED_CODE,
+        message: RECRUITER_DELETED_MESSAGE,
+      });
+    }
     return res.status(401).json({ success: false, message: "Account unavailable" });
+  }
+
+  if (user.role === ROLES.RECRUITER && (await isDeletedRecruiterUser(user._id, user.role))) {
+    return writeSseRevokedAndEnd(res, {
+      reason: ACCOUNT_DELETED_CODE,
+      message: RECRUITER_DELETED_MESSAGE,
+    });
   }
 
   res.setHeader("Content-Type", "text/event-stream");

@@ -9,7 +9,10 @@ import Application from "../../../application/models/application.model.js";
 import Interview from "../../../interview/models/interview.model.js";
 import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/company.model.js";
 import ROLES from "../../../../constants/roles.constant.js";
+import { ACCOUNT_DELETED_CODE } from "../../../../constants/access.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { deleteRefreshToken } from "../../../../utils/refreshTokenRedis.util.js";
+import { emitSessionRevoked } from "../../../../utils/sessionEvents.util.js";
 import {
   isValidManagedHrEmail,
   normalizeEmail,
@@ -670,16 +673,26 @@ export const deleteManagedHrAccount = async (recruiterId) => {
 
   if (!recruiter) {
     // Check if it's an email or user ID
+    let deletedUser = null;
     if (String(recruiterId).includes("@")) {
-      await User.findOneAndDelete({ email: String(recruiterId).toLowerCase().trim() });
+      deletedUser = await User.findOneAndDelete({ email: String(recruiterId).toLowerCase().trim() });
     } else if (mongoose.isValidObjectId(recruiterId)) {
-      await User.findByIdAndDelete(recruiterId);
+      deletedUser = await User.findByIdAndDelete(recruiterId);
+    }
+    const targetUserId = deletedUser?._id || (mongoose.isValidObjectId(recruiterId) ? recruiterId : null);
+    if (targetUserId) {
+      await deleteRefreshToken(String(targetUserId));
+      emitSessionRevoked(String(targetUserId), ACCOUNT_DELETED_CODE);
     }
     return { id: String(recruiterId), success: true, message: "Account deleted" };
   }
 
   const userId = recruiter.userId;
   const email = (recruiter.personalEmail || "").toLowerCase().trim();
+  const revokedUserIds = new Set();
+  if (userId) {
+    revokedUserIds.add(String(userId));
+  }
 
   // Delete Recruiter record
   await Recruiter.findByIdAndDelete(recruiter._id);
@@ -689,9 +702,19 @@ export const deleteManagedHrAccount = async (recruiterId) => {
     await User.findByIdAndDelete(userId);
   }
   if (email) {
-    await User.findOneAndDelete({ email });
+    const emailUser = await User.findOneAndDelete({ email });
+    if (emailUser?._id) {
+      revokedUserIds.add(String(emailUser._id));
+    }
     // Also delete any auto-created Company
     await Company.deleteMany({ officialEmail: email });
+  }
+
+  await Promise.all(
+    Array.from(revokedUserIds).map((id) => deleteRefreshToken(id))
+  );
+  for (const id of revokedUserIds) {
+    emitSessionRevoked(id, ACCOUNT_DELETED_CODE);
   }
 
   return { id: recruiter._id.toString(), success: true, message: "Account deleted permanently" };
