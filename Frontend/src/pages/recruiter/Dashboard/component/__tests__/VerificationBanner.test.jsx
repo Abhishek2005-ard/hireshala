@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import VerificationBanner from "../VerificationBanner";
 import { recruiterProfile } from "../../../../../services/recuriter/recruiter-profile";
 
@@ -15,6 +15,7 @@ const profileResponse = (accountStatus, wrapped = false) => ({
 describe("VerificationBanner", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it("shows a green Verified badge once the admin has approved the recruiter", async () => {
@@ -113,5 +114,45 @@ describe("VerificationBanner", () => {
     expect(screen.queryByTestId("verification-banner")).toBeNull();
     await waitFor(() => expect(recruiterProfile).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId("verification-banner")).toBeNull();
+  });
+
+  it("hides Profile Verified when closed and keeps it hidden across remounts", async () => {
+    localStorage.setItem("user", JSON.stringify({ _id: "rec-1", email: "r1@example.com" }));
+    recruiterProfile.mockResolvedValue(profileResponse("approved"));
+
+    const first = render(<VerificationBanner />);
+    await screen.findByText("Profile Verified");
+
+    fireEvent.click(screen.getByRole("button", { name: /Close banner/i }));
+    expect(screen.queryByTestId("verification-banner")).toBeNull();
+
+    first.unmount();
+
+    render(<VerificationBanner />);
+    await waitFor(() => expect(recruiterProfile).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId("verification-banner")).toBeNull();
+  });
+
+  it("shows a new verification status even if an earlier status was dismissed, and isolates dismissals per user", async () => {
+    localStorage.setItem("user", JSON.stringify({ _id: "rec-1" }));
+    recruiterProfile.mockResolvedValue(profileResponse("under_review"));
+
+    const first = render(<VerificationBanner />);
+    await screen.findByText("Profile Verification Under Review");
+    fireEvent.click(screen.getByRole("button", { name: /Close banner/i }));
+    expect(screen.queryByTestId("verification-banner")).toBeNull();
+    first.unmount();
+
+    // Status upgrades to approved -> new banner should appear for the same recruiter
+    recruiterProfile.mockResolvedValue(profileResponse("approved"));
+    const second = render(<VerificationBanner />);
+    expect(await screen.findByText("Profile Verified")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Close banner/i }));
+    second.unmount();
+
+    // Switching to another recruiter shows their banner normally
+    localStorage.setItem("user", JSON.stringify({ _id: "rec-2" }));
+    render(<VerificationBanner />);
+    expect(await screen.findByText("Profile Verified")).toBeTruthy();
   });
 });

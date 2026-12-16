@@ -1,12 +1,19 @@
 import { memo } from "react";
-import { useNavigate } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
+import BannerCloseButton from "../../../recruiter/common/BannerCloseButton";
+import { useDismissedBanners } from "../../../recruiter/common/dismissedBanners";
 
-const VerificationBanner = ({ progress = 70 }) => {
-  const navigate = useNavigate();
+const MANAGED_VERIFICATION_DISMISS_KEY = "verification-banner:under_review";
+
+const VerificationBanner = () => {
+  const { dismissedKeys, dismiss } = useDismissedBanners();
+
+  if (dismissedKeys.has(MANAGED_VERIFICATION_DISMISS_KEY)) {
+    return null;
+  }
 
   return (
-    <div className="bg-amber-50/50 border border-amber-200/70 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-2xs">
+    <div className="bg-amber-50/50 border border-amber-200/70 rounded-xl p-4 flex items-start justify-between gap-4 shadow-2xs">
       {/* Left: Icon + Text Content */}
       <div className="flex items-center gap-3.5 flex-1 min-w-0">
         <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200/80">
@@ -25,6 +32,11 @@ const VerificationBanner = ({ progress = 70 }) => {
           </p>
         </div>
       </div>
+
+      <BannerCloseButton
+        onClick={() => dismiss(MANAGED_VERIFICATION_DISMISS_KEY)}
+        className="text-amber-700/60 hover:bg-amber-100/70 hover:text-amber-900"
+      />
     </div>
   );
 };
