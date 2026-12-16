@@ -47,6 +47,20 @@ class MockEventSource {
   close() {}
 }
 
+const appsPayload = (applications) => ({
+  success: true,
+  data: { data: { applications } },
+});
+
+const jobApp = (id, jobId) => ({ _id: id, applicationType: "JOB", status: "APPLIED", jobId });
+
+const triggerTabReturn = () => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+};
+
 describe("Candidate Application realtime updates", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -68,51 +82,9 @@ describe("Candidate Application realtime updates", () => {
 
   it("updates application status in real time on SSE events and visibility change without refresh", async () => {
     h.getCandidateApplications
-      .mockResolvedValueOnce({
-        success: true,
-        data: {
-          data: {
-            applications: [
-              {
-                _id: "app-1",
-                applicationType: "JOB",
-                status: "APPLIED",
-                jobId: { _id: "job-1", title: "Platform Engineer", status: "PUBLISHED" },
-              },
-            ],
-          },
-        },
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        data: {
-          data: {
-            applications: [
-              {
-                _id: "app-1",
-                applicationType: "JOB",
-                status: "APPLIED",
-                jobId: { _id: "job-1", title: "Platform Engineer", status: "REJECTED" },
-              },
-            ],
-          },
-        },
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        data: {
-          data: {
-            applications: [
-              {
-                _id: "app-1",
-                applicationType: "JOB",
-                status: "APPLIED",
-                jobId: { _id: "job-1", title: "Platform Engineer", status: "PUBLISHED" },
-              },
-            ],
-          },
-        },
-      });
+      .mockResolvedValueOnce(appsPayload([jobApp("app-1", { _id: "job-1", title: "Platform Engineer", status: "PUBLISHED" })]))
+      .mockResolvedValueOnce(appsPayload([jobApp("app-1", { _id: "job-1", title: "Platform Engineer", status: "REJECTED" })]))
+      .mockResolvedValueOnce(appsPayload([jobApp("app-1", { _id: "job-1", title: "Platform Engineer", status: "PUBLISHED" })]));
 
     render(
       <MemoryRouter>
@@ -130,14 +102,7 @@ describe("Candidate Application realtime updates", () => {
     });
 
     expect((await screen.findAllByText("Job Deleted")).length).toBeGreaterThan(0);
-
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "visible",
-    });
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    triggerTabReturn();
 
     await waitFor(() => expect(screen.queryByText("Job Deleted")).toBeNull());
     expect(screen.getAllByText("Applied").length).toBeGreaterThan(0);
@@ -145,36 +110,8 @@ describe("Candidate Application realtime updates", () => {
 
   it("keeps the original job title (never changes to Deleted Job Opening) when recruiter deletes a job", async () => {
     h.getCandidateApplications
-      .mockResolvedValueOnce({
-        success: true,
-        data: {
-          data: {
-            applications: [
-              {
-                _id: "app-rec-del",
-                applicationType: "JOB",
-                status: "APPLIED",
-                jobId: { _id: "job-rec-1", title: "Senior Frontend Engineer", status: "PUBLISHED" },
-              },
-            ],
-          },
-        },
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        data: {
-          data: {
-            applications: [
-              {
-                _id: "app-rec-del",
-                applicationType: "JOB",
-                status: "APPLIED",
-                jobId: null,
-              },
-            ],
-          },
-        },
-      });
+      .mockResolvedValueOnce(appsPayload([jobApp("app-rec-del", { _id: "job-rec-1", title: "Senior Frontend Engineer", status: "PUBLISHED" })]))
+      .mockResolvedValueOnce(appsPayload([jobApp("app-rec-del", null)]));
 
     render(
       <MemoryRouter>
@@ -183,14 +120,7 @@ describe("Candidate Application realtime updates", () => {
     );
 
     expect(await screen.findByText("Senior Frontend Engineer")).toBeDefined();
-
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "visible",
-    });
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    triggerTabReturn();
 
     expect((await screen.findAllByText("Job Deleted")).length).toBeGreaterThan(0);
     expect(screen.getByText("Senior Frontend Engineer")).toBeDefined();
