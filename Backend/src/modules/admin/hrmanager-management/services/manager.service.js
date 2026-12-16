@@ -22,6 +22,7 @@ import {
   setHrTarget as setHrTargetRepo,
   getTargetHistory as getTargetHistoryRepo,
   getHrJobPosts as getHrJobPostsRepo,
+  getManagedOpportunityById as getManagedOpportunityByIdRepo,
 } from "../repositories/manager.repository.js";
 
 const createManager = async (data) => {
@@ -192,6 +193,10 @@ const getHrJobPosts = async (hrId, options = {}) => {
   return getHrJobPostsRepo(hrId, options);
 };
 
+const getManagedOpportunityById = async (opportunityType, opportunityId, options = {}) => {
+  return getManagedOpportunityByIdRepo(opportunityType, opportunityId, options);
+};
+
 export default {
   createManager,
   getAllManagers,
@@ -206,4 +211,5 @@ export default {
   setHrTarget,
   getTargetHistory,
   getHrJobPosts,
+  getManagedOpportunityById,
 };
