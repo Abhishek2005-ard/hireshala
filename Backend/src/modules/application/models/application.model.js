@@ -74,6 +74,18 @@ const applicationSchema = new mongoose.Schema(
       default: null,
     },
 
+    jobTitle: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    companyName: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
 
     status: {
       type: String,

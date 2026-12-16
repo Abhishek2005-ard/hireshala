@@ -37,7 +37,6 @@ import {
   findInternshipById,
   saveInternship,
   deleteInternship,
-  countInternshipApplications,
   closeExpiredInternships,
 } from "../repositories/internship.repository.js";
 import env from "../../../config/env.config.js";
@@ -50,6 +49,8 @@ import {
   withLock,
 } from "../utils/internship.cache.js";
 import {
+  emitOpportunityRemoved,
+  emitOpportunityStatusChanged,
   notifyManagerOpportunityPosted,
   shouldNotifyManagerOnOpportunitySubmit,
 } from "../../job/events/opportunity.events.js";
@@ -205,6 +206,7 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
       plan: { $ne: "PREMIUM" },
       isPaid: { $ne: true },
       status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
     Internship.countDocuments({
       recruiterId: recruiter._id,
@@ -214,6 +216,7 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
       status: {
         $nin: [INTERNSHIP_STATUS.PENDING_PAYMENT, INTERNSHIP_STATUS.DRAFT],
       },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
   ]);
 
@@ -508,6 +511,9 @@ export const updateInternshipService = async (
       internship.rejectionReason = "";
       internship.rejectedAt = null;
       internship.rejectedBy = null;
+      internship.recheckReason = "";
+      internship.recheckedAt = null;
+      internship.recheckedBy = null;
     } else if (newStatus !== undefined) {
       internship.status = newStatus;
       if (newStatus === INTERNSHIP_STATUS.PUBLISHED) {
@@ -515,6 +521,19 @@ export const updateInternshipService = async (
         if (!internship.publishedAt) {
           internship.publishedAt = new Date();
         }
+        internship.rejectionReason = "";
+        internship.rejectedAt = null;
+        internship.rejectedBy = null;
+        internship.recheckReason = "";
+        internship.recheckedAt = null;
+        internship.recheckedBy = null;
+      } else if (newStatus === INTERNSHIP_STATUS.UNDER_REVIEW) {
+        internship.rejectionReason = "";
+        internship.rejectedAt = null;
+        internship.rejectedBy = null;
+        internship.recheckReason = "";
+        internship.recheckedAt = null;
+        internship.recheckedBy = null;
       } else if (newStatus === INTERNSHIP_STATUS.CLOSED) {
         internship.isActive = false;
       }
@@ -627,18 +646,47 @@ export const deleteInternshipService = async (internshipId, user) => {
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    const applications = await countInternshipApplications(internship._id);
-
-    if (applications > 0) {
-      throw new ApiError(
-        409,
-        "This internship already has applications and cannot be deleted.",
-        CODES.HAS_APPLICATIONS,
-      );
+    if (!isAdmin && internship.isDeleted && internship.deletedByRole === "RECRUITER") {
+      throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    const deleted = await deleteInternship(internshipId);
-    await recordDeletedOpportunity(internship.recruiterId);
+    const wasAlreadyDeleted =
+      internship.status === INTERNSHIP_STATUS.DELETED ||
+      internship.isDeleted === true;
+    const wasPublished = internship.status === INTERNSHIP_STATUS.PUBLISHED;
+
+    const deleted = await deleteInternship(internshipId, {
+      deletedBy: user?.id || null,
+      deletedByRole: isAdmin ? "ADMIN" : "RECRUITER",
+    });
+
+    if (!wasAlreadyDeleted) {
+      await recordDeletedOpportunity(internship.recruiterId);
+    }
+
+    if (wasPublished) {
+      try {
+        await invalidatePublicListCache();
+      } catch (cacheError) {
+        logger.warn("Failed to invalidate public internship cache after delete", {
+          internshipId,
+          message: cacheError.message,
+        });
+      }
+    }
+
+    const deletedId = String(deleted?._id || internship._id || internshipId);
+    emitOpportunityRemoved({
+      opportunityType: "INTERNSHIP",
+      id: deletedId,
+      status: INTERNSHIP_STATUS.DELETED,
+    });
+    emitOpportunityStatusChanged({
+      opportunityType: "INTERNSHIP",
+      id: deletedId,
+      status: INTERNSHIP_STATUS.DELETED,
+    });
+
     return deleted;
   } catch (error) {
     logUnexpected("Failed to delete internship", error);

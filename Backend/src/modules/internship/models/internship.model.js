@@ -270,6 +270,19 @@ const internshipSchema = new mongoose.Schema(
       default: null,
     },
 
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    deletedByRole: {
+      type: String,
+      enum: ["ADMIN", "RECRUITER", null],
+      default: null,
+      index: true,
+    },
+
     rejectionReason: {
       type: String,
       trim: true,
@@ -283,6 +296,24 @@ const internshipSchema = new mongoose.Schema(
     },
 
     rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    recheckReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+
+    recheckedAt: {
+      type: Date,
+      default: null,
+    },
+
+    recheckedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,

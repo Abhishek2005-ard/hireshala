@@ -23,11 +23,13 @@ export const getRecruiterDashboardStats = async (recruiterId) => {
     // Total jobs posted by recruiter
     Job.countDocuments({
       recruiterId,
+      deletedByRole: { $ne: "RECRUITER" },
     }),
 
     // Total internships posted by recruiter
     Internship.countDocuments({
       recruiterId,
+      deletedByRole: { $ne: "RECRUITER" },
     }),
 
     // Active jobs
@@ -43,8 +45,8 @@ export const getRecruiterDashboardStats = async (recruiterId) => {
       isActive: true,
     }),
 
-    Job.find({ recruiterId }).distinct("_id"),
-    Internship.find({ recruiterId }).distinct("_id"),
+    Job.find({ recruiterId, deletedByRole: { $ne: "RECRUITER" } }).distinct("_id"),
+    Internship.find({ recruiterId, deletedByRole: { $ne: "RECRUITER" } }).distinct("_id"),
   ]);
 
   const ownershipFilter = {
