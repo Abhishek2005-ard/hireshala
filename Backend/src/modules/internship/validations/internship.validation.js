@@ -186,8 +186,6 @@ const internshipBaseSchema = z
     status: z.enum(Object.values(INTERNSHIP_STATUS)).optional(),
     postingPlan: z.string().trim().optional(),
     plan: z.string().trim().optional(),
-    isPaid: z.boolean().optional(),
-    paymentId: z.string().trim().optional(),
   });
 // Unknown keys (companyId, recruiterId, views, isActive, plan, ...) are
 // stripped on purpose: only the fields above may come from the client.
@@ -263,12 +261,12 @@ export const createInternshipSchema = z
       // Pending_Payment → all fields required
       internshipBaseSchema.extend({
         status: z.literal(INTERNSHIP_STATUS.PENDING_PAYMENT),
-      }).passthrough(),
+      }),
 
       // Published → for premium / direct managed hiring posting
       internshipBaseSchema.extend({
         status: z.literal(INTERNSHIP_STATUS.PUBLISHED),
-      }).passthrough()
+      })
     ]),
   )
   .refine(
@@ -402,8 +400,17 @@ export const updateInternshipSchema = z
     }
     return data;
   }, z.union([
-    draftInternshipObject.partial().extend({ status: z.literal(INTERNSHIP_STATUS.DRAFT) }),
-    internshipBaseSchema.partial(),
+    draftInternshipObject
+      .partial()
+      .extend({
+        status: z.literal(INTERNSHIP_STATUS.DRAFT),
+        preferredQualification: z.string().trim().max(4000).optional(),
+      }),
+    internshipBaseSchema
+      .partial()
+      .extend({
+        preferredQualification: z.string().trim().max(4000).optional(),
+      }),
   ]))
   .refine(
     (data) => {

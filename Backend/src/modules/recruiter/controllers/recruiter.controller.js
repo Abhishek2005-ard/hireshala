@@ -129,12 +129,12 @@
    * GET /api/v1/recruiter/tickets
    */
   export const getTickets = asyncHandler(async (req, res) => {
-
+    const query = req.validatedQuery || req.query;
     const filters = {
-      search: req.query.search,
-      status: req.query.status,
-      page: req.query.page,
-      limit: req.query.limit,
+      search: query.search,
+      status: query.status,
+      page: query.page,
+      limit: query.limit,
     };
 
 

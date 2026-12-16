@@ -3,6 +3,11 @@ import candidateManagementController from "../controllers/candidate-management.c
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
 import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
+import {
+  validateCandidateStatsQuery,
+  validateCandidateStudentsQuery,
+  validateCandidateStudentsExportQuery,
+} from "../validations/candidate-management.validation.js";
 
 
 const router = Router();
@@ -98,6 +103,7 @@ const router = Router();
  */
 router.get(
   "/account-status/stats",
+  validateCandidateStatsQuery,
   candidateManagementController.getAccountStats,
 );
 
@@ -117,6 +123,7 @@ router.get(
  */
 router.get(
   "/analytics",
+  validateCandidateStatsQuery,
   candidateManagementController.getStudentAnalytics,
 );
 
@@ -310,6 +317,7 @@ router.get(
  */
 router.get(
   "/students",
+  validateCandidateStudentsQuery,
   candidateManagementController.getStudents,
 );
 
@@ -448,6 +456,7 @@ router.get(
   authMiddleware,
   adminMiddleware,
   requireExportCsvPermission,
+  validateCandidateStudentsExportQuery,
   candidateManagementController.getStudentsForExport,
 );
 

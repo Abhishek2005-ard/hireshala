@@ -10,6 +10,7 @@ import User from "../../../auth/models/user.model.js";
 import { buildExpiredStatusCondition } from "../../../../helpers/opportunityExpiry.helper.js";
 // Registers the Recruiter model: getAdminInternships populates recruiterId.
 import "../../../recruiter/models/recruiter.model.js";
+import { buildSafeRegex } from "../../../../utils/regex.util.js";
 
 /* -------------------------------------------------------------------------- */
 /*                               Escape Regex                                 */
@@ -48,11 +49,8 @@ const buildAdminInternshipQuery = async ({ search, workMode, status } = {}) => {
   /* Search                                                                   */
   /* ------------------------------------------------------------------------ */
 
-  if (search) {
-    const cleanSearch = String(search).trim();
-
-    const pattern = new RegExp(escapeRegExp(cleanSearch), "i");
-
+  const pattern = buildSafeRegex(search);
+  if (pattern) {
     /*
      * Company name ke basis par matching companies find kar rahe hain.
      */

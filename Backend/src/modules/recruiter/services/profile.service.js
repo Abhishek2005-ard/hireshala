@@ -6,6 +6,7 @@ import {
 } from "../repositories/recruiter.repository.js";
 
 import ApiError from "../../../utils/apiError.util.js";
+import { escapeRegExp } from "../../../utils/regex.util.js";
 import { buildPrefixedId } from "../../auth/utils/student-id.util.js";
 import Company, {
   COMPANY_VERIFICATION_STATUS,
@@ -117,7 +118,7 @@ export const updateRecruiterProfile = async (
       const unlistedName = profileData.companyName.trim();
       const { normalizeCompanyName } = await import("../../company/services/company.service.js");
       const norm = normalizeCompanyName(unlistedName);
-      const escaped = (norm || unlistedName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const escaped = escapeRegExp(String(norm || unlistedName).slice(0, 200));
       const nameRegex = new RegExp(`^${escaped}$`, "i");
 
       let existingComp = await Company.findOne({

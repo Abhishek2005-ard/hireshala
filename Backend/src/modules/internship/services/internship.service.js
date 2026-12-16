@@ -230,6 +230,40 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
   });
 }
 
+const ALLOWED_INTERNSHIP_CLIENT_FIELDS = [
+  "title",
+  "workMode",
+  "numberOfOpenings",
+  "internshipDuration",
+  "department",
+  "category",
+  "location",
+  "applicationDeadline",
+  "aboutRole",
+  "rolesAndResponsibilities",
+  "requirements",
+  "preferredQualification",
+  "eligibility",
+  "additionalInfo",
+  "skills",
+  "internshipType",
+  "stipend",
+  "perks",
+  "additionalPerks",
+  "contactEmail",
+  "applicationInstructions",
+  "status",
+  "postingPlan",
+  "plan",
+];
+
+const pickAllowedInternshipFields = (source = {}) =>
+  Object.fromEntries(
+    Object.entries(source).filter(
+      ([key, value]) => ALLOWED_INTERNSHIP_CLIENT_FIELDS.includes(key) && value !== undefined,
+    ),
+  );
+
 async function resolveInternshipStatus(
   internshipData,
   recruiter,
@@ -243,12 +277,9 @@ async function resolveInternshipStatus(
     : INTERNSHIP_STATUS.UNDER_REVIEW;
 
   if (isStarterPlan) {
-    if (!internshipData.isPaid) {
-      return internshipData.status === INTERNSHIP_STATUS.DRAFT
-        ? INTERNSHIP_STATUS.DRAFT
-        : INTERNSHIP_STATUS.PENDING_PAYMENT;
-    }
-    return publishedOrReview;
+    return internshipData.status === INTERNSHIP_STATUS.DRAFT
+      ? INTERNSHIP_STATUS.DRAFT
+      : INTERNSHIP_STATUS.PENDING_PAYMENT;
   }
 
   if (internshipData.status === INTERNSHIP_STATUS.DRAFT) {
@@ -295,18 +326,19 @@ export const createInternshipService = async (
     // queue — their internships go straight to PUBLISHED immediately.
     const isAdminManaged = isManagedHiringRecruiter(recruiter, user.email);
 
+    const safeInput = pickAllowedInternshipFields(internshipData);
+
     const isStarterPlan =
-      String(internshipData.postingPlan || "").toUpperCase() === "PREMIUM" ||
-      String(internshipData.plan || "").toUpperCase() === "PREMIUM";
-    const isPaid = Boolean(internshipData.isPaid);
+      String(safeInput.postingPlan || "").toUpperCase() === "PREMIUM" ||
+      String(safeInput.plan || "").toUpperCase() === "PREMIUM";
     const resolvedStatus = await resolveInternshipStatus(
-      internshipData,
+      safeInput,
       recruiter,
       isAdminManaged
     );
 
     const payload = {
-      ...internshipData,
+      ...safeInput,
       companyId: company._id,
       recruiterId: recruiter._id,
       status: resolvedStatus,
@@ -317,7 +349,8 @@ export const createInternshipService = async (
       badge: isAdminManaged ? "Managed by Hireshala" : "Posted Directly by Company",
       plan: isStarterPlan ? "PREMIUM" : "FREE",
       postingPlan: isStarterPlan ? "PREMIUM" : "FREE",
-      isPaid,
+      isPaid: false,
+      paymentId: null,
       views: 0,
       applicationCount: 0,
       isActive: resolvedStatus === INTERNSHIP_STATUS.PUBLISHED,
@@ -460,8 +493,8 @@ export const updateInternshipService = async (
       );
     }
 
-    const { status: newStatus, ...fields } = internshipData;
-    delete fields.internshipId;
+    const safeInput = pickAllowedInternshipFields(internshipData);
+    const { status: newStatus, ...fields } = safeInput;
 
     // A recruiter can only keep it as a draft or send it for review.
     // PUBLISHED, REJECTED, CLOSED and ON_HOLD are admin decisions.

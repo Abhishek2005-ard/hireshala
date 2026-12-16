@@ -5,6 +5,7 @@ import {
   uploadCSV,
 } from "../../../middlewares/upload.middleware.js";
 import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
+import { rejectNoSqlOperators } from "../../../middlewares/noSqlInjection.middleware.js";
 
 import {
   /* ---------------------------------------------------------------------- */
@@ -284,6 +285,7 @@ router.post(
   authMiddleware,
   adminMiddleware,
   uploadCSV("file"),
+  rejectNoSqlOperators,
   importCompaniesController,
 );
 
@@ -668,6 +670,7 @@ router.post(
   companyOwnerMiddleware,
   uploadRateLimiter,
   uploadSingle("logo"),
+  rejectNoSqlOperators,
   uploadCompanyLogoController,
 );
 

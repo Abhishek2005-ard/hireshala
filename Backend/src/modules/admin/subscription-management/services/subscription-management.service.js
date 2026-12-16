@@ -1,9 +1,6 @@
 import Subscription from "../models/subscription.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
-
-const escapeRegex = (string) => {
-  return string.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
-};
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 
 export const getAllSubscriptionsService = async ({
   search,
@@ -14,8 +11,8 @@ export const getAllSubscriptionsService = async ({
 }) => {
   const query = {};
 
-  if (search) {
-    const escaped = escapeRegex(search.trim());
+  const escaped = escapeSearchTerm(search);
+  if (escaped) {
     query.$or = [
       { userName: { $regex: escaped, $options: "i" } },
       { userEmail: { $regex: escaped, $options: "i" } },

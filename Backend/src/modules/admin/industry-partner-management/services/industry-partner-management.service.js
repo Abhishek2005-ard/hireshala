@@ -1,9 +1,6 @@
 import IndustryPartner from "../models/industry-partner.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
-
-const escapeRegex = (string) => {
-  return string.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
-};
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 
 export const getAllPartnersService = async ({
   search,
@@ -14,8 +11,8 @@ export const getAllPartnersService = async ({
 }) => {
   const query = {};
 
-  if (search) {
-    const escaped = escapeRegex(search.trim());
+  const escaped = escapeSearchTerm(search);
+  if (escaped) {
     query.$or = [
       { name: { $regex: escaped, $options: "i" } },
       { website: { $regex: escaped, $options: "i" } },
