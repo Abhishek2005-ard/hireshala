@@ -4,6 +4,7 @@ import helmet from "helmet";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
+import { authMiddleware } from "./middlewares/auth.middleware.js";
 import errorHandler from "./middlewares/errorHandler.middleware.js";
 import notFound from "./middlewares/notFound.middleware.js";
 import {
@@ -27,7 +28,7 @@ import companyRouter from "./modules/company/index.js";
 import companyInfoRouter from "./modules/company/routes/company-info.routes.js";
 import premiumRoutes from "./modules/premium/index.js";
 import adminRouter from "./modules/admin/admin.routes.js";
-import managerRoutes from "./modules/admin/hrmanager-management/routes/manager.routes.js";
+import managerRoutes, { allowAdminOrManager } from "./modules/admin/hrmanager-management/routes/manager.routes.js";
 
 import uploadRouter from "./modules/upload/routes/upload.routes.js";
 import internshipRoutes from "./modules/internship/index.js";
@@ -215,7 +216,7 @@ app.use("/api/v1/interviews", interviewRouter);
 app.use("/api/v1/job-events", jobEventRouter);
 
 // Admin APIs
-app.use("/api/admin/managers", managerRoutes);
+app.use("/api/admin/managers", authMiddleware, allowAdminOrManager, managerRoutes);
 app.use("/api/v1/admin", adminRouter);
 
 /* ===========================

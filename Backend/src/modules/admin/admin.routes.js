@@ -31,7 +31,7 @@ import supportManagementRouter from "./support-management/index.js";
 import interviewManagementRouter from "./interview-management/index.js";
 import industryPartnerRouter from "./industry-partner-management/index.js";
 import subscriptionManagementRouter from "./subscription-management/index.js";
-import managerRoutes from "./hrmanager-management/routes/manager.routes.js";
+import managerRoutes, { allowAdminOrManager } from "./hrmanager-management/routes/manager.routes.js";
 import premiumOpportunitiesRoutes from "./premium-opportunities/premium-opportunities.routes.js";
 import vacanciesRoutes from "./vacancies/routes/vacancies.routes.js";
 import selectedStudentsRoutes from "./selected-students/selected-students.routes.js";
@@ -205,6 +205,8 @@ router.use(["/subscriptions", "/subscription-management"],
 );
 
 router.use(["/managers", "/manager-management", "/hrmanager-management"],
+  authMiddleware,
+  allowAdminOrManager,
   managerRoutes
 );
 
