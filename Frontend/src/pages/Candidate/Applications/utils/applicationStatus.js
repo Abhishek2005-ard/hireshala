@@ -2,6 +2,12 @@
 // Status values mirror the backend enum in `application.model.js`.
 import { subscribeLiveSync } from "../../../../utils/opportunityEvents";
 
+const redBadge = (label) => ({
+  label,
+  className: "bg-[#FEF2F2] text-[#B91C1C] ring-1 ring-inset ring-[#FECACA]",
+  dotClassName: "bg-[#EF4444]",
+});
+
 const STATUS_META = {
   APPLIED: {
     label: "Applied",
@@ -73,16 +79,8 @@ const STATUS_META = {
     className: "bg-[#F1F5F9] text-[#475569] ring-1 ring-inset ring-[#CBD5E1]",
     dotClassName: "bg-[#94A3B8]",
   },
-  JOB_DELETED: {
-    label: "Job Deleted",
-    className: "bg-[#FEF2F2] text-[#B91C1C] ring-1 ring-inset ring-[#FECACA]",
-    dotClassName: "bg-[#EF4444]",
-  },
-  INTERNSHIP_DELETED: {
-    label: "Internship Deleted",
-    className: "bg-[#FEF2F2] text-[#B91C1C] ring-1 ring-inset ring-[#FECACA]",
-    dotClassName: "bg-[#EF4444]",
-  },
+  JOB_DELETED: redBadge("Job Deleted"),
+  INTERNSHIP_DELETED: redBadge("Internship Deleted"),
 };
 
 const FALLBACK_META = STATUS_META.APPLIED;

@@ -14,35 +14,19 @@ const AMBER_THEME = {
   textClass: 'text-amber-800',
 };
 
+const buildReason = (testId, heading, fallback, Icon, theme) => ({
+  testId,
+  heading,
+  fallback,
+  Icon,
+  ...theme,
+});
+
 const REASON_CONFIG = {
-  deleted: {
-    testId: 'admin-deletion-reason-banner',
-    heading: 'Deletion reason',
-    fallback: 'No deletion reason provided.',
-    Icon: Trash2,
-    ...ROSE_THEME,
-  },
-  rejected: {
-    testId: 'admin-rejection-reason-banner',
-    heading: 'Rejection comment',
-    fallback: 'No rejection reason provided.',
-    Icon: AlertCircle,
-    ...ROSE_THEME,
-  },
-  recheck: {
-    testId: 'admin-recheck-reason-banner',
-    heading: 'Recheck / Improvement comment',
-    fallback: 'No improvement comment provided.',
-    Icon: AlertCircle,
-    ...AMBER_THEME,
-  },
-  expired: {
-    testId: 'admin-expired-deadline-note',
-    heading: 'Already expired',
-    fallback: 'This post is already expired.',
-    Icon: Clock,
-    ...AMBER_THEME,
-  },
+  deleted: buildReason('admin-deletion-reason-banner', 'Deletion reason', 'No deletion reason provided.', Trash2, ROSE_THEME),
+  rejected: buildReason('admin-rejection-reason-banner', 'Rejection comment', 'No rejection reason provided.', AlertCircle, ROSE_THEME),
+  recheck: buildReason('admin-recheck-reason-banner', 'Recheck / Improvement comment', 'No improvement comment provided.', AlertCircle, AMBER_THEME),
+  expired: buildReason('admin-expired-deadline-note', 'Already expired', 'This post is already expired.', Clock, AMBER_THEME),
 };
 
 /**

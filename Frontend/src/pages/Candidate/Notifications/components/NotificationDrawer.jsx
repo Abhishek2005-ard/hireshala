@@ -34,30 +34,19 @@ function formatNotificationTime(dateStr) {
   });
 }
 
-const NOTIFICATION_TYPE_MAP = {
-  APPROVED: "approved",
-  RECHECK: "recheck",
-  REJECT: "rejected",
-  DELETE: "deleted",
-  OFFER: "offer",
-  JOB: "job",
-  APPLICATION: "opportunity",
-  OPPORTUNITY: "opportunity",
-  DOCUMENT: "document",
-  TASK: "document",
-  INFO: "document",
-  PROFILE: "profile",
-  PASSWORD: "security",
-  SECURITY: "security",
+const findMappedType = (typeStr) => {
+  const rules = [
+    [/APPROVED/, "approved"], [/RECHECK/, "recheck"], [/REJECT/, "rejected"],
+    [/DELETE/, "deleted"], [/OFFER/, "offer"], [/JOB/, "job"],
+    [/APPLICATION|OPPORTUNITY/, "opportunity"], [/DOCUMENT|TASK|INFO/, "document"],
+    [/PROFILE/, "profile"], [/PASSWORD|SECURITY/, "security"],
+  ];
+  const hit = rules.find(([pattern]) => pattern.test(typeStr));
+  return hit ? hit[1] : "opportunity";
 };
 
 function mapNotificationType(rawType) {
-  if (!rawType) return "opportunity";
-  const typeStr = String(rawType).toUpperCase();
-  const matched = Object.entries(NOTIFICATION_TYPE_MAP).find(([token]) =>
-    typeStr.includes(token)
-  );
-  return matched ? matched[1] : "opportunity";
+  return rawType ? findMappedType(String(rawType).toUpperCase()) : "opportunity";
 }
 
 function extractRawNotificationData(res) {
