@@ -40,7 +40,7 @@ export default function RecruiterTable({
                 Recruiter Name
               </th>
               <th className="px-3 py-3">
-                Unique ID
+                Recruiter ID
               </th>
               <th className="px-3 py-3">
                 Designation
