@@ -349,6 +349,7 @@ export const getQuota = asyncHandler(async (req, res) => {
         plan: { $ne: "PREMIUM" },
         isPaid: { $ne: true },
         status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+        deletedByRole: { $ne: "RECRUITER" },
       }),
       Internship.countDocuments({
         recruiterId: recruiter._id,
@@ -356,6 +357,7 @@ export const getQuota = asyncHandler(async (req, res) => {
         plan: { $ne: "PREMIUM" },
         isPaid: { $ne: true },
         status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+        deletedByRole: { $ne: "RECRUITER" },
       }),
     ]);
     usedCount =

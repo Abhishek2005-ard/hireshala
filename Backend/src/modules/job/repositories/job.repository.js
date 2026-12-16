@@ -90,8 +90,12 @@ const RecruiterJobBaseSelect = `
   isPaid
   deletionReason
   deletedAt
+  isDeleted
+  deletedByRole
   rejectionReason
   rejectedAt
+  recheckReason
+  recheckedAt
 `;
 
 const RecruiterJobDetailSelect = `
@@ -105,8 +109,12 @@ const RecruiterJobDetailSelect = `
   isPaid
   deletionReason
   deletedAt
+  isDeleted
+  deletedByRole
   rejectionReason
   rejectedAt
+  recheckReason
+  recheckedAt
 `;
 
 /* -------------------------------------------------------------------------- */
@@ -222,7 +230,9 @@ const buildRecruiterJobQuery = ({
   status,
   recruiterId,
 } = {}) => {
-  const query = {};
+  const query = {
+    deletedByRole: { $ne: "RECRUITER" },
+  };
 
   if (search) {
     query.$text = { $search: search };
@@ -581,8 +591,24 @@ export const updateJob = async (jobId, updateData) => {
 /*                              Delete Job                                     */
 /* -------------------------------------------------------------------------- */
 
-export const deleteJob = async (jobId) => {
-  return await Job.findByIdAndDelete(jobId);
+export const deleteJob = async (
+  jobId,
+  { deletedBy = null, deletedByRole = "RECRUITER" } = {},
+) => {
+  return await Job.findByIdAndUpdate(
+    jobId,
+    {
+      $set: {
+        status: JOB_STATUS.DELETED,
+        isDeleted: true,
+        deletedAt: new Date(),
+        deletedBy,
+        deletedByRole,
+        publishedAt: null,
+      },
+    },
+    { new: true },
+  );
 };
 
 /* -------------------------------------------------------------------------- */
@@ -646,6 +672,7 @@ export const findRecruiterPostedJobById = async (recruiterId, jobId) => {
     Job.findOne({
       _id: jobId,
       recruiterId: recruiterId,
+      deletedByRole: { $ne: "RECRUITER" },
     }).select(RecruiterJobDetailSelect),
   ).lean();
 };
@@ -661,6 +688,7 @@ export const getStats = async (recruiterId = null) => {
     pipeline.push({
       $match: {
         recruiterId: new mongoose.Types.ObjectId(recruiterId),
+        deletedByRole: { $ne: "RECRUITER" },
       },
     });
   }

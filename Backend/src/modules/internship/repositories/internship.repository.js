@@ -26,7 +26,7 @@ export const publicInternshipBaseSelect =
   "internshipId title companyId department category postedByType isManaged badge workMode location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
 
 // The owner's own views also carry the recruiter reference.
-const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt rejectionReason rejectedAt`;
+const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt isDeleted deletedByRole rejectionReason rejectedAt recheckReason recheckedAt`;
 
 const detailFields = `
   aboutRole
@@ -158,7 +158,10 @@ const buildRecruiterInternshipQuery = async ({
   search,
   workMode,
 } = {}) => {
-  const query = { recruiterId };
+  const query = {
+    recruiterId,
+    deletedByRole: { $ne: "RECRUITER" },
+  };
 
   if (workMode) {
     query.workMode = workMode;
@@ -388,6 +391,7 @@ export const getInternshipStats = async (recruiterId) => {
     {
       $match: {
         recruiterId: new mongoose.Types.ObjectId(recruiterId),
+        deletedByRole: { $ne: "RECRUITER" },
       },
     },
     {
@@ -410,6 +414,7 @@ export const getRecruiterInternshipById = async (recruiterId, internshipId) => {
     Internship.findOne({
       _id: internshipId,
       recruiterId,
+      deletedByRole: { $ne: "RECRUITER" },
     }).select(recruiterInternshipDetailSelect),
   ).lean();
 };
@@ -436,11 +441,29 @@ export const updateInternship = async (id, internshipData) => {
 /*                           Delete Internship                                */
 /* -------------------------------------------------------------------------- */
 
-export const deleteInternship = async (id) => {
-  const deleted = await Internship.findByIdAndDelete(id);
+export const deleteInternship = async (
+  id,
+  { deletedBy = null, deletedByRole = "RECRUITER" } = {},
+) => {
+  const deleted = await Internship.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        status: INTERNSHIP_STATUS.DELETED,
+        isDeleted: true,
+        isActive: false,
+        publishedAt: null,
+        deletedAt: new Date(),
+        deletedBy,
+        deletedByRole,
+      },
+    },
+    { new: true },
+  );
 
   if (deleted) {
-    // Remove what only made sense for this listing (saves, reports, tracking).
+    // Remove what only made sense for an active listing (saves, reports, tracking).
+    // Keep candidate Application records intact so students still see DELETED status.
     // A failed clean-up must not undo or fail the delete.
     try {
       await Promise.all([
@@ -465,7 +488,12 @@ export const countInternshipApplications = async (internshipId) => {
 /* -------------------------------------------------------------------------- */
 
 export const getRecruiterInternshipIds = async (recruiterId) => {
-  const rows = await Internship.find({ recruiterId }).select("_id").lean();
+  const rows = await Internship.find({
+    recruiterId,
+    deletedByRole: { $ne: "RECRUITER" },
+  })
+    .select("_id")
+    .lean();
 
   return rows.map((row) => row._id);
 };

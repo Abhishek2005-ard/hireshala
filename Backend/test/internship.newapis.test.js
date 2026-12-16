@@ -496,7 +496,7 @@ test("trending: each visitor counts once per internship and type", async () => {
 test("delete internship also removes its saves, reports and events", async () => {
   const id = oid(), gone = [];
   await withStubs([
-    [Internship, "findByIdAndDelete", async () => ({ _id: id })],
+    [Internship, "findByIdAndUpdate", async () => ({ _id: id, status: "DELETED", isDeleted: true })],
     [SavedInternship, "deleteMany", async (f) => gone.push(["saved", f])],
     [InternshipReport, "deleteMany", async (f) => gone.push(["report", f])],
     [InternshipEvent, "deleteMany", async (f) => gone.push(["event", f])],
@@ -506,7 +506,7 @@ test("delete internship also removes its saves, reports and events", async () =>
   });
   // clean-up failure must not fail the delete
   await withStubs([
-    [Internship, "findByIdAndDelete", async () => ({ _id: id })],
+    [Internship, "findByIdAndUpdate", async () => ({ _id: id, status: "DELETED", isDeleted: true })],
     [SavedInternship, "deleteMany", async () => { throw new Error("x"); }],
     [InternshipReport, "deleteMany", async () => ({})],
     [InternshipEvent, "deleteMany", async () => ({})],

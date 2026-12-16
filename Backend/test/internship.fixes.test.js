@@ -213,26 +213,32 @@ test("M5: recruiter count uses the same workMode filter as the list", async () =
 
 /* ---------------------------------- M6, M11 --------------------------------- */
 const patchDeleteEnv = ({ doc, apps = 0, recruiterId }) => {
-  const o = [Recruiter.findOne, Internship.findById, Application.countDocuments, Internship.findByIdAndDelete];
-  const calls = { deleted: false, recruiterLookup: false };
+  const o = [Recruiter.findOne, Recruiter.updateOne, Internship.findById, Application.countDocuments, Internship.findByIdAndUpdate];
+  const calls = { deleted: false, recruiterLookup: false, update: null };
   Recruiter.findOne = () => ({ select: async () => ((calls.recruiterLookup = true), { _id: recruiterId }) });
+  Recruiter.updateOne = async () => ({ modifiedCount: 1 });
   Internship.findById = async () => doc;
   Application.countDocuments = async () => apps;
-  Internship.findByIdAndDelete = async () => ((calls.deleted = true), doc);
-  return { calls, restore: () => ([Recruiter.findOne, Internship.findById, Application.countDocuments, Internship.findByIdAndDelete] = o) };
+  Internship.findByIdAndUpdate = async (_id, update) => ((calls.deleted = true), (calls.update = update), { ...doc, ...update.$set });
+  return { calls, restore: () => ([Recruiter.findOne, Recruiter.updateOne, Internship.findById, Application.countDocuments, Internship.findByIdAndUpdate] = o) };
 };
 
 test("M6: admin can delete without a recruiter profile", async () => {
   const { calls, restore } = patchDeleteEnv({ doc: { _id: oid(), recruiterId: oid() } });
   try { await deleteInternshipService("i", { id: "a", role: "admin" }); } finally { restore(); }
   assert.ok(calls.deleted && !calls.recruiterLookup);
+  assert.equal(calls.update.$set.deletedByRole, "ADMIN");
+  assert.equal(calls.update.$set.status, INTERNSHIP_STATUS.DELETED);
 });
 
-test("M11: listing with applications cannot be deleted (409)", async () => {
+test("M11: listing with applications is soft-deleted instead of rejected or hard-deleted", async () => {
   const rid = oid();
   const { calls, restore } = patchDeleteEnv({ doc: { _id: oid(), recruiterId: rid }, apps: 3, recruiterId: rid });
-  try { await assert.rejects(deleteInternshipService("i", { id: "u", role: "recruiter" }), (e) => e.statusCode === 409 && e.code === "INTERNSHIP_HAS_APPLICATIONS"); } finally { restore(); }
-  assert.equal(calls.deleted, false);
+  try { await deleteInternshipService("i", { id: "u", role: "recruiter" }); } finally { restore(); }
+  assert.equal(calls.deleted, true);
+  assert.equal(calls.update.$set.status, INTERNSHIP_STATUS.DELETED);
+  assert.equal(calls.update.$set.isDeleted, true);
+  assert.equal(calls.update.$set.deletedByRole, "RECRUITER");
 });
 
 test("delete: other recruiter's listing is 403, owner can delete", async () => {

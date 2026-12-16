@@ -10,7 +10,7 @@ const ALLOWED_JOB_TRANSITIONS = {
   [JOB_STATUS.UNDER_REVIEW]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD, JOB_STATUS.RECHECK],
   [JOB_STATUS.RECHECK]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW],
   [JOB_STATUS.ON_HOLD]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK],
-  [JOB_STATUS.PUBLISHED]: [JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.REJECTED],
+  [JOB_STATUS.PUBLISHED]: [JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD, JOB_STATUS.REJECTED],
   [JOB_STATUS.CLOSED]: [JOB_STATUS.PUBLISHED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.REJECTED],
   [JOB_STATUS.REJECTED]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.PUBLISHED],
   [JOB_STATUS.EXPIRED]: [
@@ -28,8 +28,10 @@ import opportunityPublishedTemplate from "../../../../templates/emails/opportuni
 import logger from "../../../../config/logger.config.js";
 import {
   emitOpportunityRemoved,
+  emitOpportunityStatusChanged,
   notifyRecruiterPostApproved,
   notifyRecruiterPostDeleted,
+  notifyRecruiterPostRecheck,
   notifyRecruiterPostRejected,
 } from "../../../job/events/opportunity.events.js";
 import {
@@ -209,6 +211,9 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     updatePayload.rejectionReason = "";
     updatePayload.rejectedAt = null;
     updatePayload.rejectedBy = null;
+    updatePayload.recheckReason = "";
+    updatePayload.recheckedAt = null;
+    updatePayload.recheckedBy = null;
   } else {
     updatePayload.publishedAt = null;
     if (
@@ -226,13 +231,23 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     updatePayload.rejectionReason = trimmedReason;
     updatePayload.rejectedAt = new Date();
     updatePayload.rejectedBy = adminUserId;
-  } else if (
-    status === JOB_STATUS.UNDER_REVIEW ||
-    status === JOB_STATUS.RECHECK
-  ) {
+    updatePayload.recheckReason = "";
+    updatePayload.recheckedAt = null;
+    updatePayload.recheckedBy = null;
+  } else if (status === JOB_STATUS.RECHECK) {
+    updatePayload.recheckReason = trimmedReason;
+    updatePayload.recheckedAt = new Date();
+    updatePayload.recheckedBy = adminUserId;
     updatePayload.rejectionReason = "";
     updatePayload.rejectedAt = null;
     updatePayload.rejectedBy = null;
+  } else if (status === JOB_STATUS.UNDER_REVIEW) {
+    updatePayload.rejectionReason = "";
+    updatePayload.rejectedAt = null;
+    updatePayload.rejectedBy = null;
+    updatePayload.recheckReason = "";
+    updatePayload.recheckedAt = null;
+    updatePayload.recheckedBy = null;
   }
 
   const updatedJob = await jobRepository.updateJob(jobId, updatePayload);
@@ -241,7 +256,7 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     throw new ApiError(500, "Failed to update job status");
   }
 
-  if (wasPublished && status !== JOB_STATUS.PUBLISHED) {
+  if ((wasPublished && status !== JOB_STATUS.PUBLISHED) || status === JOB_STATUS.REJECTED) {
     emitOpportunityRemoved({
       opportunityType: "JOB",
       id: String(updatedJob._id),
@@ -249,8 +264,22 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     });
   }
 
+  emitOpportunityStatusChanged({
+    opportunityType: "JOB",
+    id: String(updatedJob._id),
+    status,
+  });
+
   if (status === JOB_STATUS.REJECTED) {
     await notifyRecruiterPostRejected({
+      recruiterId: job.recruiterId?._id || job.recruiterId,
+      opportunityType: "JOB",
+      opportunityId: updatedJob._id,
+      title: job.title,
+      reason: trimmedReason,
+    });
+  } else if (status === JOB_STATUS.RECHECK) {
+    await notifyRecruiterPostRecheck({
       recruiterId: job.recruiterId?._id || job.recruiterId,
       opportunityType: "JOB",
       opportunityId: updatedJob._id,
@@ -324,10 +353,12 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
   const trimmedReason = String(reason || "").trim();
   const updatedJob = await jobRepository.updateJob(jobId, {
     status: JOB_STATUS.DELETED,
+    isDeleted: true,
     publishedAt: null,
     deletionReason: trimmedReason,
     deletedAt: new Date(),
     deletedBy: adminUserId,
+    deletedByRole: "ADMIN",
   });
 
   if (!updatedJob) {
@@ -335,6 +366,12 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
   }
 
   emitOpportunityRemoved({
+    opportunityType: "JOB",
+    id: String(updatedJob._id),
+    status: JOB_STATUS.DELETED,
+  });
+
+  emitOpportunityStatusChanged({
     opportunityType: "JOB",
     id: String(updatedJob._id),
     status: JOB_STATUS.DELETED,
