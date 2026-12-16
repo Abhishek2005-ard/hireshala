@@ -1,3 +1,5 @@
+import { escapeHtml, safeEmailUrl } from "../../utils/html.util.js";
+
 const opportunityPublishedTemplate = (
   opportunity = {},
   firstName = "there",
@@ -55,7 +57,11 @@ const opportunityPublishedTemplate = (
   /*                              Frontend URL                                  */
   /* -------------------------------------------------------------------------- */
 
-  const opportunityUrl = `${process.env.FRONTEND_URL || "#"}/opportunities`;
+  const rawBaseUrl = String(process.env.FRONTEND_URL || "").replace(/\/+$/, "");
+  const opportunityUrl = safeEmailUrl(
+    rawBaseUrl ? `${rawBaseUrl}/opportunities` : "",
+    "#",
+  );
 
   /* -------------------------------------------------------------------------- */
   /*                                Email                                       */
@@ -158,7 +164,7 @@ const opportunityPublishedTemplate = (
                   color: #202124;
                 "
               >
-                Hi ${firstName},
+                Hi ${escapeHtml(firstName)},
               </p>
 
 
@@ -172,7 +178,7 @@ const opportunityPublishedTemplate = (
                 "
               >
                 We've found a new
-                ${typeLabel.toLowerCase()}
+                ${escapeHtml(typeLabel.toLowerCase())}
                 opportunity that may be a good match for your profile.
               </p>
 
@@ -219,7 +225,7 @@ const opportunityPublishedTemplate = (
                         color: #294a73;
                       "
                     >
-                      ${title}
+                      ${escapeHtml(title)}
                     </div>
 
 
@@ -232,7 +238,7 @@ const opportunityPublishedTemplate = (
                         color: #4b5563;
                       "
                     >
-                      ${companyName}
+                      ${escapeHtml(companyName)}
                     </div>
 
 
@@ -244,10 +250,10 @@ const opportunityPublishedTemplate = (
                         color: #6b7280;
                       "
                     >
-                      ${locationText}
+                      ${escapeHtml(locationText)}
                       ${
                         secondaryDetails
-                          ? ` &nbsp;·&nbsp; ${secondaryDetails}`
+                          ? ` &nbsp;·&nbsp; ${escapeHtml(secondaryDetails)}`
                           : ""
                       }
                     </div>
@@ -274,7 +280,7 @@ const opportunityPublishedTemplate = (
                   >
 
                     <a
-                      href="${opportunityUrl}"
+                      href="${escapeHtml(opportunityUrl)}"
                       style="
                         display: inline-block;
                         padding: 10px 18px;

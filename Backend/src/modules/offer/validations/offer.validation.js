@@ -117,24 +117,42 @@ const sendOfferBodySchema = z.object({
   deliverEmail: z.boolean().optional(),
   
   emailSubject: optionalText("Email subject", 180),
-  emailHtml: z.string().optional(),
-  emailText: z.string().optional(),
   metadata: z.record(z.string(), z.any()).optional(),
 }).superRefine((data, ctx) => 
   {
  
-    if (data.offerType === OFFER_TYPES.JOB && !data.jobId &&
-   (!data.role || !data.department || data.compensation === undefined)) 
-   {
-    ctx.addIssue({ code: "custom", 
-      path: ["jobId"],
-       message: "jobId or complete job offer details are required" });
-  }
+    if (data.offerType === OFFER_TYPES.JOB) {
+      if (!data.jobId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["jobId"],
+          message: "jobId or complete job offer details are required",
+        });
+      }
+      if (data.internshipId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["internshipId"],
+          message: "internshipId cannot be provided for job offers",
+        });
+      }
+    }
 
-  if (data.offerType === OFFER_TYPES.INTERNSHIP && !data.internshipId && 
-    (!data.role || !data.department || data.compensation === undefined)) 
-    {
-    ctx.addIssue({ code: "custom", path: ["internshipId"], message: "internshipId or complete internship offer details are required" });
+  if (data.offerType === OFFER_TYPES.INTERNSHIP) {
+    if (!data.internshipId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["internshipId"],
+        message: "internshipId or complete internship offer details are required",
+      });
+    }
+    if (data.jobId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["jobId"],
+        message: "jobId cannot be provided for internship offers",
+      });
+    }
   }
 });
 
