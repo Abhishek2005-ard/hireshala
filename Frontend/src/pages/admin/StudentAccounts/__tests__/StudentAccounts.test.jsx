@@ -729,4 +729,53 @@ describe("StudentAccounts - Recent Login filter", () => {
     const updatedCollegeNodes = await screen.findAllByText("IIT Delhi");
     expect(updatedCollegeNodes.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("filters out mismatched birthplaceState rows returned by backend when Birthplace State is selected", async () => {
+    candidateApi.getCandidatesList.mockImplementation(async (params) => {
+      if (params?.birthplaceState === "Madhya Pradesh") {
+        return {
+          success: true,
+          data: {
+            students: [
+              {
+                _id: "mp-1",
+                name: "Riya MP",
+                email: "riya@example.com",
+                currentState: "Madhya Pradesh",
+                birthplaceState: "Madhya Pradesh",
+                collegeState: "Madhya Pradesh",
+              },
+              {
+                _id: "bihar-1",
+                name: "Kajal Bihar",
+                email: "kajal@example.com",
+                currentState: "Madhya Pradesh",
+                birthplaceState: "Bihar",
+                collegeState: "Madhya Pradesh",
+              },
+            ],
+            pagination: { total: 2, totalPages: 1 },
+          },
+        };
+      }
+      return {
+        success: true,
+        data: {
+          students: sampleStudents,
+          pagination: { total: sampleStudents.length, totalPages: 1 },
+        },
+      };
+    });
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /^Birthplace State:/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Madhya Pradesh$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Riya MP")).toBeInTheDocument();
+      expect(screen.queryByText("Kajal Bihar")).not.toBeInTheDocument();
+    });
+  });
 });
