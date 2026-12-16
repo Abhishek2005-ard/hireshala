@@ -20,6 +20,49 @@ const isValidToken = (token) => {
 };
 
 let refreshPromise = null;
+let authMePromise = null;
+
+export const ensureVerifiedAuthUser = async () => {
+  const existing = tokenStorage.getVerifiedUser();
+  if (existing && (existing.role || existing.userRole || existing.type)) {
+    return existing;
+  }
+
+  const token = tokenStorage.getToken();
+  if (!token) {
+    return null;
+  }
+
+  if (authMePromise) {
+    return authMePromise;
+  }
+
+  authMePromise = (async () => {
+    try {
+      const response = await API.get("/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+        withCredentials: true,
+        suppressErrorToast: true,
+      });
+      const user =
+        response.data?.data?.user ||
+        response.data?.data ||
+        response.data?.user ||
+        null;
+      if (user && typeof user === "object" && (user.role || user.userRole || user.type)) {
+        tokenStorage.setVerifiedUser(user);
+        return tokenStorage.getVerifiedUser();
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      authMePromise = null;
+    }
+  })();
+
+  return authMePromise;
+};
 
 /**
  * Check if token was marked as expired in previous session and show reactivation toast
@@ -215,6 +258,7 @@ export const hydrateSessionFromCookie = async ({
   retryDelaysMs = DEFAULT_HYDRATION_RETRY_DELAYS_MS,
 } = {}) => {
   if (tokenStorage.hasToken()) {
+    await ensureVerifiedAuthUser();
     return ApiResponseMessage.success({ token: tokenStorage.getToken() });
   }
   if (!hasStoredSessionHint()) {
@@ -224,7 +268,11 @@ export const hydrateSessionFromCookie = async ({
       response: { data: { code: "NO_TOKEN" } },
     });
   }
-  return refreshAccessTokenFromCookie({ retryDelaysMs });
+  const refreshed = await refreshAccessTokenFromCookie({ retryDelaysMs });
+  if (refreshed?.success) {
+    await ensureVerifiedAuthUser();
+  }
+  return refreshed;
 };
 
 /**

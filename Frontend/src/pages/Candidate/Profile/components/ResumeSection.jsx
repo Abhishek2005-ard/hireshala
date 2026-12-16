@@ -1,6 +1,7 @@
 import { FileText, Upload, ExternalLink, Link2, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import CandidateProfileSection from "./CandidateProfileSection";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 const ResumeSection = ({ profileData }) => {
   const resume = profileData?.resume;
@@ -16,10 +17,7 @@ const ResumeSection = ({ profileData }) => {
     profileData?.resumeUrl ||
     "";
 
-  const resumeUrl =
-    rawResumeUrl && typeof rawResumeUrl === "string" && rawResumeUrl.trim() && rawResumeUrl.trim() !== "#"
-      ? (/^https?:\/\//i.test(rawResumeUrl.trim()) ? rawResumeUrl.trim() : `https://${rawResumeUrl.trim()}`)
-      : null;
+  const resumeUrl = safeExternalUrl(rawResumeUrl);
 
   const hasResume = Boolean(resumeUrl || (resume && (resume.fileName || resume.url || resume.secureUrl)));
 

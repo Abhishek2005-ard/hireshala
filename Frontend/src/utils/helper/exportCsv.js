@@ -1,10 +1,28 @@
 /**
- * Escape a single CSV cell per RFC 4180.
+ * Neutralize spreadsheet formula injection while preserving legitimate values,
+ * Unicode characters, commas, quotes, and normal multiline text.
  */
-function escapeCsvCell(value) {
+export function sanitizeCsvCell(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  const raw = String(value);
+  const hasDangerousStart = /^[ \t\r\n\f\v\u00A0]*[=+\-@]|^[\t\r\n]/.test(raw);
+  let str = raw.replace(/([\r\n]+)([ \t]*[=+\-@])/g, "$1'$2");
+  if (hasDangerousStart) {
+    str = `'${str}`;
+  }
+  return str;
+}
+
+/**
+ * Escape a single CSV cell per RFC 4180 and sanitize formula prefixes.
+ */
+export function escapeCsvCell(value) {
   if (value === null || value === undefined) return '""';
-  const str = String(value);
-  const escaped = str.replace(/"/g, '""');
+  const sanitized = sanitizeCsvCell(value);
+  const escaped = sanitized.replace(/"/g, '""');
   return `"${escaped}"`;
 }
 

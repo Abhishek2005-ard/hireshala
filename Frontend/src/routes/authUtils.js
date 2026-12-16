@@ -13,15 +13,16 @@ export const isTokenValid = (token) => {
   }
 
   try {
-    const { valid } = tokenStorage.getPayload(token);
-    if (!valid) {
+    const { valid, expired, payload } = tokenStorage.getPayload(token);
+    if (!valid || expired || !payload) {
       tokenStorage.removeToken();
       return false;
     }
     return true;
   } catch (error_) {
-    console.warn("Token payload decoding failed, deferring to API interceptor:", error_?.message);
-    return true;
+    console.warn("Token payload decoding failed:", error_?.message);
+    tokenStorage.removeToken();
+    return false;
   }
 };
 
@@ -40,57 +41,28 @@ export const getRoleFromToken = (token) => {
   }
 };
 
-/**
- * Helper to extract role from stored user object
- */
-export const getRoleFromUserStorage = () => {
-  const userStr = localStorage.getItem("user");
-  if (!userStr) return null;
-  try {
-    const user = JSON.parse(userStr);
-    return user?.role || user?.userRole || user?.type || user?.userType || user?.roleName || null;
-  } catch (error_) {
-    console.warn("Failed to parse user data from localStorage:", error_?.message);
-    return null;
+const extractRoleField = (obj) => {
+  if (!obj || typeof obj !== "object") return null;
+  const rawRole = obj.role || obj.userRole || obj.type || obj.userType || obj.roleName || null;
+  if (rawRole && typeof rawRole === "object") {
+    return rawRole.name || null;
   }
+  return rawRole;
 };
 
 /**
- * Helper to check signup info as role fallback
- */
-export const getRoleFromSignupStorage = () => {
-  const recruiterInfo = localStorage.getItem("recruiter-signup-info");
-  if (recruiterInfo) {
-    try {
-      const parsed = JSON.parse(recruiterInfo);
-      if (parsed.companyName || parsed.email) return "recruiter";
-    } catch (error_) {
-      console.warn("Failed to parse recruiter signup info from localStorage:", error_?.message);
-    }
-  }
-
-  const candidateInfo = localStorage.getItem("candidate-signup-info");
-  if (candidateInfo) return "candidate";
-
-  return null;
-};
-
-/**
- * Extracts user role using token payload, localStorage user, userRole key, or signup info
+ * Extracts user role strictly from verified in-memory /auth/me state or
+ * a valid, non-expired JWT payload. Never trusts mutable localStorage keys.
  * @returns {string|null} - User role or null if not found
  */
 export const getUserRole = () => {
+  const verifiedUser = tokenStorage.getVerifiedUser();
+  const verifiedRole = extractRoleField(verifiedUser);
+  if (verifiedRole) return verifiedRole;
+
   const token = tokenStorage.getToken();
-  const tokenRole = getRoleFromToken(token);
-  if (tokenRole) return tokenRole;
-
-  const storageRole = getRoleFromUserStorage();
-  if (storageRole) return storageRole;
-
-  const keyRole = localStorage.getItem("userRole");
-  if (keyRole) return keyRole;
-
-  return getRoleFromSignupStorage();
+  if (!isTokenValid(token)) return null;
+  return getRoleFromToken(token);
 };
 
 /**
@@ -106,20 +78,13 @@ export const getRoleDashboard = (role) => {
     return "/premium-hr-recruiter/dashboard";
   }
   if (activeRole === "recruiter" || activeRole === "employer" || activeRole === "company") {
-    const portalMode = localStorage.getItem("recruiterPortalMode");
-    if (portalMode === "managed_hiring") {
+    const verifiedUser = tokenStorage.getVerifiedUser();
+    if (
+      verifiedUser?.isManagedHiring ||
+      verifiedUser?.isAdminManaged ||
+      verifiedUser?.portalMode === "managed_hiring"
+    ) {
       return "/premium-hr-recruiter/dashboard";
-    }
-    try {
-      const userStr = localStorage.getItem("user");
-      if (userStr) {
-        const u = JSON.parse(userStr);
-        if (u?.isManagedHiring || u?.isAdminManaged || u?.portalMode === "managed_hiring") {
-          return "/premium-hr-recruiter/dashboard";
-        }
-      }
-    } catch (error_) {
-      console.warn("Failed to parse user portal mode from localStorage:", error_?.message);
     }
     return "/recruiter/dashboard";
   }

@@ -11,12 +11,12 @@ import {
   Users,
 } from "lucide-react";
 import { STATUS_BADGE_CLASSES, STATUS_LABELS } from "../constants";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 const displayValue = (value) =>
   value === null || value === undefined || value === "" ? "—" : value;
 
-const formatWebsiteUrl = (website) =>
-  website.startsWith("http") ? website : `https://${website}`;
+const formatWebsiteUrl = (website) => safeExternalUrl(website) || "";
 
 function DetailField({ label, value, children, className = "" }) {
   return (
@@ -174,7 +174,7 @@ export default function CompanyDetailModal({
                     {enquiry.companyWebsite}
                   </a>
                 ) : (
-                  "—"
+                  displayValue(enquiry.companyWebsite)
                 )}
               </DetailField>
               <DetailField label="Company Address">

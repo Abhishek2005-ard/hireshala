@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import PremiumOpportunities from "../PremiumOpportunities";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const h = vi.hoisted(() => ({
   getPremiumOpportunities: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("../../../../services/admin/premiumOpportunitiesService", () => ({
 describe("PremiumOpportunities", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     h.getPremiumOpportunities.mockResolvedValue({
       success: true,
       data: {

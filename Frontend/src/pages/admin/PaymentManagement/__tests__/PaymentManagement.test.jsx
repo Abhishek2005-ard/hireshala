@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import PaymentManagement from "../PaymentManagement";
 import * as paymentApi from "../../../../services/admin/payment-management";
 import { getPresetDateRange, toIsoDateString } from "../data/paymentHelpers";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 vi.mock("../../../../services/admin/payment-management", () => ({
   getPaymentStats: vi.fn(),
@@ -84,6 +85,7 @@ const sampleAnalytics = {
 describe("Admin PaymentManagement live integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     paymentApi.getPaymentStats.mockResolvedValue({
       success: true,
       data: {

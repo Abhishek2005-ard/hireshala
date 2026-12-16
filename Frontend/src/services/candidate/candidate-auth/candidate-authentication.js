@@ -1,4 +1,5 @@
 import API from "../../../utils/api";
+import { jwtDecode } from "jwt-decode";
 import PrivateApi from "../../../utils/privateApi";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import {
@@ -221,6 +222,7 @@ async function initializeCandidateSession(
     if (provider) {
       safeSetItem("userType", provider);
     }
+    tokenStorage.setVerifiedUser(incomingUser);
     safeSetItem("user", JSON.stringify(incomingUser));
     tokenStorage.setCandidateSignupInfo(
       incomingUser.firstName || incomingUser.name?.split(" ")[0] || "",
@@ -229,6 +231,11 @@ async function initializeCandidateSession(
         "",
       incomingUser.email || fallbackEmail || "",
     );
+  } else {
+    tokenStorage.setVerifiedUser({
+      role: detectedRole || "candidate",
+      email: fallbackEmail || "",
+    });
   }
   await attachProfilePercentage(responseData);
 }
@@ -295,9 +302,16 @@ async function candidateLogin({
 
 function extractTokenEmail(token) {
   if (!token || typeof token !== "string") return "";
-  const { valid, payload } = tokenStorage.getPayload(token);
-  if (!valid || !payload?.email) return "";
-  return String(payload.email).trim().toLowerCase();
+  try {
+    // Structural JWT decode only to compare third-party Google claim email before
+    // storing a session; backend /auth/google remains authoritative for token verification.
+    if (token.split(".").length !== 3) return "";
+    const payload = jwtDecode(token);
+    if (!payload || typeof payload !== "object" || !payload.email) return "";
+    return String(payload.email).trim().toLowerCase();
+  } catch {
+    return "";
+  }
 }
 
 // no bugs

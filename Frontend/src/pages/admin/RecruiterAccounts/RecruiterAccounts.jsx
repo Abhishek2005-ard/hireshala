@@ -6,6 +6,8 @@ import RecruiterTable from './Components/RecruiterTable';
 import ViewRecruiterModal from './Components/ViewRecruiterModal';
 import RecruiterAccountDetails from './Components/RecruiterAccountDetails';
 import CommonPagination from '../../../components/admin/common/CommonPagination';
+import { exportToCsv } from '../../../utils/helper/exportCsv';
+import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
 import {
   getAdminRecruiters,
   getAdminRecruiterById,
@@ -302,6 +304,7 @@ export default function RecruiterAccountStatus() {
 
   // CSV Export handler
   const handleExportCSV = (recordsToExport) => {
+    if (!canCurrentUserExportCsv()) return;
     const list = recordsToExport || filtered;
     if (list.length === 0) {
       alert('No records to export');
@@ -327,32 +330,26 @@ export default function RecruiterAccountStatus() {
 
     const csvRows = list.map((r, i) => [
       i + 1,
-      `"${r.company}"`,
-      `"${r.name}"`,
-      `"${r.uniqueId}"`,
-      `"${r.designation}"`,
-      `"${r.email}"`,
-      `"${r.mobile}"`,
-      `"${r.location}"`,
-      `"${r.website || ''}"`,
-      `"${r.companySize}"`,
-      `"${r.headquarters || r.location}"`,
-      `"${r.accountCreationDate}"`,
-      `"${r.status}"`,
-      `"${r.lastLogin}"`,
+      r.company || '',
+      r.name || '',
+      r.uniqueId || '',
+      r.designation || '',
+      r.email || '',
+      r.mobile || '',
+      r.location || '',
+      r.website || '',
+      r.companySize || '',
+      r.headquarters || r.location || '',
+      r.accountCreationDate || '',
+      r.status || '',
+      r.lastLogin || '',
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...csvRows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `recruiter_accounts_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCsv(
+      `recruiter_accounts_${new Date().toISOString().slice(0, 10)}.csv`,
+      headers,
+      csvRows,
+    );
   };
 
   if (viewMode === 'details' && selectedRecruiter) {

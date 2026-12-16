@@ -1,3 +1,5 @@
+import { escapeCsvCell, sanitizeCsvCell } from "../../../../utils/helper/exportCsv";
+
 const DEGREE_SHORT_MAP = new Map([
   ["master of business administration (mba)", "MBA"],
   ["master of business administration", "MBA"],
@@ -385,10 +387,9 @@ const triggerBlobDownload = (blob, filename, fallbackDataUri) => {
  * releasing the temporary Blob URL immediately after triggering download.
  */
 export const downloadCsvFile = (headers, rows, filename) => {
-  const escapeCell = (val) => `"${String(val ?? "").replaceAll('"', '""')}"`;
   const csvLines = [
     headers.join(","),
-    ...rows.map((row) => row.map(escapeCell).join(",")),
+    ...rows.map((row) => row.map(escapeCsvCell).join(",")),
   ];
   const csvBody = csvLines.join("\n");
   const blob = new Blob([csvBody], { type: "text/csv;charset=utf-8;" });
@@ -501,7 +502,7 @@ export const buildXlsxBlob = (headers, rows, sheetName = "Candidates") => {
         .map((val, cIdx) => {
           const ref = `${toColumnRef(cIdx)}${rIdx + 1}`;
           const styleAttr = rIdx === 0 ? ' s="1"' : "";
-          return `<c r="${ref}" t="inlineStr"${styleAttr}><is><t>${escapeXml(val)}</t></is></c>`;
+          return `<c r="${ref}" t="inlineStr"${styleAttr}><is><t>${escapeXml(sanitizeCsvCell(val))}</t></is></c>`;
         })
         .join("");
       return `<row r="${rIdx + 1}">${cellsXml}</row>`;

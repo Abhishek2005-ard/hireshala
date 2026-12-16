@@ -43,6 +43,15 @@ const makeJwt = (payload) => {
 
 const seedRecruiterSession = (token, overrides = {}) => {
   tokenStorage.setToken(token);
+  tokenStorage.setVerifiedUser({
+    id: "rec-user-1",
+    email: "recruiter@acme.com",
+    role: overrides.role || overrides.userRole || "recruiter",
+    ...(overrides.userFields || {}),
+    ...(overrides.portalMode === "managed_hiring"
+      ? { portalMode: "managed_hiring", isManagedHiring: true }
+      : {}),
+  });
   localStorage.setItem("userRole", overrides.userRole || "recruiter");
   localStorage.setItem(
     "user",

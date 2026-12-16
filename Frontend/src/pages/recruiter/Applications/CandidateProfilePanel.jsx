@@ -13,6 +13,7 @@ import {
   Link2,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import { StatusBadge, formatOpportunityCompensation, normalizeStatus } from "../common";
 
 const formatExperienceDuration = (experience) => {
@@ -258,10 +259,7 @@ const CandidateProfilePanel = ({
     candidate.rawItem?.resumeId?.secureUrl ||
     null;
 
-  const resumeUrl =
-    rawResumeUrl && typeof rawResumeUrl === "string" && rawResumeUrl.trim() && rawResumeUrl.trim() !== "#"
-      ? (/^https?:\/\//i.test(rawResumeUrl.trim()) ? rawResumeUrl.trim() : `https://${rawResumeUrl.trim()}`)
-      : null;
+  const resumeUrl = safeExternalUrl(rawResumeUrl);
 
   const hasResume = Boolean(resumeUrl || (resume && (resume.fileName || resume.url || resume.secureUrl)));
 
