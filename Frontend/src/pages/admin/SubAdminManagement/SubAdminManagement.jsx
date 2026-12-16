@@ -7,12 +7,12 @@ import {
   AdminStatusBadge,
   CommonPagination,
   ExportButton,
-  exportToCsv,
 } from "../../../components/admin/common";
 import CreateSubAdminModal from "./components/CreateSubAdminModal";
 import { countGrantedPages } from "./subAdminModules";
 import { useSubAdmins } from "./hooks/useSubAdmins";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import { exportSubAdminsCsv } from "../../../services/admin/sub-admin.service";
 
 const TABLE_HEADERS = [
   "S.No",
@@ -135,7 +135,6 @@ export default function SubAdminManagement() {
     handleRowsPerPageChange,
     saveSubAdmin,
     retryFetch,
-    fetchAllSubAdmins,
   } = useSubAdmins();
 
   const [modalState, setModalState] = useState({
@@ -164,26 +163,30 @@ export default function SubAdminManagement() {
   const handleExportCsv = useCallback(async () => {
     if (!canCurrentUserExportCsv()) return;
     try {
-      const dataToExport = await fetchAllSubAdmins();
-      if (!dataToExport.length) {
-        toast.error("No sub admin accounts to export");
-        return;
-      }
-      const headers = ["S.No", "Name", "Email", "Role", "Granted Pages", "Status"];
-      const rows = dataToExport.map((a, idx) => [
-        idx + 1,
-        a.name || "",
-        a.email || "",
-        a.role || "",
-        countGrantedPages(a.permissions),
-        a.status || "Active",
-      ]);
-      exportToCsv("sub-admin-accounts", headers, rows);
+      const responseBlob = await exportSubAdminsCsv({
+        search: searchTerm,
+        status: statusFilter,
+      });
+      const blob =
+        responseBlob instanceof Blob
+          ? responseBlob
+          : new Blob([responseBlob], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute(
+        "download",
+        `sub-admin-accounts-${new Date().toISOString().split("T")[0]}.csv`,
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
       toast.success("Sub admin accounts exported successfully");
     } catch (err) {
       toast.error(err?.message || "Failed to export sub admin accounts");
     }
-  }, [fetchAllSubAdmins]);
+  }, [searchTerm, statusFilter]);
 
   return (
     <div className="min-h-screen space-y-5 font-['Inter',sans-serif]">

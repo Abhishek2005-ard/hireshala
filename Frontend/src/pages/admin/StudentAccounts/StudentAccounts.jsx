@@ -480,6 +480,10 @@ const StudentAccountStatus = () => {
           startDate: fromDate || undefined,
           endDate: toDate || undefined,
         });
+        if (res?.success === false) {
+          toast.error(res?.message || "Failed to export candidates");
+          return;
+        }
         const payload = res?.data?.data ?? res?.data;
         const rawExport = extractRawStudents(res, payload);
         const exportData = rawExport.length

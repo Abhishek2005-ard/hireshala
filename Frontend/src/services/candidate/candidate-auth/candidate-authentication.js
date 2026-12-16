@@ -221,6 +221,7 @@ async function initializeCandidateSession(
     if (provider) {
       safeSetItem("userType", provider);
     }
+    tokenStorage.setVerifiedUser(incomingUser);
     safeSetItem("user", JSON.stringify(incomingUser));
     tokenStorage.setCandidateSignupInfo(
       incomingUser.firstName || incomingUser.name?.split(" ")[0] || "",
@@ -229,6 +230,11 @@ async function initializeCandidateSession(
         "",
       incomingUser.email || fallbackEmail || "",
     );
+  } else {
+    tokenStorage.setVerifiedUser({
+      role: detectedRole || "candidate",
+      email: fallbackEmail || "",
+    });
   }
   await attachProfilePercentage(responseData);
 }

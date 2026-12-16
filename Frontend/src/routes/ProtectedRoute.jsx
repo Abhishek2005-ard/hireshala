@@ -1,7 +1,9 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { tokenStorage } from "../utils/helper/tokenStorage";
+import { ensureVerifiedAuthUser } from "../utils/helper/getTokenForPrivateApi";
 import { subscribeSessionRevocation } from "../utils/sessionEvents";
+import Loader from "../components/Common_ui/Loader/Loader";
 import {
   isTokenValid,
   getUserRole,
@@ -24,22 +26,16 @@ const MANAGED_RECRUITER_ROLES = new Set([
   "managed_recruiter",
 ]);
 
-const isManagedRecruiterSession = (userRole, storedUser) => {
+const isManagedRecruiterSession = (userRole, verifiedUser) => {
   const roleLower = String(userRole || "").toLowerCase();
   if (MANAGED_RECRUITER_ROLES.has(roleLower)) {
     return true;
   }
-  if (
-    typeof localStorage !== "undefined" &&
-    localStorage.getItem("recruiterPortalMode") === "managed_hiring"
-  ) {
-    return true;
-  }
   return Boolean(
-    storedUser?.isManagedHiring ||
-      storedUser?.isManagedHiringHr ||
-      storedUser?.isAdminManaged ||
-      storedUser?.portalMode === "managed_hiring"
+    verifiedUser?.isManagedHiring ||
+      verifiedUser?.isManagedHiringHr ||
+      verifiedUser?.isAdminManaged ||
+      verifiedUser?.portalMode === "managed_hiring"
   );
 };
 
@@ -63,16 +59,41 @@ export default function ProtectedRoute({
   const [, forceAuthCheck] = useReducer((count) => count + 1, 0);
   const token = tokenStorage.getToken();
   const validToken = token && isTokenValid(token) ? token : null;
+  const verifiedUser = getStoredAuthUser();
+  const [authVerificationFailed, setAuthVerificationFailed] = useState(false);
+  const isWaitingForVerification = Boolean(
+    validToken && !verifiedUser && !authVerificationFailed
+  );
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
       return undefined;
     }
     window.addEventListener("hireshala:auth-cleared", forceAuthCheck);
+    window.addEventListener("hireshala:auth-verified", forceAuthCheck);
     return () => {
       window.removeEventListener("hireshala:auth-cleared", forceAuthCheck);
+      window.removeEventListener("hireshala:auth-verified", forceAuthCheck);
     };
   }, []);
+
+  useEffect(() => {
+    if (!validToken || getStoredAuthUser()) {
+      return undefined;
+    }
+
+    let active = true;
+    void ensureVerifiedAuthUser().then((user) => {
+      if (!active) return;
+      if (!user) {
+        setAuthVerificationFailed(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [validToken]);
 
   useEffect(() => {
     if (!validToken) return undefined;
@@ -84,12 +105,21 @@ export default function ProtectedRoute({
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
-  // 2. Check token validity
+  // 2. Check token validity (structure + non-expired exp claim)
   if (!validToken) {
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
-  // 3. Optional Role-based check
+  // 2b. Wait for verified /auth/me state; fail closed if verification fails
+  if (isWaitingForVerification) {
+    return <Loader fullscreen />;
+  }
+
+  if (authVerificationFailed || !verifiedUser) {
+    return <Navigate to={redirectTo} state={{ from: location }} replace />;
+  }
+
+  // 3. Optional Role-based check (derived from verified in-memory /auth/me user)
   if (!hasRequiredRole(allowedRoles)) {
     const userRole = getUserRole();
     const targetDashboard = getRoleDashboard(userRole);
@@ -101,8 +131,7 @@ export default function ProtectedRoute({
     location.pathname === "/recruiter" || location.pathname.startsWith("/recruiter/");
   const isManagedPortalPath = isManagedHiringPortalPath(location.pathname);
   if (isStandardRecruiterPath || isManagedPortalPath) {
-    const storedUser = getStoredAuthUser();
-    const isManagedSession = isManagedRecruiterSession(getUserRole(), storedUser);
+    const isManagedSession = isManagedRecruiterSession(getUserRole(), verifiedUser);
     if (isStandardRecruiterPath && isManagedSession) {
       return <Navigate to="/premium-hr-recruiter/dashboard" replace />;
     }
@@ -111,14 +140,14 @@ export default function ProtectedRoute({
     }
   }
 
-  // 5. Sub-admins may only open the admin sections they were granted.
-  // When the stored user carries no permissions payload yet (older
-  // session), fall through and let the API enforce access; the sidebar
-  // fetches /auth/me and populates storage for subsequent navigations.
+  // 5. Sub-admins may only open mapped, explicitly granted admin sections.
+  // Missing permissions or unknown /admin/* routes fail closed.
   if (location.pathname.startsWith("/admin")) {
-    const storedUser = getStoredAuthUser();
-    if (isStoredSubAdmin(storedUser) && hasKnownPermissions(storedUser)) {
-      const grantedModuleIds = getGrantedFrontendModuleIds(storedUser);
+    if (isStoredSubAdmin(verifiedUser)) {
+      if (!hasKnownPermissions(verifiedUser)) {
+        return <Navigate to="/admin/profile" replace />;
+      }
+      const grantedModuleIds = getGrantedFrontendModuleIds(verifiedUser);
       if (!canSubAdminAccessAdminPath(grantedModuleIds, location.pathname)) {
         return <Navigate to={getFirstAllowedAdminPath(grantedModuleIds)} replace />;
       }

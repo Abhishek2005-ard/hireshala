@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { normalizeRole, isManagerRole, canCurrentUserExportCsv } from "../roleUtils";
+import { tokenStorage } from "../tokenStorage";
 
 describe("normalizeRole", () => {
   it("normalizes sub-admin variants to subadmin", () => {
@@ -35,9 +36,13 @@ describe("normalizeRole", () => {
 describe("role normalization in authUtils, admin-auth, and privateApi", () => {
   beforeEach(() => {
     localStorage.clear();
+    tokenStorage.removeToken();
+    tokenStorage.clearVerifiedUser();
     vi.restoreAllMocks();
     vi.resetModules();
     vi.doUnmock("../../privateApi");
+    vi.doUnmock("../../api");
+    vi.doUnmock("../storageHelper");
   });
 
   it("routes subadmin, sub-admin, and sub_admin to /admin/dashboard in getRoleDashboard", async () => {
@@ -51,7 +56,8 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
 
   it("matches subadmin against allowedRoles=['admin', 'sub-admin'] in hasRequiredRole", async () => {
     const { hasRequiredRole } = await import("../../../routes/authUtils");
-    localStorage.setItem("userRole", "subadmin");
+    const { tokenStorage: freshTokenStorage } = await import("../tokenStorage");
+    freshTokenStorage.setVerifiedUser({ role: "subadmin" });
     expect(hasRequiredRole(["admin", "sub-admin", "super-admin"])).toBe(true);
     expect(hasRequiredRole(["recruiter"])).toBe(false);
   });
@@ -84,6 +90,9 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
       return { ...actual, clearAuthStorage: vi.fn() };
     });
 
+    const { tokenStorage: freshTokenStorage } = await import("../tokenStorage");
+    freshTokenStorage.removeToken();
+    freshTokenStorage.clearVerifiedUser();
     localStorage.setItem("userRole", "subadmin");
     const replaceSpy = vi.fn();
     Object.defineProperty(window, "location", {
@@ -93,6 +102,7 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
 
     vi.useFakeTimers();
     const { default: PrivateApi } = await import("../../privateApi");
+    freshTokenStorage.removeToken();
     const requestInterceptor =
       PrivateApi.interceptors.request.handlers[0].fulfilled;
 
@@ -144,11 +154,12 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
 
   it("routes manager roles to /premium-job-manager and allows manager login in adminLogin", async () => {
     const { getRoleDashboard, hasRequiredRole } = await import("../../../routes/authUtils");
+    const { tokenStorage: freshTokenStorage } = await import("../tokenStorage");
     expect(getRoleDashboard("manager")).toBe("/premium-job-manager");
     expect(getRoleDashboard("hr-manager")).toBe("/premium-job-manager");
     expect(getRoleDashboard("premium-job-manager")).toBe("/premium-job-manager");
 
-    localStorage.setItem("userRole", "manager");
+    freshTokenStorage.setVerifiedUser({ role: "manager" });
     expect(hasRequiredRole(["admin", "manager"])).toBe(true);
     expect(hasRequiredRole(["admin", "sub-admin", "super-admin"])).toBe(false);
 
@@ -184,6 +195,9 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
       return { ...actual, clearAuthStorage: vi.fn() };
     });
 
+    const { tokenStorage: freshTokenStorage } = await import("../tokenStorage");
+    freshTokenStorage.removeToken();
+    freshTokenStorage.clearVerifiedUser();
     localStorage.setItem("userRole", "manager");
     const replaceSpy = vi.fn();
     Object.defineProperty(window, "location", {
@@ -193,6 +207,7 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
 
     vi.useFakeTimers();
     const { default: PrivateApi } = await import("../../privateApi");
+    freshTokenStorage.removeToken();
     const requestInterceptor =
       PrivateApi.interceptors.request.handlers[0].fulfilled;
 
@@ -211,13 +226,14 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
       hasRequiredRole,
       isTokenValid,
     } = await import("../../../routes/authUtils");
+    const { tokenStorage: freshTokenStorage } = await import("../tokenStorage");
 
     expect(isTokenValid("")).toBe(false);
     expect(isTokenValid("null")).toBe(false);
     expect(getRoleDashboard("managed_hiring_recruiter")).toBe("/premium-hr-recruiter/dashboard");
-    localStorage.setItem("recruiterPortalMode", "managed_hiring");
+    freshTokenStorage.setVerifiedUser({ role: "recruiter", portalMode: "managed_hiring" });
     expect(getRoleDashboard("recruiter")).toBe("/premium-hr-recruiter/dashboard");
-    localStorage.removeItem("recruiterPortalMode");
+    freshTokenStorage.clearVerifiedUser();
     localStorage.setItem("user", "{bad-json");
     expect(getRoleDashboard("recruiter")).toBe("/recruiter/dashboard");
     expect(getRoleDashboard("unknown")).toBeNull();
@@ -225,7 +241,7 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
     localStorage.clear();
     expect(hasRequiredRole(["admin"])).toBe(false);
     localStorage.setItem("candidate-signup-info", "1");
-    expect(getUserRole()).toBe("candidate");
+    expect(getUserRole()).toBeNull();
 
     const mockPost = vi.fn().mockResolvedValue({
       data: {
@@ -246,21 +262,19 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
     expect(localStorage.getItem("userRole")).toBeNull();
   });
 
-  it("canCurrentUserExportCsv allows admin and gates subadmin on user.canExportCsv", () => {
-    localStorage.setItem("userRole", "admin");
+  it("canCurrentUserExportCsv allows admin and gates subadmin on verified user.canExportCsv", () => {
+    tokenStorage.setVerifiedUser({ role: "admin" });
     expect(canCurrentUserExportCsv()).toBe(true);
 
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem("user", JSON.stringify({ role: "subadmin" }));
+    tokenStorage.setVerifiedUser({ role: "subadmin" });
     expect(canCurrentUserExportCsv()).toBe(false);
 
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ role: "subadmin", canExportCsv: true })
-    );
+    tokenStorage.setVerifiedUser({ role: "subadmin", canExportCsv: true });
     expect(canCurrentUserExportCsv()).toBe(true);
 
-    localStorage.setItem("user", "{bad-json");
+    tokenStorage.clearVerifiedUser();
+    localStorage.setItem("userRole", "admin");
+    localStorage.setItem("user", JSON.stringify({ role: "admin", canExportCsv: true }));
     expect(canCurrentUserExportCsv()).toBe(false);
   });
 
@@ -272,13 +286,10 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
     const { default: ExportButton } = await import(
       "../../../components/admin/common/ExportButton"
     );
+    const { tokenStorage: freshTokenStorage } = await import("../tokenStorage");
 
     const onExport = vi.fn();
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ role: "subadmin", canExportCsv: false })
-    );
+    freshTokenStorage.setVerifiedUser({ role: "subadmin", canExportCsv: false });
 
     render(
       React.createElement(ExportButton, { onClick: onExport, label: "Export CSV" })
@@ -289,10 +300,7 @@ describe("role normalization in authUtils, admin-auth, and privateApi", () => {
     expect(onExport).not.toHaveBeenCalled();
 
     cleanup();
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ role: "subadmin", canExportCsv: true })
-    );
+    freshTokenStorage.setVerifiedUser({ role: "subadmin", canExportCsv: true });
     render(
       React.createElement(ExportButton, { onClick: onExport, label: "Export CSV" })
     );

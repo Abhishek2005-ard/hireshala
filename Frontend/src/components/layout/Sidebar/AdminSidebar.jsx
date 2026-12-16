@@ -7,7 +7,7 @@ import {
   ADMIN_MANAGEMENT_GROUPS,
 } from "../../../constants/adminNavigation";
 import PrivateApi from "../../../utils/privateApi";
-import { safeSetItem } from "../../../utils/helper/storageHelper";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import {
   getGrantedFrontendModuleIds,
   getStoredAuthUser,
@@ -34,20 +34,45 @@ const AdminSidebar = ({ closeSidebar }) => {
   const [openGroupId, setOpenGroupId] = useState(() => findGroupForPath(pathname));
   const [prevPathname, setPrevPathname] = useState(pathname);
 
-  // Sub-admins only see the sidebar sections they were granted access to.
-  // Older sessions may not carry permissions yet; fetch /auth/me once and
-  // merge them into storage. Until known, stay fail-closed (show nothing).
-  const storedUser = getStoredAuthUser();
-  const isSubAdmin = isStoredSubAdmin(storedUser);
+  // Sub-admins only see the sidebar sections they were granted access to,
+  // derived exclusively from verified in-memory /auth/me state (fail-closed until verified).
+  const verifiedUser = getStoredAuthUser();
+  const isSubAdmin = isStoredSubAdmin(verifiedUser);
   const [grantedModuleIds, setGrantedModuleIds] = useState(() =>
-    isSubAdmin ? getGrantedFrontendModuleIds(storedUser) : new Set()
+    isSubAdmin && hasKnownPermissions(verifiedUser)
+      ? getGrantedFrontendModuleIds(verifiedUser)
+      : new Set()
   );
   const [accessKnown, setAccessKnown] = useState(
-    () => !isSubAdmin || hasKnownPermissions(storedUser)
+    () => Boolean(verifiedUser) && (!isSubAdmin || hasKnownPermissions(verifiedUser))
   );
 
   useEffect(() => {
-    if (!isSubAdmin || hasKnownPermissions(getStoredAuthUser())) return undefined;
+    const syncFromMemory = () => {
+      const current = getStoredAuthUser();
+      const sub = isStoredSubAdmin(current);
+      setGrantedModuleIds(
+        sub && hasKnownPermissions(current)
+          ? getGrantedFrontendModuleIds(current)
+          : new Set()
+      );
+      setAccessKnown(Boolean(current) && (!sub || hasKnownPermissions(current)));
+    };
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("hireshala:auth-verified", syncFromMemory);
+      window.addEventListener("hireshala:auth-cleared", syncFromMemory);
+    }
+
+    const current = getStoredAuthUser();
+    if (current && (!isStoredSubAdmin(current) || hasKnownPermissions(current))) {
+      return () => {
+        if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+          window.removeEventListener("hireshala:auth-verified", syncFromMemory);
+          window.removeEventListener("hireshala:auth-cleared", syncFromMemory);
+        }
+      };
+    }
 
     let cancelled = false;
     const loadAccess = async () => {
@@ -59,27 +84,37 @@ const AdminSidebar = ({ closeSidebar }) => {
           response.data?.user ||
           response.data;
         if (cancelled) return;
-        const mergedUser = {
-          ...(getStoredAuthUser() || {}),
-          ...(profileData && typeof profileData === "object" ? profileData : {}),
-        };
-        safeSetItem("user", JSON.stringify(mergedUser));
-        setGrantedModuleIds(getGrantedFrontendModuleIds(mergedUser));
+        if (profileData && typeof profileData === "object") {
+          tokenStorage.setVerifiedUser(profileData);
+          const sub = isStoredSubAdmin(profileData);
+          setGrantedModuleIds(
+            sub && hasKnownPermissions(profileData)
+              ? getGrantedFrontendModuleIds(profileData)
+              : new Set()
+          );
+          setAccessKnown(!sub || hasKnownPermissions(profileData));
+        }
       } catch {
-        // Fail closed: without a permissions payload no sections are shown.
-      } finally {
-        if (!cancelled) setAccessKnown(true);
+        // Fail closed: without a verified permissions payload no sections are shown.
+        if (!cancelled) {
+          setGrantedModuleIds(new Set());
+          setAccessKnown(false);
+        }
       }
     };
 
     void loadAccess();
     return () => {
       cancelled = true;
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("hireshala:auth-verified", syncFromMemory);
+        window.removeEventListener("hireshala:auth-cleared", syncFromMemory);
+      }
     };
   }, [isSubAdmin]);
 
   const canSeeModule = (moduleId) =>
-    !isSubAdmin || (accessKnown && grantedModuleIds.has(moduleId));
+    Boolean(verifiedUser) && (!isSubAdmin || (accessKnown && grantedModuleIds.has(moduleId)));
 
   const visibleGroups = ADMIN_MANAGEMENT_GROUPS.map((group) => ({
     ...group,

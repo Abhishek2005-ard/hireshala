@@ -18,18 +18,14 @@ import { normalizeRole } from "../../../utils/helper/roleUtils";
 import PrivateApi from "../../../utils/privateApi";
 import { safeSetItem } from "../../../utils/helper/storageHelper";
 import { listSubAdmins } from "../../../services/admin/sub-admin.service";
-import { getGrantedFrontendModuleIds } from "../../../utils/helper/subAdminAccess";
+import {
+  getGrantedFrontendModuleIds,
+  getStoredAuthUser,
+  isStoredSubAdmin,
+} from "../../../utils/helper/subAdminAccess";
 import { ADMIN_PROFILE_UPDATED_EVENT } from "../../../pages/admin/MyProfile/profileUtils";
 
-const getStoredUser = () => {
-  try {
-    const rawUser = localStorage.getItem("user");
-    const parsed = rawUser ? JSON.parse(rawUser) : null;
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
-};
+const getStoredUser = () => getStoredAuthUser();
 
 const getUserFullName = (user) => {
   const profiles = [
@@ -61,7 +57,6 @@ const getUserFullName = (user) => {
 
 const getHeaderRoleLabel = (user) => {
   const role =
-    localStorage.getItem("userRole") ||
     (typeof user?.role === "object" ? user.role?.name : user?.role) ||
     user?.userRole ||
     user?.roleName;
@@ -113,16 +108,12 @@ export default function AdminHeader({ toggleSidebar }) {
   const headerRoleLabel = getHeaderRoleLabel(storedUser);
   const displayName = profileName || "—";
   const displayEmail = storedUser?.email || "";
-  const isSubAdmin =
-    normalizeRole(localStorage.getItem("userRole")) === "subadmin";
+  const isSubAdmin = isStoredSubAdmin(storedUser);
   const canSeeHeaderLink = (moduleId) =>
-    !isSubAdmin || grantedModuleIds.has(moduleId);
+    Boolean(storedUser) && (!isSubAdmin || grantedModuleIds.has(moduleId));
 
   useEffect(() => {
-    if (
-      !storedUser?.email ||
-      normalizeRole(localStorage.getItem("userRole")) !== "subadmin"
-    ) {
+    if (!storedUser?.email || !isStoredSubAdmin(storedUser)) {
       return undefined;
     }
 
