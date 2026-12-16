@@ -22,6 +22,7 @@ import {
   extractCompanyName,
   formatLocationStr,
 } from "../../../utils/helper/detailsDataHelper";
+import { isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
 
 const formatAppliedDate = (item) => {
   const rawDate = item?.createdAt || item?.appliedAt;
@@ -33,7 +34,7 @@ const formatAppliedDate = (item) => {
 // Converts raw application data into
 // UI-friendly application objects.
 // ================================
-const formatAppRecord = (item, idx, oppMap) => {
+const formatAppRecord = (item, idx, oppMap = new Map()) => {
   const isJob =
     item?.applicationType === "JOB" ||
     Boolean(item?.jobId);
@@ -43,6 +44,9 @@ const formatAppRecord = (item, idx, oppMap) => {
     item?.jobId ||
     item?.internshipId ||
     {};
+
+  const oppObj =
+    typeof oppRef === "object" && oppRef !== null ? oppRef : {};
 
   // Extract Opportunity ID
   const oppId =
@@ -54,14 +58,22 @@ const formatAppRecord = (item, idx, oppMap) => {
   // from jobs/internships map
   const fullOpp =
     (oppId && oppMap.get(String(oppId))) ||
-    (typeof oppRef === "object" ? oppRef : {});
+    oppObj;
 
   // Merge opportunity references
   // with full opportunity details
   const targetOpp = {
-    ...oppRef,
+    ...oppObj,
     ...fullOpp,
   };
+
+  const isManaged = Boolean(
+    item?.isManaged === true ||
+      item?.applicationType === "MANAGED_HIRING" ||
+      isManagedOpportunity(targetOpp) ||
+      isManagedOpportunity(oppObj) ||
+      isManagedOpportunity(item)
+  );
 
   // Extract display data for UI
   const logo = extractLogoUrl(targetOpp, item);
@@ -107,6 +119,7 @@ const formatAppRecord = (item, idx, oppMap) => {
   // which ApplicationTabs can display
   return {
     id: item?._id || idx + 1,
+    _id: item?._id,
     logo: resolvedLogo,
     companyName: resolvedCompanyName,
     jobTitle: resolvedTitle || undefined,
@@ -118,8 +131,48 @@ const formatAppRecord = (item, idx, oppMap) => {
     opportunityId: resolvedOppId,
     opportunityStatus: targetOpp?.status || (deletedOpportunity ? "DELETED" : ""),
     type: isJob ? "job" : "internship",
+    isManaged,
+    applicationType: item?.applicationType,
     rawApplication: item,
     companyId: targetOpp?.companyId || item?.companyId,
+  };
+};
+
+const extractApplicationsList = (res) =>
+  res?.data?.data?.applications ||
+  res?.data?.applications ||
+  (Array.isArray(res?.data?.data) ? res.data.data : []);
+
+const fetchAllCandidateApplications = async () => {
+  const firstRes = await getCandidateApplications({ page: 1, limit: 100 });
+  if (!firstRes?.success) return firstRes;
+
+  const firstApps = extractApplicationsList(firstRes);
+  const payload = firstRes?.data?.data || firstRes?.data || {};
+  const totalPages = Number(payload?.pagination?.totalPages) || 1;
+  if (totalPages <= 1) return firstRes;
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      getCandidateApplications({ page: i + 2, limit: 100 })
+    )
+  );
+
+  const allApps = [...firstApps];
+  for (const pageRes of remainingPages) {
+    if (!pageRes?.success) return pageRes;
+    allApps.push(...extractApplicationsList(pageRes));
+  }
+
+  return {
+    ...firstRes,
+    data: {
+      ...firstRes.data,
+      data: {
+        ...(typeof payload === "object" && !Array.isArray(payload) ? payload : {}),
+        applications: allApps,
+      },
+    },
   };
 };
 
@@ -172,16 +225,13 @@ const Application = () => {
 
       try {
         const [resApps, resJobs, resInternships] = await Promise.all([
-          getCandidateApplications(),
+          fetchAllCandidateApplications(),
           getPublicJobs({ limit: 50 }),
           getPublicInternships({ limit: 50 }),
         ]);
         if (!isActiveRequest()) return;
 
-        const rawApps =
-          resApps?.data?.data?.applications ||
-          resApps?.data?.applications ||
-          (Array.isArray(resApps?.data?.data) ? resApps.data.data : []);
+        const rawApps = extractApplicationsList(resApps);
         const oppMap = buildOppMap(resJobs, resInternships);
 
         if (!resApps?.success) {

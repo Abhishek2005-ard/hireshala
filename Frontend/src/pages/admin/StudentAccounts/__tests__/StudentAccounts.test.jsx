@@ -729,4 +729,86 @@ describe("StudentAccounts - Recent Login filter", () => {
     const updatedCollegeNodes = await screen.findAllByText("IIT Delhi");
     expect(updatedCollegeNodes.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("filters out mismatched birthplaceState rows returned by backend when Birthplace State is selected", async () => {
+    candidateApi.getCandidatesList.mockImplementation(async (params) => {
+      if (params?.birthplaceState === "Madhya Pradesh") {
+        return {
+          success: true,
+          data: {
+            students: [
+              {
+                _id: "mp-1",
+                name: "Riya MP",
+                email: "riya@example.com",
+                currentState: "Madhya Pradesh",
+                birthplaceState: "Madhya Pradesh",
+                collegeState: "Madhya Pradesh",
+              },
+              {
+                _id: "bihar-1",
+                name: "Kajal Bihar",
+                email: "kajal@example.com",
+                currentState: "Madhya Pradesh",
+                birthplaceState: "Bihar",
+                collegeState: "Madhya Pradesh",
+              },
+            ],
+            pagination: { total: 2, totalPages: 1 },
+          },
+        };
+      }
+      return {
+        success: true,
+        data: {
+          students: sampleStudents,
+          pagination: { total: sampleStudents.length, totalPages: 1 },
+        },
+      };
+    });
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /^Birthplace State:/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Madhya Pradesh$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Riya MP")).toBeInTheDocument();
+      expect(screen.queryByText("Kajal Bihar")).not.toBeInTheDocument();
+    });
+  });
+
+  const openCandidateModalAsSubAdmin = async (actions) => {
+    localStorage.setItem("userRole", "subadmin");
+    localStorage.setItem(
+      "user",
+      JSON.stringify({
+        role: "subadmin",
+        permissions: [{ module: "student-account-status", actions }],
+      })
+    );
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole("button", { name: /View/i })[0]);
+    expect(await screen.findByText(/Candidate Profile Details/i)).toBeInTheDocument();
+  };
+
+  it("hides Edit, Delete, and Block Account buttons in CandidateViewModal for a view-only sub-admin", async () => {
+    await openCandidateModalAsSubAdmin(["view"]);
+
+    expect(screen.getAllByText("aarav@example.com").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByRole("button", { name: /^Edit$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Delete$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Block Account/i })).not.toBeInTheDocument();
+  });
+
+  it("shows Edit, Delete, and Block Account buttons in CandidateViewModal for an edit-enabled sub-admin", async () => {
+    await openCandidateModalAsSubAdmin(["view", "edit"]);
+
+    expect(screen.getByRole("button", { name: /^Edit$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Delete$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Block Account/i })).toBeInTheDocument();
+  });
 });

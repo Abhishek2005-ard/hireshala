@@ -1,9 +1,6 @@
-import { useState } from "react";
-import { Mail, Send, Server, Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { Mail, Send, Server, ShieldCheck, CheckCircle2 } from "lucide-react";
 
 const EmailDeliverabilityCard = ({ onSendTestMail }) => {
-  const [showApiKey, setShowApiKey] = useState(false);
-  const apiKey = "SG.984719283749817239487129384712938471293847";
 
   return (
     <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 md:p-7">
@@ -100,36 +97,28 @@ const EmailDeliverabilityCard = ({ onSendTestMail }) => {
             </div>
           </div>
 
-          {/* SendGrid API Key */}
+          {/* SMTP Credential Status (never exposed in client) */}
           <div className="flex items-center justify-between p-3 sm:p-[24px] min-h-[54px] sm:min-h-[73px] bg-white hover:bg-gray-50/40 transition-colors gap-2">
             <div
               className="font-inter font-medium text-[12px] sm:text-[16px] leading-[18px] sm:leading-[20px] tracking-[0.14px] text-[#45464D] shrink-0"
               style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, color: "#45464D" }}
             >
-              SendGrid API Key
+              SMTP Credentials
             </div>
-            <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <div
-                className="text-right font-mono font-normal text-[10px] sm:text-[16px] leading-[14px] sm:leading-[24px] tracking-[0.3px] sm:tracking-[1.6px] text-[#45464D] whitespace-nowrap"
+                className="text-right font-mono font-normal text-[10px] sm:text-[14px] leading-[14px] sm:leading-[20px] tracking-[0.3px] text-[#45464D] whitespace-nowrap"
                 style={{ fontFamily: "'Liberation Mono', monospace", fontWeight: 400, color: "#45464D" }}
               >
-                {showApiKey
-                  ? apiKey
-                  : "SG.••••••••••••••••••••••••••••••••••••••••"}
+                ••••••••••••••••
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowApiKey(!showApiKey)}
-                className="p-1.5 text-[#45464D] hover:text-[#0B1C30] transition-colors rounded-lg hover:bg-gray-100 cursor-pointer shrink-0 flex items-center justify-center border border-slate-200 shadow-2xs"
-                title={showApiKey ? "API Key Visible" : "API Key Hidden"}
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#DCE9FF] text-[#004395] font-inter font-semibold text-[10px] sm:text-[12px]"
+                title="SMTP secrets are managed exclusively in server environment variables and are never exposed."
               >
-                {showApiKey ? (
-                  <Eye className="text-[#45464D] w-4 h-4 sm:w-5 sm:h-5" />
-                ) : (
-                  <EyeOff className="text-[#45464D] w-4 h-4 sm:w-5 sm:h-5" />
-                )}
-              </button>
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Server Env Managed</span>
+              </span>
             </div>
           </div>
 

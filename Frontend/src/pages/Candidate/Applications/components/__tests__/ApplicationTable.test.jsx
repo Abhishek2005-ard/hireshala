@@ -120,4 +120,25 @@ describe("ApplicationTable", () => {
     expect(screen.queryByText("Job Deleted")).toBeNull();
     expect(screen.getByText("Applied")).toBeDefined();
   });
+
+  it("shows a Premium badge for managed opportunity applications", () => {
+    render(
+      <ApplicationTable
+        applications={[
+          {
+            _id: "app-prem",
+            jobTitle: "Premium Analyst",
+            companyName: "HireShala",
+            appliedDate: "15 Dec 2026",
+            status: "APPLIED",
+            type: "job",
+            isManaged: true,
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByText("Job")).toBeDefined();
+    expect(screen.getByText("Premium")).toBeDefined();
+  });
 });

@@ -28,6 +28,8 @@ export const AUTH_STORAGE_KEYS = [
   ...LEGACY_CANDIDATE_PROFILE_KEYS,
   "recruiter-unique-id",
   "recruiter-signup-info",
+  "recruiterSelectedCompany",
+  "recruiter-company",
   "candidate-signup-info",
   "pendingCandidateSignup",
   "recruiterPortalMode",
@@ -82,7 +84,7 @@ const clearStorageKeys = (keys) => {
       console.error(`Error clearing ${key}:`, err);
     }
   });
-  if (typeof window !== "undefined") {
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
     window.dispatchEvent(new Event("hireshala:auth-cleared"));
   }
 };

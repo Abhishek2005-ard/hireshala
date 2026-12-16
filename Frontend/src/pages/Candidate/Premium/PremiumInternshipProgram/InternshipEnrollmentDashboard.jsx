@@ -1,79 +1,120 @@
 import { useState, useEffect, useRef } from "react";
 import { Navigate } from "react-router-dom";
 import { Check, AlertCircle, RefreshCw } from "lucide-react";
-import apiClient from "../../../../utils/api";
-import useProgramPricing from "../../../../hooks/useProgramPricing";
+import { getInternshipProgramStatus } from "../../../../services/student/internshipProgramPayment.service";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
 import Loader from "../../../../components/Common_ui/Loader/Loader";
+
+const formatDateValue = (isoValue, monthFormat = "short") => {
+  if (!isoValue) return "—";
+  const parsed = new Date(isoValue);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: monthFormat,
+    year: "numeric",
+    timeZone: "UTC",
+  });
+};
+
+const formatProgramFee = (amount, currency = "INR", paymentStatus = "SUCCESS") => {
+  const statusText = paymentStatus === "SUCCESS" ? "Paid" : paymentStatus || "Paid";
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return statusText;
+  }
+  const symbol = currency === "INR" ? "₹" : `${currency} `;
+  return `${symbol}${numericAmount.toLocaleString("en-IN")} · ${statusText}`;
+};
+
+const getStatusTone = (statusCode, isExpired) => {
+  const normalized = String(statusCode || "").toUpperCase();
+  if (normalized === "SELECTED" || normalized === "COMPLETED") {
+    return {
+      pill: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      dot: "bg-emerald-600",
+      text: "text-emerald-700",
+    };
+  }
+  if (normalized === "ONGOING" || normalized === "RUNNING") {
+    return {
+      pill: "bg-blue-50 text-blue-700 border-blue-200",
+      dot: "bg-blue-600",
+      text: "text-blue-700",
+    };
+  }
+  if (normalized === "REFUND") {
+    return {
+      pill: "bg-rose-50 text-rose-700 border-rose-200",
+      dot: "bg-rose-600",
+      text: "text-rose-700",
+    };
+  }
+  if (isExpired) {
+    return {
+      pill: "bg-amber-50 text-amber-800 border-amber-200",
+      dot: "bg-amber-600",
+      text: "text-amber-800",
+    };
+  }
+  return {
+    pill: "bg-[#FFF7ED] text-[#EA580C] border-[#FFEDD5]",
+    dot: "bg-[#EA580C]",
+    text: "text-[#EA580C]",
+  };
+};
+
+const mapStatusToEnrollment = (data) => {
+  const commitmentDays =
+    Number.isFinite(Number(data?.commitmentDays)) && Number(data.commitmentDays) > 0
+      ? Number(data.commitmentDays)
+      : 0;
+  const daysPassed = Math.max(0, Number(data?.daysPassed) || 0);
+  const remainingDays = Math.max(0, Number(data?.remainingDays) || 0);
+
+  return {
+    enrollmentId: data?.enrollmentId || "—",
+    programName: data?.programName || "Premium Internship Program",
+    role: data?.selectedRole || "—",
+    candidateType: data?.selectedCandidateType || "—",
+    fee: formatProgramFee(data?.amount, data?.currency, data?.paymentStatus),
+    statusCode: data?.status || "PENDING",
+    status: data?.statusLabel || data?.status || "Waiting List",
+    enrollmentDate: formatDateValue(data?.enrollmentDate, "short"),
+    deadline: formatDateValue(data?.selectionDeadline, "long"),
+    shortDeadline: formatDateValue(data?.selectionDeadline, "short"),
+    commitmentPeriod: commitmentDays > 0 ? `${commitmentDays} Days` : "—",
+    commitmentDays,
+    remainingDays,
+    daysPassed,
+    totalDays: commitmentDays,
+    isExpired: Boolean(data?.isExpired),
+  };
+};
 
 const getVerificationErrorMessage = (err) => {
   const status = err?.response?.status;
   if (status === 401) {
     return "Your session could not be verified. Please sign in again or retry verification.";
   }
+  if (status === 403) {
+    return "You do not have permission to access this enrollment status.";
+  }
   if (status === 404) {
     return "Your candidate profile could not be found right now. Please retry verification.";
   }
-  if (status === 503) {
+  if (status === 500 || status === 503) {
     return "Enrollment verification is temporarily unavailable. Please try again shortly.";
   }
   return "Could not verify your enrollment status. Please check your connection and try again.";
 };
 
 export default function InternshipEnrollmentDashboard() {
-  const { internshipProgram } = useProgramPricing();
   const { profile, isLoading: isProfileLoading } = useCandidateProfile();
 
-  const storedEnrollment = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("internshipEnrollment") || "null");
-    } catch {
-      return null;
-    }
-  })();
-
-  const [enrollment, setEnrollment] = useState(() => {
-    const defaultEnrollDate = storedEnrollment?.enrollmentDate || "19 Nov 2026";
-    const defaultDeadline = storedEnrollment?.deadline || "19 December 2026";
-    const defaultShortDeadline = storedEnrollment?.shortDeadline || "19 Dec 2026";
-    const defaultFee =
-      storedEnrollment?.fee ||
-      (internshipProgram?.price
-        ? `₹${Number(internshipProgram.price).toLocaleString("en-IN")} · Paid`
-        : "₹10,000 · Paid");
-
-    const resolvedProgramName =
-      storedEnrollment?.programName &&
-      storedEnrollment.programName !== "Internship Program"
-        ? storedEnrollment.programName
-        : "Premium Internship Program";
-
-    return {
-      enrollmentId: storedEnrollment?.enrollmentId || "HS-INT-2026-0001",
-      programName: resolvedProgramName,
-      role: storedEnrollment?.role || "Software Development Intern",
-      fee: defaultFee,
-      status: storedEnrollment?.status || "Waiting List",
-      enrollmentDate: defaultEnrollDate,
-      deadline: defaultDeadline,
-      shortDeadline: defaultShortDeadline,
-      commitmentPeriod: "30 Days",
-      remainingDays: storedEnrollment?.remainingDays ?? 26,
-      daysPassed: storedEnrollment?.daysPassed ?? 4,
-      totalDays: 30,
-    };
-  });
-
-  const [isEnrolled, setIsEnrolled] = useState(() => {
-    try {
-      return localStorage.getItem("internshipProgramEnrolled") === "true";
-    } catch {
-      return false;
-    }
-  });
-  const [isVerifyingEnrollment, setIsVerifyingEnrollment] = useState(
-    () => !isEnrolled
-  );
+  const [enrollment, setEnrollment] = useState(null);
+  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [isVerifyingEnrollment, setIsVerifyingEnrollment] = useState(true);
   const [isRetrying, setIsRetrying] = useState(false);
   const [verificationError, setVerificationError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
@@ -92,17 +133,17 @@ export default function InternshipEnrollmentDashboard() {
     setRetryCount((prev) => prev + 1);
   };
 
-  // Fetch live enrollment/quote if available
+  // Fetch authoritative enrollment status from backend
   useEffect(() => {
     let isMounted = true;
     isVerificationInFlightRef.current = true;
 
-    apiClient
-      .get("/premium/internship-program/payment/quote")
+    getInternshipProgramStatus()
       .then((res) => {
         if (!isMounted) return;
         const data = res?.data?.data;
-        if (data?.alreadyPaid === true) {
+        if (data?.enrolled === true) {
+          setEnrollment(mapStatusToEnrollment(data));
           setIsEnrolled(true);
           setVerificationError("");
           try {
@@ -110,11 +151,8 @@ export default function InternshipEnrollmentDashboard() {
           } catch {
             // Ignore storage errors
           }
-          setEnrollment((prev) => ({
-            ...prev,
-            fee: data.amount ? `₹${Number(data.amount).toLocaleString("en-IN")} · Paid` : prev.fee,
-          }));
-        } else if (data?.alreadyPaid === false) {
+        } else if (data?.enrolled === false) {
+          setEnrollment(null);
           setIsEnrolled(false);
           setVerificationError("");
           try {
@@ -185,14 +223,18 @@ export default function InternshipEnrollmentDashboard() {
   }
 
   // If not enrolled, do not show enrollment dashboard — redirect to program page
-  if (!isEnrolled) {
-    return <Navigate to="/student/go-premium/internship-program" replace />;
+  if (!isEnrolled || !enrollment) {
+    return <Navigate to="/student/internship-program" replace />;
   }
 
-  const progressPercentage = Math.min(
-    100,
-    Math.max(0, Math.round((enrollment.daysPassed / enrollment.totalDays) * 100))
-  );
+  const progressPercentage =
+    enrollment.totalDays > 0
+      ? Math.min(
+          100,
+          Math.max(0, Math.round((enrollment.daysPassed / enrollment.totalDays) * 100))
+        )
+      : 0;
+  const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);
 
   return (
     <div className="w-full min-h-full bg-[#F8FAFD] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 font-['Inter',sans-serif]">
@@ -207,7 +249,7 @@ export default function InternshipEnrollmentDashboard() {
           <span className="text-xs sm:text-sm font-semibold text-slate-600">
             Student ID: {isProfileLoading
               ? "Loading..."
-              : profile.studentId || "Unavailable"}
+              : profile?.studentId || "Unavailable"}
           </span>
         </div>
 
@@ -260,8 +302,10 @@ export default function InternshipEnrollmentDashboard() {
             <h3 className="text-base sm:text-lg font-bold text-slate-900">
               Selection Status
             </h3>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1 text-xs font-semibold text-[#EA580C] border border-[#FFEDD5]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#EA580C]" />
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border ${statusTone.pill}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${statusTone.dot}`} />
               {enrollment.status}
             </span>
           </div>
@@ -386,7 +430,7 @@ export default function InternshipEnrollmentDashboard() {
               <span className="text-xs font-medium text-slate-400">
                 Current Status
               </span>
-              <p className="mt-1 text-sm font-bold text-[#EA580C]">
+              <p className={`mt-1 text-sm font-bold ${statusTone.text}`}>
                 {enrollment.status}
               </p>
             </div>
@@ -394,17 +438,21 @@ export default function InternshipEnrollmentDashboard() {
         </div>
 
         {/* ========================================================
-            CARD 3: 30-DAY SELECTION ASSURANCE
+            CARD 3: SELECTION ASSURANCE
         ======================================================== */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
           <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-2">
-            30-Day Selection Assurance
+            {enrollment.commitmentDays > 0
+              ? `${enrollment.commitmentDays}-Day Selection Assurance`
+              : "Selection Assurance"}
           </h3>
           <p className="text-xs sm:text-sm leading-relaxed text-slate-500 font-normal">
-            Hireshala will support your internship selection within 30 days of
-            enrollment. If you are not selected within this period, a 100%
-            refund of the program service charge applies, subject to
-            applicable program terms.
+            Hireshala will support your internship selection{" "}
+            {enrollment.commitmentDays > 0
+              ? `within ${enrollment.commitmentDays} days of enrollment`
+              : "within the commitment period"}
+            . If you are not selected within this period, a 100% refund of the
+            program service charge applies, subject to applicable program terms.
           </p>
         </div>
       </div>

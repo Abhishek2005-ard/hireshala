@@ -90,7 +90,14 @@ const ApplicationTable = ({ applications = [] }) => {
                     </div>
                   </td>
                   <td className="px-4 py-4 font-hanken text-xs font-medium text-[#475569]">
-                    {isInternship ? "Internship" : "Job"}
+                    <div className="inline-flex items-center gap-1.5">
+                      <span>{isInternship ? "Internship" : "Job"}</span>
+                      {application?.isManaged && (
+                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                          Premium
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-4 font-hanken text-xs font-medium text-[#475569]">
                     {application?.appliedDate || "Recently"}

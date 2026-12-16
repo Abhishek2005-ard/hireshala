@@ -276,6 +276,46 @@ export const resolveTotalExperience = (s = {}) =>
   s.totalExperience ||
   "0-1 yrs";
 
+const cleanStateText = (val) => {
+  if (val === undefined || val === null) return "";
+  const trimmed = String(val).trim();
+  return trimmed && trimmed.toUpperCase() !== "N/A" ? trimmed : "";
+};
+
+export const resolveBirthplaceState = (s = {}) => {
+  const permanentState = cleanStateText(s.personal?.permanentAddress?.address?.state);
+  if (permanentState) return permanentState;
+
+  const projected = cleanStateText(s.birthplaceState);
+  if (projected) return projected;
+
+  if (s.personal?.permanentAddress?.sameAsCurrent) {
+    return (
+      cleanStateText(s.currentState) ||
+      cleanStateText(s.personal?.currentAddress?.state) ||
+      cleanStateText(s.state) ||
+      "N/A"
+    );
+  }
+
+  return "N/A";
+};
+
+export const matchesStudentStateFilters = (student = {}, filters = {}) => {
+  const checks = [
+    [filters.currentState, student?.currentState],
+    [filters.birthplaceState, student?.birthplaceState],
+    [filters.collegeState, student?.collegeState],
+  ];
+  return checks.every(([expected, actual]) => {
+    const cleanExpected = cleanStateText(expected);
+    if (!cleanExpected || cleanExpected.toLowerCase() === "all states") return true;
+    const cleanActual = cleanStateText(actual);
+    if (!cleanActual) return false;
+    return cleanActual.toLowerCase() === cleanExpected.toLowerCase();
+  });
+};
+
 export const normalizeCandidateRecord = (s, idx, currentPage = 1, pageSize = 10) => ({
   id: s._id || s.candidateId || idx + 1,
   _id: s._id || s.candidateId,
@@ -290,7 +330,7 @@ export const normalizeCandidateRecord = (s, idx, currentPage = 1, pageSize = 10)
   passingYear: s.passingYear || "N/A",
   currentState: s.currentState || s.state || "N/A",
   currentCity: s.currentCity || s.city || "N/A",
-  birthplaceState: s.birthplaceState || s.birthplace || "N/A",
+  birthplaceState: resolveBirthplaceState(s),
   collegeState: s.collegeState || s.collegeLocation || "N/A",
   tenthPercentage: normalizePercentage(s.tenthPercentage),
   twelfthPercentage: normalizePercentage(s.twelfthPercentage),

@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
 import LogoAvatar from "./LogoAvatar";
-import { isManagedOpportunity } from "../../../../../utils/helper/opportunityFormatter";
+import { isJobOpportunity, isManagedOpportunity } from "../../../../../utils/helper/opportunityFormatter";
 
 export default function InternshipCard({ item, active = false, onClick }) {
   if (!item) {
@@ -8,6 +8,9 @@ export default function InternshipCard({ item, active = false, onClick }) {
   }
 
   const isManaged = isManagedOpportunity(item);
+  const termText = isJobOpportunity(item)
+    ? item.experience || item.duration
+    : item.duration || item.experience;
 
   return (
     <button
@@ -66,9 +69,9 @@ export default function InternshipCard({ item, active = false, onClick }) {
             </span>
           </div>
 
-          {(item.duration || item.experience) && (
+          {termText && (
             <span className="text-[10px] text-gray-500 font-medium">
-              {item.duration || item.experience}
+              {termText}
             </span>
           )}
         </div>

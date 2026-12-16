@@ -219,8 +219,16 @@ export default function StudentPortalRoute() {
               element={<Navigate to="../internship-program/enrolled" replace />}
             />
             <Route
+              path="premium/internship-program/apply"
+              element={<Navigate to="../internship-program/enrolled" replace />}
+            />
+            <Route
               path="corporate-launchpad"
               element={<CorporateLaunchpad />}
+            />
+            <Route
+              path="premium/corporate-launchpad/apply"
+              element={<Navigate to="/student/corporate-launchpad" replace />}
             />
 
             <Route
@@ -369,7 +377,7 @@ export default function StudentPortalRoute() {
               path="placeholder"
               element={<PlaceholderBlankPage pageName="placeholder" />}
             />
-            <Route path="*" element={<Navigate to="dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/student/dashboard" replace />} />
           </Route>
         </Route>
       </Routes>

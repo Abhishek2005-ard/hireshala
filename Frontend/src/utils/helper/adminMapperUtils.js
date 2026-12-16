@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Small helpers shared by the admin pages that map backend records to what the UI reads
  * (Posted Jobs, Posted Internships and Recruiter Accounts).
  */
@@ -29,25 +29,16 @@ export const lookup = (map, key) => (Object.hasOwn(map, key) ? map[key] : null);
 export const formatOpenings = (item) => item?.openings ?? item?.numberOfOpenings ?? "-";
 
 /**
- * Resolve an opportunity's Paid / Free post type from mapped or raw fields.
- */
-export const resolvePostType = (item) =>
-  item?.postType ||
-  (item?.isPaid || String(item?.plan || "").toUpperCase() === "PREMIUM" ? "Paid" : "Free");
-
-/**
  * Build the shared CSV column header list for admin job and internship tables.
  */
 export const buildOpportunityCsvHeaders = ({
   profileHeader,
   compensationHeader,
   includePostType = false,
-  postTypePosition = "afterLocation",
 }) => [
   "S.NO",
   profileHeader,
   "UNIQUE ID",
-  ...(includePostType && postTypePosition === "afterId" ? ["POST TYPE"] : []),
   "COMPANY",
   "RECRUITER NAME",
   "RECRUITER ID",
@@ -57,7 +48,7 @@ export const buildOpportunityCsvHeaders = ({
   "NO. OF OPENINGS",
   "WORK MODE",
   "LOCATION",
-  ...(includePostType && postTypePosition !== "afterId" ? ["POST TYPE"] : []),
+  ...(includePostType ? ["POST TYPE"] : []),
   "DATE POSTED",
   "STATUS",
   "TOTAL APPLICATIONS",
@@ -76,14 +67,11 @@ export const buildOpportunityTableColumns = ({
   idKey = includeJobId ? "jobId" : "internshipId",
   compensationLabel,
   includePostType = false,
-  postTypePosition = "afterLocation",
 }) => {
-  const postTypeSpec = "postType|Post Type|text-center min-w-[90px] whitespace-nowrap";
   const specs = [
     "sno|S.No|text-center w-[50px]",
     `profile|${profileLabel}|text-left min-w-[200px] whitespace-nowrap`,
     ...(idLabel ? [`${idKey}|${idLabel}|text-left min-w-[130px] whitespace-nowrap`] : []),
-    ...(includePostType && postTypePosition === "afterId" ? [postTypeSpec] : []),
     "recruiterName|Recruiter Name|text-left min-w-[140px] whitespace-nowrap",
     "recruiterId|Recruiter ID|text-left min-w-[140px] whitespace-nowrap",
     "companyName|Company Name|text-left min-w-[150px] whitespace-nowrap",
@@ -93,7 +81,7 @@ export const buildOpportunityTableColumns = ({
     "openings|No. of Openings|text-center min-w-[110px] whitespace-nowrap",
     "workMode|Work Mode|text-left min-w-[100px] whitespace-nowrap",
     "location|Location|text-left min-w-[100px] whitespace-nowrap",
-    ...(includePostType && postTypePosition !== "afterId" ? [postTypeSpec] : []),
+    ...(includePostType ? ["postType|Post Type|text-center min-w-[90px] whitespace-nowrap"] : []),
     "datePosted|Date Posted|text-left min-w-[105px] whitespace-nowrap",
     "status|Status|text-center min-w-[110px] whitespace-nowrap",
     "applications|Applications|text-center min-w-[110px] whitespace-nowrap",
@@ -125,7 +113,7 @@ export const exportOpportunityCsv = ({
     return;
   }
   if (isDateRangeOnly && !startDate && !endDate) {
-    toast("Exporting all records. Select a date range to filter exports.", { icon: "ℹ️" });
+    toast("Exporting all records. Select a date range to filter exports.", { icon: "i" });
   }
   const rows = records.map(mapRow);
   const dateRangeSuffix = startDate && endDate ? `_${startDate}_to_${endDate}` : "";
@@ -133,19 +121,53 @@ export const exportOpportunityCsv = ({
   toast.success(`Exported ${records.length} ${recordLabel}(s) successfully`);
 };
 
-/**
- * Determine whether an item belongs to a managed recruiter and compute its fallback display ID.
- */
-export const resolveRecruiterDisplay = (item, sequenceNum, { checkRole = false } = {}) => {
-  const isManaged = Boolean(
-    item.isManaged ||
-      item.isManagedRecruiter ||
-      item.recruiter?.isManaged ||
-      (checkRole && item.recruiterRole?.toLowerCase().includes("managed")) ||
-      (checkRole && item.recruiter?.role?.toLowerCase().includes("managed")) ||
-      (item.recruiterID && String(item.recruiterID).toUpperCase().includes("HSMR")) ||
-      (checkRole && item.recruiter?.id && String(item.recruiter.id).toUpperCase().includes("HSMR"))
+const normalizeId = (value) => String(value || "").trim();
+
+const isManagedRecruiter = (item, { checkRole = false } = {}) =>
+  Boolean(
+    item?.isManaged ||
+      item?.isManagedRecruiter ||
+      item?.recruiter?.isManaged ||
+      (checkRole && String(item?.recruiterRole || "").toLowerCase().includes("managed")) ||
+      (checkRole && String(item?.recruiter?.role || "").toLowerCase().includes("managed")) ||
+      (item?.recruiterID && String(item.recruiterID).toUpperCase().includes("HSMR")) ||
+      (checkRole && item?.recruiter?.id && String(item.recruiter.id).toUpperCase().includes("HSMR"))
   );
-  const padNum = pad(sequenceNum);
-  return item.recruiterID || item.recruiter?.id || (isManaged ? `HSMR${padNum}` : `HSR${padNum}`);
+
+export const resolvePostType = (item) => {
+  const raw = String(item?.postType || item?.plan || "").trim().toLowerCase();
+  if (raw === "paid" || raw === "premium") return "Paid";
+  if (raw === "free") return "Free";
+  if (item?.isPaid === true) return "Paid";
+  if (item?.isPaid === false) return "Free";
+  return item?.postType || "-";
+};
+
+/**
+ * Canonical recruiter ID display used across admin job-management pages.
+ * Preserves explicit HSR/HSMR IDs; otherwise derives a stable HSR/HSMR ID from
+ * the recruiter's real identifier (never from table row sequence).
+ */
+export const formatRecruiterId = (value, { managed = false, fallback = "-" } = {}) => {
+  const raw = normalizeId(value);
+  if (!raw) return fallback;
+  const upper = raw.toUpperCase();
+  if (/^HS(M)?R[A-Z0-9-]*$/.test(upper)) return upper;
+  if (/^[A-F0-9]{24}$/i.test(raw)) {
+    return `${managed ? "HSMR" : "HSR"}${raw.slice(-6).toUpperCase()}`;
+  }
+  return raw;
+};
+
+/**
+ * Determine the canonical recruiter ID for a job/internship/vacancy record.
+ */
+export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false } = {}) => {
+  const managed = isManagedRecruiter(item, { checkRole });
+  const rawId =
+    normalizeId(item?.recruiterID) ||
+    normalizeId(item?.recruiter?.id) ||
+    normalizeId(item?.recruiterId) ||
+    normalizeId(item?.recruiter?._id);
+  return formatRecruiterId(rawId, { managed });
 };
