@@ -99,6 +99,25 @@ vi.mock("../hooks/useLogout", () => ({
   }),
 }));
 
+vi.mock("../services/admin/managerManagementService", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getManagerNotifications: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        notifications: [
+          { id: "n1", title: "New application", read: false, createdAt: new Date().toISOString() },
+        ],
+        unreadCount: 1,
+      },
+    }),
+    getManagerUnreadNotificationCount: vi.fn().mockResolvedValue(1),
+    markManagerNotificationAsRead: vi.fn().mockResolvedValue({ success: true }),
+    markAllManagerNotificationsAsRead: vi.fn().mockResolvedValue({ success: true, modifiedCount: 1 }),
+  };
+});
+
 import ManagedHiringSidebar from "../components/layout/Sidebar/ManagedHiringSidebar";
 import ManagerPortalLayout from "../pages/hrmanagerportal/ManagerPortalLayout";
 import AdminHeader from "../components/layout/TopHeader/AdminHeader";
@@ -222,7 +241,9 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
       fireEvent.click(screen.getByRole("button", { name: /view notifications/i }));
       expect(screen.getByText("Notifications")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /mark all as read/i }));
-      expect(mockToastSuccess).toHaveBeenCalledWith("All notifications marked as read");
+      await waitFor(() => {
+        expect(mockToastSuccess).toHaveBeenCalledWith("All notifications marked as read");
+      });
       fireEvent.click(screen.getByRole("button", { name: /^close$/i }));
 
       // Profile dropdown & Sign Out confirmation
