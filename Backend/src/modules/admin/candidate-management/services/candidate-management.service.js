@@ -110,7 +110,10 @@ const buildStudentFilter = ({
   totalExp,
   internshipExp,
   fullTimeExp,
-  openToWork
+  openToWork,
+  lastLoginStartDate,
+  lastLoginEndDate,
+  recentLogin,
 } = {}) => {
   const result = {};
 
@@ -160,6 +163,20 @@ const buildStudentFilter = ({
   if (internshipExp !== undefined && internshipExp !== "" && internshipExp !== "All") result.internshipExp = internshipExp;
   if (fullTimeExp !== undefined && fullTimeExp !== "" && fullTimeExp !== "All") result.fullTimeExp = fullTimeExp;
   if (openToWork !== undefined && openToWork !== "" && openToWork !== "All") result.openToWork = openToWork;
+  if (lastLoginStartDate !== undefined && String(lastLoginStartDate).trim() !== "") {
+    result.lastLoginStartDate = String(lastLoginStartDate).trim();
+  }
+  if (lastLoginEndDate !== undefined && String(lastLoginEndDate).trim() !== "") {
+    result.lastLoginEndDate = String(lastLoginEndDate).trim();
+  }
+  if (
+    recentLogin !== undefined &&
+    recentLogin !== null &&
+    String(recentLogin).trim() !== "" &&
+    String(recentLogin).trim().toLowerCase() !== "all"
+  ) {
+    result.recentLogin = typeof recentLogin === "string" ? recentLogin.trim() : recentLogin;
+  }
 
   return result;
 };
@@ -304,6 +321,9 @@ const getStudents = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  lastLoginStartDate,
+  lastLoginEndDate,
+  recentLogin,
   page = 1,
   limit = 10,
 } = {}) => {
@@ -331,6 +351,9 @@ const getStudents = async ({
     internshipExp,
     fullTimeExp,
     openToWork,
+    lastLoginStartDate,
+    lastLoginEndDate,
+    recentLogin,
   });
 
   const result =
@@ -384,6 +407,9 @@ const getStudentsForExport = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  lastLoginStartDate,
+  lastLoginEndDate,
+  recentLogin,
 } = {}) => {
   const dateFilter = buildDateFilter({
     period,
@@ -406,7 +432,10 @@ const getStudentsForExport = async ({
     totalExp,
     internshipExp,
     fullTimeExp,
-    openToWork
+    openToWork,
+    lastLoginStartDate,
+    lastLoginEndDate,
+    recentLogin,
   });
 
   return candidateManagementRepository.getStudentsForExport({
