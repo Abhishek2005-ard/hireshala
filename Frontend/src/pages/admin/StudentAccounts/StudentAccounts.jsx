@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Users, BarChart3 } from "lucide-react";
+import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import UserManagementStats from "./components/UserManagementStats";
 import UserManagementFilters from "./components/UserManagementFilters";
 import UserManagementTable from "./components/UserManagementTable";
@@ -416,16 +417,9 @@ const StudentAccountStatus = () => {
           return;
         }
         if (res?.data?.downloadUrl) {
-          try {
-            const parsed = new URL(String(res.data.downloadUrl));
-            if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-              window.open(parsed.href, "_blank", "noopener,noreferrer");
-              return;
-            }
-          } catch {
-            // Fall through to error toast on invalid external downloadUrl
+          if (!openSafeExternalUrl(res.data.downloadUrl)) {
+            toast.error("Invalid or unsafe download URL");
           }
-          toast.error("Invalid export download URL");
           return;
         }
 

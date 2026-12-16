@@ -1,20 +1,34 @@
 import { memo } from "react";
 import { formatRecruiterId } from "../../../../utils/helper/adminMapperUtils";
 import { X } from "lucide-react";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
-const renderOptionalLink = (url) =>
-  url ? (
+const isSafeInternalPath = (url) =>
+  typeof url === "string" && url.startsWith("/") && !url.startsWith("//");
+
+const renderOptionalLink = (url, { allowInternalPath = false } = {}) => {
+  if (!url) {
+    return <p className="text-xs font-bold text-[#0F172A]">—</p>;
+  }
+
+  const safeHref =
+    allowInternalPath && isSafeInternalPath(url) ? url : safeExternalUrl(url);
+
+  if (!safeHref) {
+    return <p className="text-xs font-bold text-[#0F172A] break-all">{url}</p>;
+  }
+
+  return (
     <a
-      href={url}
+      href={safeHref}
       target="_blank"
       rel="noopener noreferrer"
       className="text-xs font-semibold text-[#2563EB] hover:underline break-all"
     >
       {url}
     </a>
-  ) : (
-    <p className="text-xs font-bold text-[#0F172A]">—</p>
   );
+};
 
 const VacancyDetailsModal = ({ isOpen, onClose, vacancy }) => {
   if (!isOpen || !vacancy) return null;
@@ -178,7 +192,7 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy }) => {
                   <span className="block text-[11px] font-medium text-[#64748B] mb-1">
                     Job URL
                   </span>
-                  {renderOptionalLink(jobUrl)}
+                  {renderOptionalLink(jobUrl, { allowInternalPath: !vacancy.jobUrl })}
                 </div>
               </div>
 

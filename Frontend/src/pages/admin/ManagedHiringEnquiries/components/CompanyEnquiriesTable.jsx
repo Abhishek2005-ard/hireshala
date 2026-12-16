@@ -5,6 +5,7 @@ import {
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import { CommonPagination } from "../../../../components/admin/common";
 import { STATUS_BADGE_CLASSES, STATUS_OPTIONS } from "../constants";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 const getHiringTypes = (row) => {
   if (Array.isArray(row.hiringTypes) && row.hiringTypes.length) {
@@ -270,22 +271,21 @@ export default function CompanyEnquiriesTable({
 
                   {/* COMPANY WEBSITE */}
                   <td className="px-3 py-3 text-slate-500 whitespace-nowrap font-normal">
-                    {row.companyWebsite ? (
-                      <a
-                        href={
-                          row.companyWebsite.startsWith("http")
-                            ? row.companyWebsite
-                            : `https://${row.companyWebsite}`
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:underline"
-                      >
-                        {row.companyWebsite}
-                      </a>
-                    ) : (
-                      "—"
-                    )}
+                    {(() => {
+                      const safeWebsite = safeExternalUrl(row.companyWebsite);
+                      return safeWebsite ? (
+                        <a
+                          href={safeWebsite}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:underline"
+                        >
+                          {row.companyWebsite}
+                        </a>
+                      ) : (
+                        <span>{row.companyWebsite || "—"}</span>
+                      );
+                    })()}
                   </td>
 
                   {/* COUNTRY */}

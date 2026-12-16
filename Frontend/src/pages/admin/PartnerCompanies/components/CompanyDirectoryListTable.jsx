@@ -3,6 +3,7 @@ import { ExternalLink, Building2, Search, ChevronDown, Plus } from "lucide-react
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 export default function CompanyDirectoryListTable({
   companies = [],
@@ -184,15 +185,24 @@ export default function CompanyDirectoryListTable({
 
                   {/* COMPANY WEBSITE */}
                   <td className="py-2.5 px-3 whitespace-nowrap font-normal">
-                    <a
-                      href={row.companyWebsite}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 font-normal"
-                    >
-                      {row.companyWebsite}
-                      <ExternalLink size={11} className="opacity-70" />
-                    </a>
+                    {(() => {
+                      const safeWebsiteUrl = safeExternalUrl(row.companyWebsite);
+                      return safeWebsiteUrl ? (
+                        <a
+                          href={safeWebsiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 font-normal"
+                        >
+                          {row.companyWebsite}
+                          <ExternalLink size={11} className="opacity-70" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-500">
+                          {row.companyWebsite || "—"}
+                        </span>
+                      );
+                    })()}
                   </td>
 
                   {/* COMPANY TYPE */}
