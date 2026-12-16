@@ -18,6 +18,7 @@ import { exportToCsv } from "../components/admin/common";
 import * as collegeEnquiryService from "../services/college/collegeEnquiry";
 import CollegeEnquiries from "../pages/admin/CollegeTpoEnquiries/CollegeTpoEnquiries";
 import CollegeEnquiriesTable from "../pages/admin/CollegeTpoEnquiries/components/CollegeEnquiriesTable";
+import { tokenStorage } from "../utils/helper/tokenStorage";
 
 const getAll = vi.mocked(collegeEnquiryService.getAllCollegeEnquiries);
 
@@ -85,6 +86,7 @@ const tableRow = {
 describe("college enquiries table", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
   });
 
   it("renders contact numbers, emails, student counts, and exposes table actions", () => {

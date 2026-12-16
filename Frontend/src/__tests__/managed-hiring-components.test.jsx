@@ -52,6 +52,7 @@ import * as managedHiringService from "../services/admin/managed-hiring";
 import CompanyEnquiries from "../pages/admin/ManagedHiringEnquiries/ManagedHiringEnquiries";
 import CompanyEnquiriesFilter from "../pages/admin/ManagedHiringEnquiries/components/CompanyEnquiriesFilter";
 import CompanyEnquiriesTable from "../pages/admin/ManagedHiringEnquiries/components/CompanyEnquiriesTable";
+import { tokenStorage } from "../utils/helper/tokenStorage";
 import CompanyDetailModal from "../pages/admin/ManagedHiringEnquiries/components/CompanyDetailModal";
 import * as recruiterJobService from "../services/recuriter/recruiter-job";
 import * as recruiterInternshipService from "../services/recuriter/recruiter-internship";
@@ -283,6 +284,7 @@ describe("managed hiring detail modal", () => {
 describe("managed hiring enquiries page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     getAll.mockResolvedValue({
       success: true,
       data: { enquiries: [rawEnquiry], pagination: { totalRecords: 1 } },

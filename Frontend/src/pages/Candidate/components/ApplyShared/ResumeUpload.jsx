@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link2, ExternalLink, Edit3, AlertCircle } from "lucide-react";
 import { isIpOrLocalhost, sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValidator";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 const ResumeUpload = ({ resume, setResume }) => {
   // Check sessionStorage so refreshing during edit mode stays in edit mode
@@ -145,15 +146,20 @@ const ResumeUpload = ({ resume, setResume }) => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <a
-              href={activeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#CBDDF8] hover:bg-[#EEF2FD] text-[#2554E0] text-xs font-bold transition shadow-xs cursor-pointer"
-            >
-              <span>view Link</span>
-              <ExternalLink size={13} />
-            </a>
+            {(() => {
+              const safeActiveUrl = safeExternalUrl(activeUrl);
+              return safeActiveUrl ? (
+                <a
+                  href={safeActiveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#CBDDF8] hover:bg-[#EEF2FD] text-[#2554E0] text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  <span>view Link</span>
+                  <ExternalLink size={13} />
+                </a>
+              ) : null;
+            })()}
             <button
               type="button"
               onClick={handleStartEditing}

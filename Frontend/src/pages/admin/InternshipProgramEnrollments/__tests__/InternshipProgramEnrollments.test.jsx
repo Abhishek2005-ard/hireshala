@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import EnrollInternshipProgram from "../InternshipProgramEnrollments";
 import * as enrollService from "../../../../services/admin/internship-program-enrollments";
 import { exportToCsv } from "../../../../components/admin/common";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const PAGE_SIZE = 5;
 
@@ -156,6 +157,7 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     enrollService.getInternshipEnrollmentStats.mockResolvedValue({
       success: true,
       data: { data: mockStats },

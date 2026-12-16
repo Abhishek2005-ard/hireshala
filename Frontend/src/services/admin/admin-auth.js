@@ -65,6 +65,12 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
     recruiter.isManagedHiring = true;
     recruiter.portalMode = "managed_hiring";
 
+    tokenStorage.setVerifiedUser({
+      ...recruiter,
+      role: recruiter.role,
+      isManagedHiring: true,
+      portalMode: "managed_hiring",
+    });
     safeSetItem("user", JSON.stringify(recruiter));
     safeSetItem("recruiterPortalMode", "managed_hiring");
 
@@ -132,6 +138,7 @@ export async function adminLogin({ email, password }) {
         email,
         role: detectedRole || "admin",
       };
+      tokenStorage.setVerifiedUser(userData);
       safeSetItem("user", JSON.stringify(userData));
 
       return ApiResponseMessage.success(response.data);

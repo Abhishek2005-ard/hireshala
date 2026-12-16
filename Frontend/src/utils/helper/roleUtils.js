@@ -1,3 +1,5 @@
+import { tokenStorage } from "./tokenStorage";
+
 /**
  * Normalize a role string for comparison (lowercase, strip "-" and "_").
  * Aligns backend "subadmin" with frontend "sub-admin" / "sub_admin".
@@ -14,20 +16,19 @@ export const normalizeRole = (role) =>
  * Non-admin roles (e.g. recruiter on other portals) are not affected here.
  */
 export const canCurrentUserExportCsv = () => {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") {
-    return true;
+  const user = tokenStorage.getVerifiedUser();
+  if (!user || typeof user !== "object") {
+    return false;
   }
-  const role = normalizeRole(localStorage.getItem("userRole"));
-  // Only sub-admins are restricted by canExportCsv; admins and others keep existing behavior.
+  const rawRole = typeof user.role === "object" ? user.role?.name : user.role;
+  const role = normalizeRole(rawRole);
+  if (!role) {
+    return false;
+  }
   if (role !== "subadmin") {
     return true;
   }
-  try {
-    const user = JSON.parse(localStorage.getItem("user") || "{}");
-    return Boolean(user?.canExportCsv);
-  } catch {
-    return false;
-  }
+  return user.canExportCsv === true;
 };
 
 /**

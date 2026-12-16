@@ -59,6 +59,7 @@ vi.mock("./components/CollegeDetailModal", () => ({
 // }));
 
 import CollegeEnquiries from "./CollegeTpoEnquiries";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 const now = new Date();
 const otherDay = now.getDate() === 1 ? 2 : 1;
@@ -137,6 +138,7 @@ describe("CollegeTpoEnquiries (coverage)", () => {
   let errSpy;
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     h.table = {};
     h.detail = {};
     h.stats = [];

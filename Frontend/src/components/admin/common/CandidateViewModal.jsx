@@ -10,6 +10,7 @@ import {
 } from "../../../services/admin/candidate-management";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
 import { normalizePercentage } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
+import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
 
 const formatInrAmount = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -243,21 +244,26 @@ function getInitials(name) {
 function InfoTile({ label, value, subtext = null, isLink = false, linkHref = "#" }) {
   const isAccountStatus = label === "Account Status";
   const isBlockedStatus = isAccountStatus && String(value || "").toLowerCase().includes("block");
+  const safeLinkHref = isLink ? safeExternalUrl(linkHref) : null;
 
   return (
     <div className="p-3.5 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex flex-col justify-center">
       <span className="text-[11px] font-medium text-slate-400 block mb-1">
         {label}
       </span>
-      {isLink ? (
+      {isLink && safeLinkHref ? (
         <a
-          href={linkHref}
+          href={safeLinkHref}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs font-semibold text-[#0A58D0] hover:underline truncate block"
         >
           {value || "N/A"}
         </a>
+      ) : isLink ? (
+        <span className="text-xs font-semibold text-slate-800 truncate block">
+          {value || "N/A"}
+        </span>
       ) : isAccountStatus ? (
         <div className="inline-flex items-center gap-1.5">
           <span

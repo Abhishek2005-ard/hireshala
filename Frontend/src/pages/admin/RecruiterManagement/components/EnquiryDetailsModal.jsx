@@ -4,6 +4,7 @@ import {
   CalendarDays,
   User,
 } from "lucide-react";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 
 
@@ -256,18 +257,23 @@ const EnquiryDetailsModal = ({
                 </span>
 
                 {item.isLink ? (
-                  <a
-                    href={
-                      item.value.startsWith("http")
-                        ? item.value
-                        : `https://${item.value}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="truncate font-inter text-[12px] font-medium text-[#0563D8] hover:underline sm:text-[15px]"
-                  >
-                    {item.value}
-                  </a>
+                  (() => {
+                    const safeHref = safeExternalUrl(item.value);
+                    return safeHref ? (
+                      <a
+                        href={safeHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="truncate font-inter text-[12px] font-medium text-[#0563D8] hover:underline sm:text-[15px]"
+                      >
+                        {item.value}
+                      </a>
+                    ) : (
+                      <span className="truncate font-inter text-[12px] font-medium text-[#182230] sm:text-[15px]">
+                        {item.value || "—"}
+                      </span>
+                    );
+                  })()
                 ) : (
                   <span
                     className={`truncate font-inter text-[12px] font-medium text-[#182230] sm:text-[15px] ${
