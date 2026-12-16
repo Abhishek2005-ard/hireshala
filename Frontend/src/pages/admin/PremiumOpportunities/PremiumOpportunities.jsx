@@ -154,6 +154,22 @@ export default function PremiumOpportunities() {
     setSelectedOpportunity(null);
   }, []);
 
+  const hasActiveFilters = Boolean(
+    debouncedSearch.trim() ||
+      activeTab !== "All" ||
+      (statusFilter && statusFilter !== "All" && statusFilter !== "All Status") ||
+      (typeFilter && typeFilter !== "All" && typeFilter !== "All Types")
+  );
+
+  const handleClearFilters = useCallback(() => {
+    setSearch("");
+    setDebouncedSearch("");
+    setActiveTab("All");
+    setTypeFilter("All");
+    setStatusFilter("All");
+    setCurrentPage(1);
+  }, []);
+
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto min-h-screen bg-[#F8FAFC] font-['Inter',sans-serif]">
       <OpportunityTabs activeTab={activeTab} onTabChange={(value) => {
@@ -182,6 +198,8 @@ export default function PremiumOpportunities() {
               setTypeFilter={(value) => { const normalized = !value || value === "All Types" ? "All" : value; setTypeFilter(normalized); setActiveTab(normalized); setCurrentPage(1); }}
               statusOptions={["Active", "Inactive"]}
               typeOptions={["Job", "Internship"]}
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={handleClearFilters}
             />
             <button
               type="button"
@@ -202,12 +220,8 @@ export default function PremiumOpportunities() {
         )}
 
         <OpportunityTable
-          hasActiveFilters={Boolean(
-            debouncedSearch.trim() ||
-              activeTab !== "All" ||
-              (statusFilter && statusFilter !== "All" && statusFilter !== "All Status") ||
-              (typeFilter && typeFilter !== "All" && typeFilter !== "All Types")
-          )}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={handleClearFilters}
           opportunities={opportunities}
           loading={loading}
           totalItems={pagination.total}
