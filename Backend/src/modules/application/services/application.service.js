@@ -177,10 +177,17 @@ const applyForOpportunity = async (
   });
 
   const resumeData = normalizeResumeData(data, candidateProfile);
+  const jobTitle = targetOpportunity?.title || null;
+  const companyName =
+    targetOpportunity?.companyId?.organizationName ||
+    targetOpportunity?.companyName ||
+    null;
 
   const application = await applicationRepository.createApplication({
     candidateId,
     ...data,
+    ...(jobTitle ? { jobTitle } : {}),
+    ...(companyName ? { companyName } : {}),
     ...(resumeData
       ? { resume: resumeData, resumeId: resumeData.url || resumeData._id || resumeData }
       : {}),

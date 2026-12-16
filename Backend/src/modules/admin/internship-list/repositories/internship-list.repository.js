@@ -171,6 +171,8 @@ export const getAdminInternships = async ({
         "status",
         "rejectionReason",
         "rejectedAt",
+        "recheckReason",
+        "recheckedAt",
         "deletionReason",
         "deletedAt",
       ].join(" "),
@@ -420,6 +422,8 @@ export const getAdminInternshipById = async (internshipId) => {
         "status",
         "rejectionReason",
         "rejectedAt",
+        "recheckReason",
+        "recheckedAt",
         "deletionReason",
         "deletedAt",
         "isActive",
@@ -458,6 +462,9 @@ export const updateAdminInternshipStatus = async (
     updateData.rejectionReason = "";
     updateData.rejectedAt = null;
     updateData.rejectedBy = null;
+    updateData.recheckReason = "";
+    updateData.recheckedAt = null;
+    updateData.recheckedBy = null;
   } else {
     updateData.publishedAt = null;
     if (
@@ -475,13 +482,23 @@ export const updateAdminInternshipStatus = async (
     updateData.rejectionReason = String(reason || "").trim();
     updateData.rejectedAt = new Date();
     updateData.rejectedBy = adminUserId;
-  } else if (
-    status === INTERNSHIP_STATUS.UNDER_REVIEW ||
-    status === INTERNSHIP_STATUS.RECHECK
-  ) {
+    updateData.recheckReason = "";
+    updateData.recheckedAt = null;
+    updateData.recheckedBy = null;
+  } else if (status === INTERNSHIP_STATUS.RECHECK) {
+    updateData.recheckReason = String(reason || "").trim();
+    updateData.recheckedAt = new Date();
+    updateData.recheckedBy = adminUserId;
     updateData.rejectionReason = "";
     updateData.rejectedAt = null;
     updateData.rejectedBy = null;
+  } else if (status === INTERNSHIP_STATUS.UNDER_REVIEW) {
+    updateData.rejectionReason = "";
+    updateData.rejectedAt = null;
+    updateData.rejectedBy = null;
+    updateData.recheckReason = "";
+    updateData.recheckedAt = null;
+    updateData.recheckedBy = null;
   }
 
   return await Internship.findOneAndUpdate(
@@ -520,11 +537,13 @@ export const softDeleteAdminInternship = async (
     {
       $set: {
         status: INTERNSHIP_STATUS.DELETED,
+        isDeleted: true,
         isActive: false,
         publishedAt: null,
         deletionReason: reason,
         deletedAt: new Date(),
         deletedBy,
+        deletedByRole: "ADMIN",
       },
     },
     {

@@ -47,6 +47,42 @@ const findExistingApplication = async ({
   return await Application.findOne(query).lean();
 };
 
+const enrichApplicationOpportunityStatus = (app) => {
+  if (!app) return app;
+
+  const target =
+    app.applicationType === "JOB"
+      ? app.jobId
+      : app.applicationType === "INTERNSHIP"
+        ? app.internshipId
+        : app.jobId || app.internshipId || null;
+
+  const isPopulatedObject =
+    Boolean(target) && typeof target === "object" && !(target instanceof mongoose.Types.ObjectId);
+  const isTargetDeleted = isPopulatedObject
+    ? target.status === "DELETED" || target.isDeleted === true
+    : target == null;
+
+  const opportunityStatus = isTargetDeleted
+    ? "DELETED"
+    : (isPopulatedObject ? target.status : null) || null;
+  const jobTitle = (isPopulatedObject ? target.title : null) || app.jobTitle || null;
+  const companyName =
+    (isPopulatedObject
+      ? target.companyId?.organizationName || target.companyName
+      : null) ||
+    app.companyName ||
+    null;
+
+  return {
+    ...app,
+    isOpportunityDeleted: Boolean(isTargetDeleted),
+    opportunityStatus,
+    jobTitle,
+    companyName,
+  };
+};
+
 // Get Candidate Applications
 const getCandidateApplications = async (
   candidateId,
@@ -73,7 +109,7 @@ const getCandidateApplications = async (
     .populate("candidateId", "firstName lastName email profilePicture")
   .populate({
     path: "jobId",
-    select: "title location package companyId",
+    select: "title companyName location package companyId status isDeleted deletedAt deletedByRole",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -81,7 +117,7 @@ const getCandidateApplications = async (
   })
   .populate({
     path: "internshipId",
-    select: "title location stipend companyId",
+    select: "title companyName location stipend companyId status isDeleted deletedAt deletedByRole",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -102,11 +138,11 @@ const getCandidateApplications = async (
 
   const formattedApplications = applications.map((app) => {
     const resumeObj = app.resume || defaultResume;
-    return {
+    return enrichApplicationOpportunityStatus({
       ...app,
       resume: app.resume || resumeObj,
       resumeId: app.resumeId || resumeObj,
-    };
+    });
   });
 
   return {
@@ -125,20 +161,22 @@ const getCandidateApplications = async (
 
 // Get Application Details
 const getApplicationById = async (applicationId) => {
-  return await Application.findOne({
+  const application = await Application.findOne({
     _id: applicationId
   })
     .populate({
       path: "jobId",
-      select: "title companyName companyId location package stipend aboutTheRole roleResponsibilities requirements preferredQualifications",
+      select: "title companyName companyId location package stipend aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
       populate: { path: "companyId", select: "organizationName logo" },
     })
     .populate({
       path: "internshipId",
-      select: "title companyName companyId location stipend aboutRole rolesAndResponsibilities requirements preferredQualification",
+      select: "title companyName companyId location stipend aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
       populate: { path: "companyId", select: "organizationName logo" },
     })
     .lean();
+
+  return enrichApplicationOpportunityStatus(application);
 };
 
 // Application Summary
