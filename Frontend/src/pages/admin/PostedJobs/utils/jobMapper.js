@@ -78,6 +78,7 @@ export const mapBackendJob = (job) => {
     application: job.applicationCount ?? job.application ?? 0,
     ...(job.activity ? { activity: job.activity } : {}),
     status: toUiJobStatus(job.status),
+    recheckReason: job.recheckReason || "",
     rejectionReason: job.rejectionReason || "",
     deletionReason: job.deletionReason || "",
     postType: job.isPaid || String(job.plan).toUpperCase() === "PREMIUM" ? "Paid" : "Free",

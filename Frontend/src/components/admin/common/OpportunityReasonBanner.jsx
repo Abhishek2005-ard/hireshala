@@ -1,45 +1,42 @@
 import { AlertCircle, Clock, Trash2 } from 'lucide-react';
 
+const ROSE_THEME = {
+  boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
+  iconClass: 'text-rose-600',
+  headingClass: 'text-rose-800',
+  textClass: 'text-rose-700',
+};
+
+const AMBER_THEME = {
+  boxClass: 'border-amber-200 bg-amber-50/90 text-amber-900',
+  iconClass: 'text-amber-600',
+  headingClass: 'text-amber-900',
+  textClass: 'text-amber-800',
+};
+
+const buildReason = (testId, heading, fallback, Icon, theme) => ({
+  testId,
+  heading,
+  fallback,
+  Icon,
+  ...theme,
+});
+
 const REASON_CONFIG = {
-  deleted: {
-    testId: 'admin-deletion-reason-banner',
-    heading: 'Deletion reason',
-    fallback: 'No deletion reason provided.',
-    Icon: Trash2,
-    boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
-    iconClass: 'text-rose-600',
-    headingClass: 'text-rose-800',
-    textClass: 'text-rose-700',
-  },
-  rejected: {
-    testId: 'admin-rejection-reason-banner',
-    heading: 'Rejection comment',
-    fallback: 'No rejection reason provided.',
-    Icon: AlertCircle,
-    boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
-    iconClass: 'text-rose-600',
-    headingClass: 'text-rose-800',
-    textClass: 'text-rose-700',
-  },
-  expired: {
-    testId: 'admin-expired-deadline-note',
-    heading: 'Already expired',
-    fallback: 'This post is already expired.',
-    Icon: Clock,
-    boxClass: 'border-amber-200 bg-amber-50/90 text-amber-900',
-    iconClass: 'text-amber-600',
-    headingClass: 'text-amber-900',
-    textClass: 'text-amber-800',
-  },
+  deleted: buildReason('admin-deletion-reason-banner', 'Deletion reason', 'No deletion reason provided.', Trash2, ROSE_THEME),
+  rejected: buildReason('admin-rejection-reason-banner', 'Rejection comment', 'No rejection reason provided.', AlertCircle, ROSE_THEME),
+  recheck: buildReason('admin-recheck-reason-banner', 'Recheck / Improvement comment', 'No improvement comment provided.', AlertCircle, AMBER_THEME),
+  expired: buildReason('admin-expired-deadline-note', 'Already expired', 'This post is already expired.', Clock, AMBER_THEME),
 };
 
 /**
- * Displays admin moderation comments (rejectionReason / deletionReason)
+ * Displays admin moderation comments (rejectionReason / recheckReason / deletionReason)
  * and expired status guidance inside Admin ViewJobModal / ViewInternshipModal.
  */
 export default function OpportunityReasonBanner({
   status,
   rejectionReason = '',
+  recheckReason = '',
   deletionReason = '',
   expiredDeadlineNote = '',
 }) {
@@ -50,6 +47,7 @@ export default function OpportunityReasonBanner({
   const messageByStatus = {
     deleted: deletionReason,
     rejected: rejectionReason,
+    recheck: recheckReason || rejectionReason,
     expired: expiredDeadlineNote,
   };
   const { Icon } = config;

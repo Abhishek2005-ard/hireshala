@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { getApplicationStatus } from "../applicationStatus";
+import {
+  applyOpportunityStatusToRecord,
+  getApplicationOpportunityId,
+  getApplicationSnapshot,
+  getApplicationStatus,
+  rememberSubmittedApplicationSnapshot,
+  resolveCandidateApplicationStatus,
+} from "../applicationStatus";
 
 describe("getApplicationStatus", () => {
   it("maps a known status to its label and badge styles", () => {
@@ -42,6 +49,8 @@ describe("getApplicationStatus", () => {
       "NOT_JOINED",
       "WITHDRAWN",
       "OFFER_DECLINED",
+      "JOB_DELETED",
+      "INTERNSHIP_DELETED",
     ];
     statuses.forEach((key) => {
       const status = getApplicationStatus(key);
@@ -49,5 +58,50 @@ describe("getApplicationStatus", () => {
       expect(status.label.length).toBeGreaterThan(0);
       expect(status.className).toContain("bg-[");
     });
+  });
+
+  it("resolves DELETED, REJECTED, or recruiter-deleted listings as unavailable and restores Applied when PUBLISHED", () => {
+    const cases = [
+      [{ status: "APPLIED", type: "job", opportunityStatus: "DELETED" }, "Job Deleted", true],
+      [{ status: "APPLIED", type: "job", rawApplication: { jobId: { status: "REJECTED" } } }, "Job Deleted", true],
+      [{ status: "APPLIED", type: "internship", rawApplication: { internshipId: { status: "REJECTED" } } }, "Internship Deleted", true],
+      [{ status: "APPLIED", type: "job", rawApplication: { jobId: { status: "PUBLISHED" } } }, "Applied", false],
+      [{ status: "APPLIED", applicationType: "JOB", jobId: null }, "Job Deleted", true],
+      [{ status: "APPLIED", applicationType: "INTERNSHIP", internshipId: { isDeleted: true } }, "Internship Deleted", true],
+      [{ status: "APPLIED", applicationType: "JOB", jobId: { deletedAt: "2026-12-16T10:00:00Z" } }, "Job Deleted", true],
+      [{ status: "APPLIED", applicationType: "JOB", isOpportunityDeleted: true }, "Job Deleted", true],
+    ];
+
+    for (const [record, expectedLabel, expectedUnavailable] of cases) {
+      const resolved = resolveCandidateApplicationStatus(record);
+      expect(resolved.label).toBe(expectedLabel);
+      expect(resolved.isOpportunityUnavailable).toBe(expectedUnavailable);
+    }
+  });
+
+  it("extracts opportunity id and patches status on formatted application records", () => {
+    const record = {
+      id: "app-1",
+      type: "job",
+      opportunityId: "job-99",
+      opportunityStatus: "PUBLISHED",
+      rawApplication: { jobId: { _id: "job-99", status: "PUBLISHED" } },
+    };
+
+    expect(getApplicationOpportunityId(record)).toBe("job-99");
+    const updated = applyOpportunityStatusToRecord(record, "job-99", "REJECTED");
+    expect(updated.opportunityStatus).toBe("REJECTED");
+    expect(updated.rawApplication.jobId.status).toBe("REJECTED");
+    expect(applyOpportunityStatusToRecord(record, "other-id", "DELETED")).toBe(record);
+  });
+
+  it("remembers opportunity title and company from application submission response", () => {
+    rememberSubmittedApplicationSnapshot(
+      { data: { data: { application: { _id: "app-sub-1" } } } },
+      { title: "Software Engineer", companyName: "HireShala Managed Hiring", opportunityId: "job-sub-1" }
+    );
+    const saved = getApplicationSnapshot("app-sub-1");
+    expect(saved?.title).toBe("Software Engineer");
+    expect(saved?.companyName).toBe("HireShala Managed Hiring");
   });
 });

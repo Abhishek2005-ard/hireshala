@@ -34,29 +34,19 @@ function formatNotificationTime(dateStr) {
   });
 }
 
+const findMappedType = (typeStr) => {
+  const rules = [
+    [/APPROVED/, "approved"], [/RECHECK/, "recheck"], [/REJECT/, "rejected"],
+    [/DELETE/, "deleted"], [/OFFER/, "offer"], [/JOB/, "job"],
+    [/APPLICATION|OPPORTUNITY/, "opportunity"], [/DOCUMENT|TASK|INFO/, "document"],
+    [/PROFILE/, "profile"], [/PASSWORD|SECURITY/, "security"],
+  ];
+  const hit = rules.find(([pattern]) => pattern.test(typeStr));
+  return hit ? hit[1] : "opportunity";
+};
+
 function mapNotificationType(rawType) {
-  if (!rawType) return "opportunity";
-  const typeStr = String(rawType).toUpperCase();
-  if (typeStr.includes("OPPORTUNITY_APPROVED") || typeStr.includes("APPROVED"))
-    return "approved";
-  if (typeStr.includes("OPPORTUNITY_REJECTED") || typeStr.includes("REJECT"))
-    return "rejected";
-  if (typeStr.includes("OPPORTUNITY_DELETED") || typeStr.includes("DELETE"))
-    return "deleted";
-  if (typeStr.includes("OFFER")) return "offer"; // Flag icon
-  if (typeStr.includes("JOB")) return "job"; // Briefcase icon
-  if (typeStr.includes("APPLICATION") || typeStr.includes("OPPORTUNITY"))
-    return "opportunity"; // Graduation cap
-  if (
-    typeStr.includes("DOCUMENT") ||
-    typeStr.includes("TASK") ||
-    typeStr.includes("INFO")
-  )
-    return "document"; // Document icon
-  if (typeStr.includes("PROFILE")) return "profile"; // Clock / Recruiter view icon
-  if (typeStr.includes("PASSWORD") || typeStr.includes("SECURITY"))
-    return "security"; // Shield check icon
-  return "opportunity";
+  return rawType ? findMappedType(String(rawType).toUpperCase()) : "opportunity";
 }
 
 function extractRawNotificationData(res) {
@@ -76,10 +66,12 @@ function formatRawNotifications(rawData) {
     title: item.title || item.heading || "Notification",
     description: item.message || item.description || item.body || "",
     comment:
+      item.metadata?.recheckReason ||
       item.metadata?.rejectionReason ||
       item.metadata?.deletionReason ||
       item.metadata?.reason ||
       item.metadata?.comment ||
+      item.recheckReason ||
       item.rejectionReason ||
       item.deletionReason ||
       item.reason ||
@@ -139,6 +131,7 @@ function resolveNotificationNavigation(item, currentPathname = "") {
     currentPathname.startsWith("/premium-hr-recruiter");
   const isModerationAlert =
     item.type === "approved" ||
+    item.type === "recheck" ||
     item.type === "rejected" ||
     item.type === "deleted";
 

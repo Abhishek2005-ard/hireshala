@@ -28,6 +28,13 @@ export const getExpiredDeadlineNote = (status, rawDeadline, entityLabel = "post"
   return `This ${entityLabel} is already expired.`;
 };
 
+const resolveReasonField = ({ explicit, updatedStatus, targetStatus, alternateStatus, reason, currentValue, isClearing }) => {
+  if (explicit !== undefined) return explicit;
+  if (updatedStatus === targetStatus && reason) return reason;
+  if (isClearing || updatedStatus === alternateStatus) return "";
+  return currentValue;
+};
+
 /**
  * Updates one item's status (and rejectionReason) in an Admin list state array.
  */
@@ -40,19 +47,34 @@ export const applyOpportunityStatusUpdate = (
   setItems((prev) =>
     prev.map((item) => {
       if (item.id !== id) return item;
-      let nextRejectionReason = item.rejectionReason;
-      if (updatedDoc?.rejectionReason !== undefined) {
-        nextRejectionReason = updatedDoc.rejectionReason;
-      } else if (reason) {
-        nextRejectionReason = reason;
-      } else if (updatedStatus === "Under Review" || updatedStatus === "Live") {
-        nextRejectionReason = "";
-      }
+      const isClearing = updatedStatus === "Under Review" || updatedStatus === "Live";
+      const nextRejectionReason = resolveReasonField({
+        explicit: updatedDoc?.rejectionReason,
+        updatedStatus,
+        targetStatus: "Rejected",
+        alternateStatus: "Recheck",
+        reason,
+        currentValue: item.rejectionReason,
+        isClearing,
+      });
+      const nextRecheckReason = resolveReasonField({
+        explicit: updatedDoc?.recheckReason,
+        updatedStatus,
+        targetStatus: "Recheck",
+        alternateStatus: "Rejected",
+        reason,
+        currentValue: item.recheckReason,
+        isClearing,
+      });
+
       return {
         ...item,
         status: updatedStatus,
         ...(nextRejectionReason !== undefined
           ? { rejectionReason: nextRejectionReason }
+          : {}),
+        ...(nextRecheckReason !== undefined
+          ? { recheckReason: nextRecheckReason }
           : {}),
       };
     })

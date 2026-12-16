@@ -1,6 +1,28 @@
 import { useState } from "react";
 import NotificationIcon from "./NotificationIcon.jsx";
 
+const MODERATION_BADGE_MAP = {
+  approved: {
+    label: "Approved",
+    cls: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+  },
+  rejected: {
+    label: "Rejected",
+    cls: "bg-rose-50 text-rose-700 border-rose-200/80",
+  },
+  recheck: {
+    label: "Recheck",
+    cls: "bg-[#FEF3C7] text-[#92400E] border-amber-200",
+    commentCls: "bg-amber-50/90 border-amber-200/80 text-amber-900",
+    reasonLabel: "Improvement needed:",
+  },
+  deleted: {
+    label: "Deleted",
+    cls: "bg-rose-50 text-rose-700 border-rose-200/80",
+    reasonLabel: "Deletion reason:",
+  },
+};
+
 const NotificationCard = ({ notification, item, onClick }) => {
   const data = notification || item;
   const [isExpanded, setIsExpanded] = useState(false);
@@ -8,6 +30,9 @@ const NotificationCard = ({ notification, item, onClick }) => {
   if (!data) return null;
 
   const isUnread = Boolean(data.unread);
+  const moderationBadge = Object.hasOwn(MODERATION_BADGE_MAP, data.type)
+    ? MODERATION_BADGE_MAP[data.type]
+    : null;
 
   const handleClick = () => {
     setIsExpanded((prev) => !prev);
@@ -44,18 +69,21 @@ const NotificationCard = ({ notification, item, onClick }) => {
 
       {/* Content */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          {moderationBadge && (
+            <span
+              className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${moderationBadge.cls}`}
+            >
+              {moderationBadge.label}
+            </span>
+          )}
           <h3
             className={`
               font-hanken
               text-[15px]
               leading-[20px]
               tracking-[0px]
-              whitespace-nowrap
-              truncate
-              align-middle
-              flex
-              items-center
+              break-words
               transition-all
               ${
                 isUnread
@@ -66,23 +94,6 @@ const NotificationCard = ({ notification, item, onClick }) => {
           >
             {data.title}
           </h3>
-          {(data.type === "approved" ||
-            data.type === "rejected" ||
-            data.type === "deleted") && (
-            <span
-              className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                data.type === "approved"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
-                  : "bg-rose-50 text-rose-700 border-rose-200/80"
-              }`}
-            >
-              {data.type === "approved"
-                ? "Approved"
-                : data.type === "deleted"
-                  ? "Deleted"
-                  : "Rejected"}
-            </span>
-          )}
         </div>
 
         <p
@@ -104,9 +115,14 @@ const NotificationCard = ({ notification, item, onClick }) => {
         </p>
 
         {data.comment && (
-          <p className="mt-1.5 rounded-lg bg-rose-50/90 border border-rose-200/70 px-2.5 py-1 text-[12px] leading-[16px] text-rose-800 break-words">
+          <p
+            className={`mt-1.5 rounded-lg border px-2.5 py-1 text-[12px] leading-[16px] break-words ${
+              moderationBadge?.commentCls ||
+              "bg-rose-50/90 border-rose-200/70 text-rose-800"
+            }`}
+          >
             <span className="font-semibold">
-              {data.type === "deleted" ? "Deletion reason:" : "Rejection reason:"}
+              {moderationBadge?.reasonLabel || "Rejection reason:"}
             </span>{" "}
             {data.comment}
           </p>

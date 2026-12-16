@@ -15,6 +15,7 @@ export default function ViewJobModal({
   onStatusChange,
   onDeletePost,
   onOpenApplications,
+  allowRecheck = true,
 }) {
   // Normalize responsibilities: preserve HTML strings intact; otherwise normalize plain-text bullets
   const normalizedResponsibilities = useMemo(() => {
@@ -169,6 +170,7 @@ export default function ViewJobModal({
           <OpportunityReasonBanner
             status={status}
             rejectionReason={job.rejectionReason}
+            recheckReason={job.recheckReason}
             deletionReason={job.deletionReason}
             expiredDeadlineNote={expiredDeadlineNote}
           />
@@ -366,6 +368,7 @@ export default function ViewJobModal({
           expiredMessage="This job is already expired"
           deleteConfirmMessage="Are you sure you want to delete this job post?"
           rejectConfirmMessage="Are you sure you want to reject this job post?"
+          allowRecheck={allowRecheck}
           onStatusChange={onStatusChange}
           onDeletePost={onDeletePost}
           onClose={onClose}

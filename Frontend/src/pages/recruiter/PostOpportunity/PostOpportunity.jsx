@@ -20,12 +20,14 @@ import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
+  extractModerationFields,
 } from "../Dashboard/component/dashboardHelpers";
 import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
 
 const STATUS_FILTER_MAP = {
   "Under Review": "UNDER_REVIEW",
   Recheck: "RECHECK",
+  "Recheck / Need improvement": "RECHECK",
   Onhold: "ON_HOLD",
   Accepted: "PUBLISHED",
   Published: "PUBLISHED",
@@ -59,7 +61,9 @@ const formatListingItem = (item, isInternship) => {
   const isRecheck = rawStatusUpper === "RECHECK";
   const isPendingPayment = rawStatusUpper === "PENDING_PAYMENT" || rawStatusUpper === "PENDING PAYMENT";
   const isRejected = rawStatusUpper === "REJECTED" || rawStatusUpper === "REJECT";
-  const isDeleted = rawStatusUpper === "DELETED";
+  const isDeleted = rawStatusUpper === "DELETED" || item.isDeleted === true;
+  const deletedByRole = String(item.deletedByRole || item.deletedBy || "").trim().toUpperCase();
+  if (isDeleted && deletedByRole === "RECRUITER") return null;
 
   let displayStatus = "Active";
   if (isDeleted) displayStatus = "Deleted by Admin";
@@ -127,10 +131,7 @@ const formatListingItem = (item, isInternship) => {
       : "N/A",
 
     applicationDeadline: rawDeadline || null,
-    deletionReason: item.deletionReason || "",
-    deletedAt: item.deletedAt || null,
-    rejectionReason: item.rejectionReason || "",
-    rejectedAt: item.rejectedAt || null,
+    ...extractModerationFields(item),
 
     rawJob: {
       ...item,
@@ -323,7 +324,10 @@ const PostOpportunity = ({ listType = "all" }) => {
       <VerificationPending
         underReviewCount={
           listings.filter(
-            (item) => item.status === "Under Review" || item.status === "Recheck"
+            (item) =>
+              item.status === "Under Review" ||
+              item.status === "Recheck" ||
+              item.status === "Recheck / Need improvement"
           ).length
         }
       />
