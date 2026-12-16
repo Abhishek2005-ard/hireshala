@@ -36,6 +36,7 @@ describe("Admin Student Accounts Auth & Token Refresh Flow", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.removeToken();
     localStorage.clear();
     sessionStorage.clear();
     clearTokenExpiredFlag();

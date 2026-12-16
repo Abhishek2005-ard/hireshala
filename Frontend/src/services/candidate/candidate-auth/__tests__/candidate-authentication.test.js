@@ -42,13 +42,17 @@ describe("candidate signup", () => {
     });
 
     expect(response.success).toBe(true);
-    expect(API.post).toHaveBeenCalledWith("/candidate/signup", {
-      firstName: "Asha",
-      lastName: "Rao",
-      email: "asha@example.com",
-      password: "Strong@123",
-      confirmPassword: "Strong@123",
-    });
+    expect(API.post).toHaveBeenCalledWith(
+      "/candidate/signup",
+      {
+        firstName: "Asha",
+        lastName: "Rao",
+        email: "asha@example.com",
+        password: "Strong@123",
+        confirmPassword: "Strong@123",
+      },
+      { suppressErrorToast: true }
+    );
     expect(localStorage.getItem("recruiter-unique-id")).toBe("keep-existing-session");
     expect(localStorage.getItem("recruiterPortalMode")).toBe("true");
     expect(localStorage.getItem("unrelated-preference")).toBe("dark");
