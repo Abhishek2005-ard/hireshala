@@ -151,3 +151,11 @@ export const uploadRateLimiter = createRateLimiter({
     return userId ? String(userId) : getClientIp(req);
   },
 });
+
+export const signupRateLimiter = createRateLimiter({
+  keyPrefix: "rl:auth:signup",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many signup attempts. Please try again later.",
+  keyGenerator: ipAndEmailKey,
+});
