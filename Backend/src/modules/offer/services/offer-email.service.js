@@ -1,4 +1,5 @@
 import { COMPENSATION_TYPES, OFFER_TYPES } from "../models/offer.model.js";
+import { escapeHtml, stripHeaderNewlines } from "../../../utils/html.util.js";
 import { formatCurrency, formatDate } from "./offer.helpers.js";
 
 export const buildOfferEmail = ({
@@ -18,7 +19,7 @@ export const buildOfferEmail = ({
     compensationType || COMPENSATION_TYPES.LPA);
   const doj = formatDate(targetDoj);
   // Match the UI subject separator exactly for consistent offer previews and emails.
-  const subject = `Offer Letter \u2013 ${role}`;
+  const subject = stripHeaderNewlines(`Offer Letter \u2013 ${role}`);
   const text = [
     `Dear ${candidateName},`,
     "",
@@ -33,12 +34,12 @@ export const buildOfferEmail = ({
   
   // Use inline email styles because many clients strip stylesheet rules.
   const html = [
-    `<p>Dear ${candidateName},</p>`,
-    `<p>We are absolutely delighted to offer you ${offerLabel} at <strong>${companyName}</strong> for the role of ${role}.</p>`,
+    `<p>Dear ${escapeHtml(candidateName)},</p>`,
+    `<p>We are absolutely delighted to offer you ${escapeHtml(offerLabel)} at <strong>${escapeHtml(companyName)}</strong> for the role of ${escapeHtml(role)}.</p>`,
     `<p>Your pre-screened assessment scores reflect our team culture fits.</p>`,
-    `<p><strong>${packageLabel}:</strong> ${amount}</p>`,
-    `<p><strong>${joiningLabel}:</strong> ${doj}</p>`,
-    `<p><strong>Department:</strong> ${department}</p>`,
+    `<p><strong>${escapeHtml(packageLabel)}:</strong> ${escapeHtml(amount)}</p>`,
+    `<p><strong>${escapeHtml(joiningLabel)}:</strong> ${escapeHtml(doj)}</p>`,
+    `<p><strong>Department:</strong> ${escapeHtml(department)}</p>`,
   ].join("");
 
   return { subject, text, html };

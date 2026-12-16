@@ -126,10 +126,6 @@ router.use(authMiddleware, requireRecruiterOfferAccess);
  *           description: Optional compatibility flag. Unless explicitly false, sendEmail delivers through the configured mailer. emailSentAt is set only after the configured mailer accepts the candidate recipient.
  *         emailSubject:
  *           type: string
- *         emailHtml:
- *           type: string
- *         emailText:
- *           type: string
  *     UpdateOfferStatusRequest:
  *       type: object
  *       required: [status]

@@ -159,3 +159,11 @@ export const signupRateLimiter = createRateLimiter({
   message: "Too many signup attempts. Please try again later.",
   keyGenerator: ipAndEmailKey,
 });
+
+export const recruiterEnquiryRateLimiter = createRateLimiter({
+  keyPrefix: "rl:public:recruiter-enquiry",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many recruiter enquiries. Please try again later.",
+  keyGenerator: getClientIp,
+});
