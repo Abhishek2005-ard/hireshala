@@ -3,7 +3,7 @@ import ApiError from "../../../../utils/apiError.util.js";
 import ApiResponse from "../../../../utils/apiResponse.util.js";
 import asyncHandler from "../../../../utils/asyncHandler.util.js";
 import * as service from "../services/access-management.service.js";
-import { convertToCsv } from "../../reports/exporters/csv.exporter.js";
+import { convertToCsv, sanitizeCsvCell } from "../../reports/exporters/csv.exporter.js";
 
 import {
   createRoleSchema,
@@ -104,11 +104,7 @@ const parseSubAdminFilters = (query = {}) => {
   };
 };
 
-const safeCsvCell = (value) => {
-  if (value === null || value === undefined) return "";
-  const str = String(value);
-  return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-};
+const safeCsvCell = (value) => sanitizeCsvCell(value);
 
 const formatSubAdminStatus = (profile) => {
   if (!profile?.isActive) return "Disabled";

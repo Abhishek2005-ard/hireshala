@@ -26,6 +26,7 @@ const state = {
         permissions: [
           { module: "roles-and-permissions", actions: ["view"] },
           { module: "industry-partner-management", actions: ["view"] },
+          { module: "dashboard", actions: ["view"] },
         ],
       },
     ],
@@ -38,6 +39,7 @@ const state = {
         permissions: [
           { module: "roles-and-permissions", actions: ["view"] },
           { module: "industry-partner-management", actions: ["view"] },
+          { module: "dashboard", actions: ["view"] },
         ],
       },
     ],
@@ -47,7 +49,7 @@ const state = {
         user: "sub-no-module",
         isActive: true,
         canExportCsv: true,
-        permissions: [{ module: "dashboard", actions: ["view"] }],
+        permissions: [{ module: "career-guidance", actions: ["view"] }],
       },
     ],
   ]),
@@ -238,4 +240,44 @@ test("F-09: company and employer CSV exports enforce canExportCsv permission on 
     .get("/api/v1/admin/dashboard/employers/export")
     .set("Authorization", `Bearer ${makeToken("admin-1")}`);
   assert.equal(allowedEmployer.status, 200);
+
+  const allowedSubEmployer = await request(app)
+    .get("/api/v1/admin/dashboard/employers/export")
+    .set("Authorization", `Bearer ${makeToken("sub-export-yes")}`);
+  assert.equal(allowedSubEmployer.status, 200);
+
+  const noModEmployer = await request(app)
+    .get("/api/v1/admin/dashboard/employers/export")
+    .set("Authorization", `Bearer ${makeToken("sub-no-module")}`);
+  assert.equal(noModEmployer.status, 403);
+});
+
+test("F-09: sanitizeCsvCell neutralizes formula injection including leading whitespace and newlines while preserving legitimate values", async () => {
+  const { sanitizeCsvCell, convertToCsv } = await import(
+    "../src/modules/admin/reports/exporters/csv.exporter.js"
+  );
+
+  assert.equal(sanitizeCsvCell("=1+1"), "'=1+1");
+  assert.equal(sanitizeCsvCell("+SUM(1,1)"), "'+SUM(1,1)");
+  assert.equal(sanitizeCsvCell("-1+1"), "'-1+1");
+  assert.equal(sanitizeCsvCell("@SUM(1,1)"), "'@SUM(1,1)");
+  assert.equal(sanitizeCsvCell(" =1+1"), "' =1+1");
+  assert.equal(sanitizeCsvCell("\n=1+1"), "'\n'=1+1");
+  assert.equal(sanitizeCsvCell("\r=1+1"), "'\r'=1+1");
+  assert.equal(sanitizeCsvCell("\t=1+1"), "'\t=1+1");
+  assert.equal(sanitizeCsvCell("safe\n=1+1"), "safe\n'=1+1");
+
+  // Legitimate text, Unicode, emails, commas, quotes, and benign multiline preserved
+  assert.equal(sanitizeCsvCell("José 🚀 日本語"), "José 🚀 日本語");
+  assert.equal(sanitizeCsvCell("user@example.com"), "user@example.com");
+  assert.equal(sanitizeCsvCell("line1\nline2"), "line1\nline2");
+
+  const csv = convertToCsv(
+    [{ name: 'Alice, "Ops"', notes: " =1+1" }],
+    [
+      { label: "Name", value: (r) => r.name },
+      { label: "Notes", value: (r) => r.notes },
+    ],
+  );
+  assert.equal(csv, '"Name","Notes"\n"Alice, ""Ops""","\' =1+1"');
 });
