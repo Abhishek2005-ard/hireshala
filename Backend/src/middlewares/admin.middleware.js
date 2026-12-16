@@ -47,6 +47,7 @@ const MODULE_ALIASES = {
   "college-enquiries": "premium-internship-program",
   "internship-profiles": "content-management",
   "launchpad-profiles": "content-management",
+  employers: "dashboard",
 };
 
 export const actionForMethod = (method) => ({
