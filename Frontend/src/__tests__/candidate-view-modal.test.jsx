@@ -848,7 +848,7 @@ describe("CandidateViewModal", () => {
     });
 
     const { rerender } = render(<CandidateViewModal user={baseStudent} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /^edit$/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Work Experience & Resume" }));
     expect(screen.getByRole("button", { name: /replace/i })).toBeDisabled();
 
