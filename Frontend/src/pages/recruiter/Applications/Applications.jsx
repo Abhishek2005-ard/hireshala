@@ -1,6 +1,7 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useSearchParams, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
+import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
 
 import {
   getRecruiterApplicationStats,
@@ -74,16 +75,20 @@ const matchesCandidateSearch = (candidate, searchTerm) => {
 const Applications = () => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  // jobId passed via navigation state (e.g. from JobDetails "View Applications")
+  const basePath = getRecruiterBasePath(location.pathname);
+  // jobId passed via URL query (?jobId=...) or navigation state (e.g. from JobDetails)
   const jobIdFilter =
-    location.state?.jobId || searchParams.get("jobId") || "";
+    searchParams.get("jobId") || location.state?.jobId || "";
+  const prevJobIdRef = useRef(jobIdFilter);
 
   // Filter state
   const [searchTerm, setSearchTerm] = useState(
     () => searchParams.get("search") || searchParams.get("job") || searchParams.get("role") || ""
   );
   const [debouncedSearch, setDebouncedSearch] = useState(() => searchTerm.trim());
-  const [status, setStatus] = useState(() => searchParams.get("status") || "All");
+  const [status, setStatus] = useState(
+    () => searchParams.get("status") || location.state?.filterStatus || "All"
+  );
   const [filterType, setFilterType] = useState("All"); // "All" | "Internships" | "Jobs"
   const [position, setPosition] = useState("All");
   const [allCandidatesPool, setAllCandidatesPool] = useState([]);
@@ -103,18 +108,6 @@ const Applications = () => {
     return Array.from(new Set(roles)).sort((a, b) => a.localeCompare(b));
   }, [allCandidatesPool, filterType]);
 
-  // Sync status & search state from URL query (e.g., ?status=Shortlisted or ?job=React)
-  useEffect(() => {
-    const statusParam = searchParams.get("status");
-    const searchParam = searchParams.get("search") || searchParams.get("job") || searchParams.get("role");
-    if (statusParam || searchParam) {
-      queueMicrotask(() => {
-        if (statusParam) setStatus(statusParam);
-        if (searchParam) setSearchTerm(searchParam);
-      });
-    }
-  }, [searchParams]);
-
   // Pagination state
   const [pagination, setPagination] = useState({
     page: 1,
@@ -122,6 +115,34 @@ const Applications = () => {
     total: 0,
     totalPages: 1,
   });
+
+  // Reset per-view filters when switching between posts or back to all applications
+  useEffect(() => {
+    if (prevJobIdRef.current === jobIdFilter) return;
+    prevJobIdRef.current = jobIdFilter;
+    const nextSearch = searchParams.get("search") || searchParams.get("job") || searchParams.get("role") || "";
+    const nextStatus = searchParams.get("status") || location.state?.filterStatus || "All";
+    queueMicrotask(() => {
+      setPagination((prev) => ({ ...prev, page: 1 }));
+      setFilterType("All");
+      setPosition("All");
+      setSearchTerm(nextSearch);
+      setDebouncedSearch(nextSearch.trim());
+      setStatus(nextStatus);
+    });
+  }, [jobIdFilter, searchParams, location.state?.filterStatus]);
+
+  // Sync status & search state from URL query (e.g., ?status=Shortlisted or ?job=React)
+  useEffect(() => {
+    const statusParam = searchParams.get("status") || location.state?.filterStatus;
+    const searchParam = searchParams.get("search") || searchParams.get("job") || searchParams.get("role");
+    if (statusParam || searchParam) {
+      queueMicrotask(() => {
+        if (statusParam) setStatus(statusParam);
+        if (searchParam) setSearchTerm(searchParam);
+      });
+    }
+  }, [searchParams, location.state?.filterStatus]);
 
   // Data & Loading states
   const [stats, setStats] = useState(null);
@@ -147,10 +168,17 @@ const Applications = () => {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Fetch Application Stats
+  // Fetch Application Stats (scoped to the selected post when jobIdFilter is set)
   useEffect(() => {
     let isMounted = true;
-    getRecruiterApplicationStats()
+    queueMicrotask(() => {
+      if (isMounted) setStatsLoading(true);
+    });
+    const statsRequest = jobIdFilter
+      ? getRecruiterApplicationStats({ jobId: jobIdFilter })
+      : getRecruiterApplicationStats();
+
+    statsRequest
       .then((res) => {
         if (!isMounted) return;
         if (res.success && res.data) {
@@ -172,7 +200,7 @@ const Applications = () => {
     return () => {
       isMounted = false;
     };
-  }, [refreshTrigger]);
+  }, [jobIdFilter, refreshTrigger]);
 
   // Fetch Applications Data (server-side search, filter and pagination)
   useEffect(() => {
@@ -466,10 +494,20 @@ const Applications = () => {
     }
   };
 
+  const postTitle =
+    stats?.opportunityTitle ||
+    location.state?.role ||
+    (jobIdFilter ? allCandidatesPool[0]?.role : "") ||
+    "";
+
   return (
     <div className="flex flex-col gap-6 w-full">
       {/* Header */}
-      <ApplicationHeader />
+      <ApplicationHeader
+        isPostScoped={Boolean(jobIdFilter)}
+        postTitle={postTitle}
+        allApplicationsPath={`${basePath}/applications`}
+      />
 
       {/* Stats Cards */}
       <div className="w-full min-w-0">

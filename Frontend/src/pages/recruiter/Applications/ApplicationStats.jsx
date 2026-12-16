@@ -7,7 +7,7 @@ const ApplicationStats = ({
   onStatusSelect,
 }) => {
   const totalApplications = stats?.totalApplications ?? stats?.totalApplicant ?? stats?.total ?? 0;
-  const appliedCount = stats?.applied ?? stats?.newApplicant ?? stats?.new ?? 0;
+  const appliedCount = stats?.pendingInterview ?? stats?.applied ?? stats?.newApplicant ?? stats?.new ?? 0;
   const shortlistedCount = stats?.shortlisted ?? 0;
   const selectedCount = stats?.selected ?? stats?.hired ?? 0;
 
