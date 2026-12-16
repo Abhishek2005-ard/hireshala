@@ -4,10 +4,17 @@ import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 /**
  * 1. Get stats for recruiter candidate screen
  * Endpoint: GET /api/v1/applications/recruiter/stats
+ * @param {Object} params - Optional { jobId, internshipId, applicationType }
  */
-export async function getRecruiterApplicationStats() {
+export async function getRecruiterApplicationStats(params = {}) {
   try {
-    const response = await PrivateApi.get("/applications/recruiter/stats");
+    const queryParams = Object.fromEntries(
+      Object.entries(params || {}).filter(
+        ([, v]) => v !== undefined && v !== null && v !== "" && v !== "All"
+      )
+    );
+    const config = Object.keys(queryParams).length > 0 ? { params: queryParams } : undefined;
+    const response = await PrivateApi.get("/applications/recruiter/stats", config);
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);
