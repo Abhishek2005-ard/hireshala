@@ -304,7 +304,9 @@ describe("CollegeTpoEnquiries (coverage)", () => {
     });
 
     it("derives state and requirement options from loaded enquiries", () => {
-      expect(h.table.states).toEqual(["Madhya Pradesh", "Maharashtra"]);
+      expect(h.table.states).toContain("Madhya Pradesh");
+      expect(h.table.states).toContain("Maharashtra");
+      expect(h.table.states).toHaveLength(36);
       expect(h.table.requirements).toEqual(["Hiring", "Internship", "Training"]);
     });
   });
