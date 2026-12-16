@@ -28,6 +28,13 @@ export const getExpiredDeadlineNote = (status, rawDeadline, entityLabel = "post"
   return `This ${entityLabel} is already expired.`;
 };
 
+const resolveReasonField = ({ explicit, updatedStatus, targetStatus, alternateStatus, reason, currentValue, isClearing }) => {
+  if (explicit !== undefined) return explicit;
+  if (updatedStatus === targetStatus && reason) return reason;
+  if (isClearing || updatedStatus === alternateStatus) return "";
+  return currentValue;
+};
+
 /**
  * Updates one item's status (and rejectionReason) in an Admin list state array.
  */
@@ -41,23 +48,24 @@ export const applyOpportunityStatusUpdate = (
     prev.map((item) => {
       if (item.id !== id) return item;
       const isClearing = updatedStatus === "Under Review" || updatedStatus === "Live";
-      let nextRejectionReason = item.rejectionReason;
-      if (updatedDoc?.rejectionReason !== undefined) {
-        nextRejectionReason = updatedDoc.rejectionReason;
-      } else if (updatedStatus === "Rejected" && reason) {
-        nextRejectionReason = reason;
-      } else if (isClearing || updatedStatus === "Recheck") {
-        nextRejectionReason = "";
-      }
-
-      let nextRecheckReason = item.recheckReason;
-      if (updatedDoc?.recheckReason !== undefined) {
-        nextRecheckReason = updatedDoc.recheckReason;
-      } else if (updatedStatus === "Recheck" && reason) {
-        nextRecheckReason = reason;
-      } else if (isClearing || updatedStatus === "Rejected") {
-        nextRecheckReason = "";
-      }
+      const nextRejectionReason = resolveReasonField({
+        explicit: updatedDoc?.rejectionReason,
+        updatedStatus,
+        targetStatus: "Rejected",
+        alternateStatus: "Recheck",
+        reason,
+        currentValue: item.rejectionReason,
+        isClearing,
+      });
+      const nextRecheckReason = resolveReasonField({
+        explicit: updatedDoc?.recheckReason,
+        updatedStatus,
+        targetStatus: "Recheck",
+        alternateStatus: "Rejected",
+        reason,
+        currentValue: item.recheckReason,
+        isClearing,
+      });
 
       return {
         ...item,

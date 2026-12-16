@@ -1,5 +1,6 @@
 // Shared presentation metadata for candidate application statuses.
 // Status values mirror the backend enum in `application.model.js`.
+import { subscribeLiveSync } from "../../../../utils/opportunityEvents";
 
 const STATUS_META = {
   APPLIED: {
@@ -315,5 +316,43 @@ export const rememberSubmittedApplicationSnapshot = (apiResponse, snapshot) => {
     rememberApplicationSnapshot(createdId, snapshot);
   }
 };
+
+export const mergeCachedApplicationMeta = (appKey, liveMeta) => {
+  const cached = appKey ? getApplicationSnapshot(appKey) : null;
+  const liveTitle = liveMeta?.title || "";
+  const resolved = {
+    title: liveTitle || cached?.title || liveMeta?.fallbackTitle || "",
+    companyName: liveTitle ? liveMeta.companyName : cached?.companyName || liveMeta.companyName,
+    logo: liveMeta.logo || cached?.logo || "",
+    location:
+      (liveMeta.hasLocation ? liveMeta.location : cached?.location) || liveMeta.location || "India",
+    salary: (liveMeta.hasSalary ? liveMeta.salary : cached?.salary) || liveMeta.salary || "",
+    employmentType: liveMeta.employmentType || cached?.employmentType || "",
+    opportunityId: liveMeta.opportunityId || cached?.opportunityId || "",
+  };
+  if (appKey && liveTitle) {
+    rememberApplicationSnapshot(appKey, resolved);
+  }
+  return resolved;
+};
+
+export const subscribeApplicationLiveSync = ({
+  isActive,
+  matchesOpportunityId,
+  onPatchStatus,
+  onRefresh,
+}) =>
+  subscribeLiveSync({
+    onRefresh: () => {
+      if (isActive()) onRefresh();
+    },
+    onOpportunityChange: ({ id: changedId, status: nextStatus } = {}) => {
+      if (!isActive() || !changedId) return;
+      const targetId = String(changedId);
+      if (matchesOpportunityId && !matchesOpportunityId(targetId)) return;
+      if (nextStatus) onPatchStatus(targetId, nextStatus);
+      onRefresh();
+    },
+  });
 
 export default getApplicationStatus;

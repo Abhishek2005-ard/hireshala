@@ -22,13 +22,12 @@ import {
   formatPrettyDate,
 } from "../../../utils/helper/detailsDataHelper";
 import { isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
-import { subscribeLiveSync } from "../../../utils/opportunityEvents";
 import getApplicationStatus, {
   applyOpportunityStatusToRecord,
   getApplicationOpportunityId,
-  getApplicationSnapshot,
-  rememberApplicationSnapshot,
+  mergeCachedApplicationMeta,
   resolveCandidateApplicationStatus,
+  subscribeApplicationLiveSync,
 } from "./utils/applicationStatus";
 
 const DetailList = ({ title, items }) => (
@@ -113,20 +112,14 @@ const ApplicationDetail = () => {
 
     void loadApplication();
 
-    const unsubscribeSync = subscribeLiveSync({
-      onRefresh: () => {
-        if (isActive) void loadApplication({ silent: true });
+    const unsubscribeSync = subscribeApplicationLiveSync({
+      isActive: () => isActive,
+      matchesOpportunityId: (targetId) =>
+        !opportunityIdRef.current || opportunityIdRef.current === targetId,
+      onPatchStatus: (targetId, nextStatus) => {
+        setApplication((prev) => applyOpportunityStatusToRecord(prev, targetId, nextStatus));
       },
-      onOpportunityChange: ({ id: changedId, status: nextStatus } = {}) => {
-        if (!isActive || !changedId) return;
-        const targetId = String(changedId);
-        if (opportunityIdRef.current && opportunityIdRef.current !== targetId) return;
-
-        if (nextStatus) {
-          setApplication((prev) => applyOpportunityStatusToRecord(prev, targetId, nextStatus));
-        }
-        void loadApplication({ silent: true });
-      },
+      onRefresh: () => void loadApplication({ silent: true }),
     });
 
     return () => {
@@ -182,41 +175,27 @@ const ApplicationDetail = () => {
       return { ...entry, key: `${base}#${occurrence}` };
     });
 
-    const cached = getApplicationSnapshot(application?._id || id);
-    const liveTitle = opportunity?.title || application?.jobTitle || application?.opportunityTitle || "";
-    const resolvedTitle = liveTitle || cached?.title || (isJob ? "Job Opening" : "Internship");
-    const resolvedCompany = opportunity?.title
-      ? extractCompanyName(opportunity, application)
-      : cached?.companyName || extractCompanyName(opportunity, application);
-    const resolvedLogo = extractLogoUrl(opportunity, application) || cached?.logo || "";
-    const resolvedLocation = opportunity?.location
-      ? formatLocationStr(opportunity.location) || "India"
-      : cached?.location || "India";
-    const resolvedSalary =
-      opportunity?.package || opportunity?.stipend
-        ? formatPackageStr(opportunity?.package, opportunity?.stipend, opportunity?.internshipType)
-        : cached?.salary || formatPackageStr(opportunity?.package, opportunity?.stipend, opportunity?.internshipType);
-
-    if (application?._id && liveTitle) {
-      rememberApplicationSnapshot(application._id, {
-        title: liveTitle,
-        companyName: resolvedCompany,
-        logo: resolvedLogo,
-        location: resolvedLocation,
-        salary: resolvedSalary,
-        opportunityId: getApplicationOpportunityId(application),
-      });
-    }
+    const resolved = mergeCachedApplicationMeta(application?._id || id, {
+      title: opportunity?.title || application?.jobTitle || application?.opportunityTitle || "",
+      fallbackTitle: isJob ? "Job Opening" : "Internship",
+      companyName: extractCompanyName(opportunity, application),
+      logo: extractLogoUrl(opportunity, application),
+      location: formatLocationStr(opportunity?.location) || "India",
+      hasLocation: Boolean(opportunity?.location),
+      salary: formatPackageStr(opportunity?.package, opportunity?.stipend, opportunity?.internshipType),
+      hasSalary: Boolean(opportunity?.package || opportunity?.stipend),
+      opportunityId: getApplicationOpportunityId(application),
+    });
 
     return {
       isJob,
       isManaged: Boolean(application?.isManaged || isManagedOpportunity(opportunity)),
       opportunity,
-      title: resolvedTitle,
-      companyName: resolvedCompany,
-      logo: resolvedLogo,
-      location: resolvedLocation,
-      salary: resolvedSalary,
+      title: resolved.title,
+      companyName: resolved.companyName,
+      logo: resolved.logo,
+      location: resolved.location,
+      salary: resolved.salary,
       aboutText,
       responsibilityItems: toItems(responsibilities),
       requirementItems: toItems(requirements),

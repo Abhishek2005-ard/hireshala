@@ -1,45 +1,47 @@
 import { AlertCircle, Clock, Trash2 } from 'lucide-react';
 
+const ROSE_THEME = {
+  boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
+  iconClass: 'text-rose-600',
+  headingClass: 'text-rose-800',
+  textClass: 'text-rose-700',
+};
+
+const AMBER_THEME = {
+  boxClass: 'border-amber-200 bg-amber-50/90 text-amber-900',
+  iconClass: 'text-amber-600',
+  headingClass: 'text-amber-900',
+  textClass: 'text-amber-800',
+};
+
 const REASON_CONFIG = {
   deleted: {
     testId: 'admin-deletion-reason-banner',
     heading: 'Deletion reason',
     fallback: 'No deletion reason provided.',
     Icon: Trash2,
-    boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
-    iconClass: 'text-rose-600',
-    headingClass: 'text-rose-800',
-    textClass: 'text-rose-700',
+    ...ROSE_THEME,
   },
   rejected: {
     testId: 'admin-rejection-reason-banner',
     heading: 'Rejection comment',
     fallback: 'No rejection reason provided.',
     Icon: AlertCircle,
-    boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
-    iconClass: 'text-rose-600',
-    headingClass: 'text-rose-800',
-    textClass: 'text-rose-700',
+    ...ROSE_THEME,
   },
   recheck: {
     testId: 'admin-recheck-reason-banner',
     heading: 'Recheck / Improvement comment',
     fallback: 'No improvement comment provided.',
     Icon: AlertCircle,
-    boxClass: 'border-amber-200 bg-amber-50/90 text-amber-900',
-    iconClass: 'text-amber-600',
-    headingClass: 'text-amber-900',
-    textClass: 'text-amber-800',
+    ...AMBER_THEME,
   },
   expired: {
     testId: 'admin-expired-deadline-note',
     heading: 'Already expired',
     fallback: 'This post is already expired.',
     Icon: Clock,
-    boxClass: 'border-amber-200 bg-amber-50/90 text-amber-900',
-    iconClass: 'text-amber-600',
-    headingClass: 'text-amber-900',
-    textClass: 'text-amber-800',
+    ...AMBER_THEME,
   },
 };
 

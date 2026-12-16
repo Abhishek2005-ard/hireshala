@@ -8,13 +8,12 @@ import HireshalaServices from "./components/HireShalaServices";
 import { getCandidateApplications } from "../../../services/candidate/applicationServices";
 import { getPublicJobs } from "../../../services/jobs/publicJobService";
 import { getPublicInternships } from "../../../services/internship/publicInternshipService";
-import { subscribeLiveSync } from "../../../utils/opportunityEvents";
 import {
   applyOpportunityStatusToRecord,
   getApplicationOpportunityId,
-  getApplicationSnapshot,
   isApplicationOpportunityDeleted,
-  rememberApplicationSnapshot,
+  mergeCachedApplicationMeta,
+  subscribeApplicationLiveSync,
 } from "./utils/applicationStatus";
 import {
   formatPackageStr,
@@ -88,47 +87,36 @@ const formatAppRecord = (item, idx, oppMap = new Map()) => {
     "India";
 
   const appKey = item?._id ? String(item._id) : "";
-  const cached = appKey ? getApplicationSnapshot(appKey) : null;
   const deletedOpportunity = isApplicationOpportunityDeleted(item);
-  const liveTitle = targetOpp?.title || item?.jobTitle || item?.opportunityTitle || "";
-  const resolvedTitle = liveTitle || cached?.title || "";
-  const resolvedCompanyName = targetOpp?.title ? compName : (cached?.companyName || compName);
-  const resolvedLogo = logo || cached?.logo || "";
-  const resolvedLocation = (targetOpp?.location ? loc : cached?.location) || loc;
-  const resolvedSalary = (targetOpp?.package || targetOpp?.stipend ? sal : cached?.salary) || sal;
-  const resolvedEmploymentType =
-    targetOpp?.employmentType ||
-    targetOpp?.internshipType ||
-    cached?.employmentType ||
-    (isJob ? "Full-Time" : "Internship");
-  const resolvedOppId = oppId ? String(oppId) : (cached?.opportunityId || "");
-
-  if (appKey && liveTitle) {
-    rememberApplicationSnapshot(appKey, {
-      title: liveTitle,
-      companyName: resolvedCompanyName,
-      logo: resolvedLogo,
-      location: resolvedLocation,
-      salary: resolvedSalary,
-      employmentType: resolvedEmploymentType,
-      opportunityId: resolvedOppId,
-    });
-  }
+  const resolved = mergeCachedApplicationMeta(appKey, {
+    title: targetOpp?.title || item?.jobTitle || item?.opportunityTitle || "",
+    companyName: compName,
+    logo,
+    location: loc,
+    hasLocation: Boolean(targetOpp?.location),
+    salary: sal,
+    hasSalary: Boolean(targetOpp?.package || targetOpp?.stipend),
+    employmentType:
+      targetOpp?.employmentType ||
+      targetOpp?.internshipType ||
+      (isJob ? "Full-Time" : "Internship"),
+    opportunityId: oppId ? String(oppId) : "",
+  });
 
   // Return formatted object
   // which ApplicationTabs can display
   return {
     id: item?._id || idx + 1,
     _id: item?._id,
-    logo: resolvedLogo,
-    companyName: resolvedCompanyName,
-    jobTitle: resolvedTitle || undefined,
-    location: resolvedLocation,
-    salary: resolvedSalary,
-    employmentType: resolvedEmploymentType,
+    logo: resolved.logo,
+    companyName: resolved.companyName,
+    jobTitle: resolved.title || undefined,
+    location: resolved.location,
+    salary: resolved.salary,
+    employmentType: resolved.employmentType || (isJob ? "Full-Time" : "Internship"),
     appliedDate: formatAppliedDate(item),
     status: item?.status?.toLowerCase() || "pending",
-    opportunityId: resolvedOppId,
+    opportunityId: resolved.opportunityId,
     opportunityStatus: targetOpp?.status || (deletedOpportunity ? "DELETED" : ""),
     type: isJob ? "job" : "internship",
     isManaged,
@@ -261,22 +249,15 @@ const Application = () => {
 
     void loadApplications();
 
-    const unsubscribeSync = subscribeLiveSync({
-      onRefresh: () => {
-        if (isMounted) void loadApplications({ silent: true });
+    const unsubscribeSync = subscribeApplicationLiveSync({
+      isActive: () => isMounted,
+      matchesOpportunityId: (targetId) => trackedOppIdsRef.current.has(targetId),
+      onPatchStatus: (targetId, nextStatus) => {
+        setApplicationsList((prev) =>
+          prev.map((app) => applyOpportunityStatusToRecord(app, targetId, nextStatus))
+        );
       },
-      onOpportunityChange: ({ id: changedId, status: nextStatus } = {}) => {
-        if (!isMounted || !changedId) return;
-        const targetId = String(changedId);
-        if (!trackedOppIdsRef.current.has(targetId)) return;
-
-        if (nextStatus) {
-          setApplicationsList((prev) =>
-            prev.map((app) => applyOpportunityStatusToRecord(app, targetId, nextStatus))
-          );
-        }
-        void loadApplications({ silent: true });
-      },
+      onRefresh: () => void loadApplications({ silent: true }),
     });
 
     return () => {
