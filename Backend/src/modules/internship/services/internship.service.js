@@ -49,6 +49,10 @@ import {
   invalidatePublicListCache,
   withLock,
 } from "../utils/internship.cache.js";
+import {
+  notifyManagerOpportunityPosted,
+  shouldNotifyManagerOnOpportunitySubmit,
+} from "../../job/events/opportunity.events.js";
 
 // Statuses a recruiter may set. Everything else is an admin decision.
 const RECRUITER_SETTABLE_STATUSES = [
@@ -76,6 +80,7 @@ const buildPagination = (page, limit, total) => ({
 // field list so the two can never drift apart.
 export const RECRUITER_POSTING_SELECT = [
   "_id",
+  "manager",
   "isAdminManaged",
   "isManagedHiringHr",
   "managedHiringHrId",
@@ -322,6 +327,15 @@ export const createInternshipService = async (
     if (resolvedStatus === INTERNSHIP_STATUS.PUBLISHED) {
       await invalidatePublicListCache();
     }
+    if (shouldNotifyManagerOnOpportunitySubmit(null, createdInternship.status)) {
+      await notifyManagerOpportunityPosted({
+        recruiter,
+        recruiterId: recruiter._id,
+        opportunityType: "INTERNSHIP",
+        opportunityId: createdInternship._id,
+        title: createdInternship.title,
+      });
+    }
     return createdInternship;
   } catch (error) {
     logUnexpected("Failed to create internship", error);
@@ -566,6 +580,15 @@ export const updateInternshipService = async (
       savedInternship.status === INTERNSHIP_STATUS.PUBLISHED
     ) {
       await invalidatePublicListCache();
+    }
+    if (shouldNotifyManagerOnOpportunitySubmit(previousStatus, savedInternship.status)) {
+      await notifyManagerOpportunityPosted({
+        recruiter,
+        recruiterId: recruiter._id,
+        opportunityType: "INTERNSHIP",
+        opportunityId: savedInternship._id,
+        title: savedInternship.title,
+      });
     }
     return savedInternship;
   } catch (error) {
