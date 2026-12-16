@@ -60,38 +60,23 @@ describe("getApplicationStatus", () => {
     });
   });
 
-  it("resolves DELETED or REJECTED jobs/internships as deleted and restores Applied when re-approved", () => {
-    const deletedJob = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      type: "job",
-      opportunityStatus: "DELETED",
-    });
-    expect(deletedJob.label).toBe("Job Deleted");
-    expect(deletedJob.isOpportunityUnavailable).toBe(true);
+  it("resolves DELETED, REJECTED, or recruiter-deleted listings as unavailable and restores Applied when PUBLISHED", () => {
+    const cases = [
+      [{ status: "APPLIED", type: "job", opportunityStatus: "DELETED" }, "Job Deleted", true],
+      [{ status: "APPLIED", type: "job", rawApplication: { jobId: { status: "REJECTED" } } }, "Job Deleted", true],
+      [{ status: "APPLIED", type: "internship", rawApplication: { internshipId: { status: "REJECTED" } } }, "Internship Deleted", true],
+      [{ status: "APPLIED", type: "job", rawApplication: { jobId: { status: "PUBLISHED" } } }, "Applied", false],
+      [{ status: "APPLIED", applicationType: "JOB", jobId: null }, "Job Deleted", true],
+      [{ status: "APPLIED", applicationType: "INTERNSHIP", internshipId: { isDeleted: true } }, "Internship Deleted", true],
+      [{ status: "APPLIED", applicationType: "JOB", jobId: { deletedAt: "2026-12-16T10:00:00Z" } }, "Job Deleted", true],
+      [{ status: "APPLIED", applicationType: "JOB", isOpportunityDeleted: true }, "Job Deleted", true],
+    ];
 
-    const rejectedJob = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      type: "job",
-      rawApplication: { jobId: { status: "REJECTED" } },
-    });
-    expect(rejectedJob.label).toBe("Job Deleted");
-    expect(rejectedJob.isOpportunityUnavailable).toBe(true);
-
-    const rejectedInternship = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      type: "internship",
-      rawApplication: { internshipId: { status: "REJECTED" } },
-    });
-    expect(rejectedInternship.label).toBe("Internship Deleted");
-    expect(rejectedInternship.isOpportunityUnavailable).toBe(true);
-
-    const reapprovedJob = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      type: "job",
-      rawApplication: { jobId: { status: "PUBLISHED" } },
-    });
-    expect(reapprovedJob.label).toBe("Applied");
-    expect(reapprovedJob.isOpportunityUnavailable).toBe(false);
+    for (const [record, expectedLabel, expectedUnavailable] of cases) {
+      const resolved = resolveCandidateApplicationStatus(record);
+      expect(resolved.label).toBe(expectedLabel);
+      expect(resolved.isOpportunityUnavailable).toBe(expectedUnavailable);
+    }
   });
 
   it("extracts opportunity id and patches status on formatted application records", () => {
@@ -108,40 +93,6 @@ describe("getApplicationStatus", () => {
     expect(updated.opportunityStatus).toBe("REJECTED");
     expect(updated.rawApplication.jobId.status).toBe("REJECTED");
     expect(applyOpportunityStatusToRecord(record, "other-id", "DELETED")).toBe(record);
-  });
-
-  it("shows Job Deleted / Internship Deleted when recruiter deletes via null ref, isDeleted, or deletedAt", () => {
-    const hardDeletedJob = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      applicationType: "JOB",
-      jobId: null,
-    });
-    expect(hardDeletedJob.label).toBe("Job Deleted");
-    expect(hardDeletedJob.isOpportunityUnavailable).toBe(true);
-
-    const softDeletedIntern = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      applicationType: "INTERNSHIP",
-      internshipId: { isDeleted: true },
-    });
-    expect(softDeletedIntern.label).toBe("Internship Deleted");
-    expect(softDeletedIntern.isOpportunityUnavailable).toBe(true);
-
-    const deletedAtJob = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      applicationType: "JOB",
-      jobId: { deletedAt: "2026-12-16T10:00:00Z" },
-    });
-    expect(deletedAtJob.label).toBe("Job Deleted");
-    expect(deletedAtJob.isOpportunityUnavailable).toBe(true);
-
-    const flagDeleted = resolveCandidateApplicationStatus({
-      status: "APPLIED",
-      applicationType: "JOB",
-      isOpportunityDeleted: true,
-    });
-    expect(flagDeleted.label).toBe("Job Deleted");
-    expect(flagDeleted.isOpportunityUnavailable).toBe(true);
   });
 
   it("remembers opportunity title and company from application submission response", () => {
