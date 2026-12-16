@@ -44,6 +44,10 @@ import {
 
 import logger from "../../../config/logger.config.js";
 import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import {
+  emitOpportunityRemoved,
+  emitOpportunityStatusChanged,
+} from "../events/opportunity.events.js";
 
 // ================ getPublicJobs ========== //
 
@@ -126,6 +130,7 @@ async function enforceFreeMonthlyJobQuota(recruiter) {
       plan: { $ne: "PREMIUM" },
       isPaid: { $ne: true },
       status: { $nin: [JOB_STATUS.PENDING_PAYMENT, JOB_STATUS.DRAFT] },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
     Internship.countDocuments({
       recruiterId: recruiter._id,
@@ -133,6 +138,7 @@ async function enforceFreeMonthlyJobQuota(recruiter) {
       plan: { $ne: "PREMIUM" },
       isPaid: { $ne: true },
       status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
   ]);
 
@@ -402,6 +408,19 @@ export const updateJobService = async (jobId, updateData, user) => {
       updateData.rejectionReason = "";
       updateData.rejectedAt = null;
       updateData.rejectedBy = null;
+      updateData.recheckReason = "";
+      updateData.recheckedAt = null;
+      updateData.recheckedBy = null;
+    } else if (
+      updateData.status === JOB_STATUS.UNDER_REVIEW ||
+      updateData.status === JOB_STATUS.PUBLISHED
+    ) {
+      updateData.rejectionReason = "";
+      updateData.rejectedAt = null;
+      updateData.rejectedBy = null;
+      updateData.recheckReason = "";
+      updateData.recheckedAt = null;
+      updateData.recheckedBy = null;
     }
 
     if (isAdminManaged) {
@@ -450,6 +469,10 @@ export const deleteJobService = async (jobId, userId) => {
     throw new ApiError(404, "Job not found");
   }
 
+  if (job.isDeleted && job.deletedByRole === "RECRUITER") {
+    throw new ApiError(404, "Job not found");
+  }
+
   const isManagedHr =
     recruiter.isAdminManaged ||
     recruiter.isManagedHiringHr ||
@@ -463,8 +486,30 @@ export const deleteJobService = async (jobId, userId) => {
     throw new ApiError(403, "You are not the owner of this job");
   }
 
-  const deleted = await deleteJob(jobId);
-  await recordDeletedOpportunity(recruiter._id);
+  const wasAlreadyDeleted =
+    job.status === JOB_STATUS.DELETED || job.isDeleted === true;
+
+  const deleted = await deleteJob(jobId, {
+    deletedBy: userId,
+    deletedByRole: "RECRUITER",
+  });
+
+  if (!wasAlreadyDeleted) {
+    await recordDeletedOpportunity(recruiter._id);
+  }
+
+  const deletedId = String(deleted?._id || job._id || jobId);
+  emitOpportunityRemoved({
+    opportunityType: "JOB",
+    id: deletedId,
+    status: JOB_STATUS.DELETED,
+  });
+  emitOpportunityStatusChanged({
+    opportunityType: "JOB",
+    id: deletedId,
+    status: JOB_STATUS.DELETED,
+  });
+
   return deleted;
 };
 

@@ -259,6 +259,17 @@ const jobSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedByRole: {
+      type: String,
+      enum: ["ADMIN", "RECRUITER", null],
+      default: null,
+      index: true,
+    },
     rejectionReason: {
       type: String,
       trim: true,
@@ -270,6 +281,21 @@ const jobSchema = new mongoose.Schema(
       default: null,
     },
     rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    recheckReason: {
+      type: String,
+      trim: true,
+      maxLength: 500,
+      default: "",
+    },
+    recheckedAt: {
+      type: Date,
+      default: null,
+    },
+    recheckedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
