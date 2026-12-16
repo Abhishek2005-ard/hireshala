@@ -1,6 +1,7 @@
 import express from "express";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
-import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { actionForMethod, adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireAccessPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
 
@@ -31,7 +32,7 @@ import {
 
 const router = express.Router();
 
-const allowAdminOrManager = (req, _res, next) => {
+export const allowAdminOrManager = (req, res, next) => {
   if (!req.user) {
     return next(new ApiError(401, "Authentication required"));
   }
@@ -43,10 +44,16 @@ const allowAdminOrManager = (req, _res, next) => {
   if (
     normalizedRole === "admin" ||
     normalizedRole === "superadmin" ||
-    normalizedRole === "subadmin" ||
     normalizedRole === ROLES.MANAGER
   ) {
     return next();
+  }
+
+  if (normalizedRole === "subadmin") {
+    return requireAccessPermission(
+      "manager-management",
+      actionForMethod(req.method)
+    )(req, res, next);
   }
 
   return next(
