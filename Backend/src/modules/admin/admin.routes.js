@@ -222,7 +222,7 @@ router.use("/vacancies",
 
 router.use("/selected-students",
   authMiddleware,
-  requireAdminModulePermission("job-posted-list"),
+  requireAdminModulePermission("selected-students"),
   selectedStudentsRoutes
 );
 

@@ -329,3 +329,31 @@ test("access-management router contains the add, list, view, update, status and 
   );
   assert.ok(matchesAccessRoute);
 });
+
+test("selected-students permission is decoupled from job-posted-list", () => {
+  const selectedStudentsOnly = {
+    isActive: true,
+    status: "active",
+    permissions: [{ module: "selected-students", actions: ["view"] }],
+  };
+  const jobPostedOnly = {
+    isActive: true,
+    status: "active",
+    permissions: [{ module: "job-posted-list", actions: ["view", "edit"] }],
+  };
+
+  assert.doesNotThrow(() =>
+    assertSubAdminPermission(selectedStudentsOnly, "selected-students", "view"),
+  );
+  assert.throws(
+    () => assertSubAdminPermission(selectedStudentsOnly, "job-posted-list", "view"),
+    (err) => err?.statusCode === 403,
+  );
+  assert.throws(
+    () => assertSubAdminPermission(jobPostedOnly, "selected-students", "view"),
+    (err) => err?.statusCode === 403,
+  );
+  assert.doesNotThrow(() =>
+    assertSubAdminPermission(jobPostedOnly, "job-posted-list", "view"),
+  );
+});
