@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   MapPin,
   Calendar,
+  Clock,
   ArrowRight,
   ArrowLeft,
   Share2,
@@ -36,6 +37,7 @@ import {
   isJobOpportunity,
   formatStipendOrSalary,
 } from "../../../../../utils/helper/opportunityFormatter";
+import { formatPostedTime } from "../../../../../utils/helper/formatPostedTime";
 
 const formatWorkModeDisplay = (mode) => {
   if (!mode) return "";
@@ -281,6 +283,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const openingsDisplay = String(
     item.openings ?? item.numberOfOpenings ?? item.vacancies ?? "Not specified by company"
   );
+  const postedTime = isJob ? formatPostedTime(item.postedAt) : "";
 
   // Parsed sections
   const aboutText = item.about || item.aboutTheRole || item.description || "";
@@ -401,6 +404,13 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                         ? openingsDisplay
                         : Number(openingsDisplay).toLocaleString()}
                     </span>
+                  </span>
+                )}
+
+                {postedTime && (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
+                    <span>{postedTime}</span>
                   </span>
                 )}
               </div>
