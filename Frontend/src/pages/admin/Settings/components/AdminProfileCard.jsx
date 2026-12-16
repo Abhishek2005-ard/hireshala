@@ -1,7 +1,7 @@
-import { User, Pencil, Mail, Phone, Lock, Key } from "lucide-react";
+import { User, Mail, Phone, Lock, Key } from "lucide-react";
 import HireshalaLogo from "../../../../assets/icons/Company/hireshala.svg";
 
-const AdminProfileCard = ({ profile, onUpdateProfile, onChangePassword }) => {
+const AdminProfileCard = ({ profile, onChangePassword }) => {
   return (
     <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 md:p-7">
       {/* Header */}
@@ -67,20 +67,7 @@ const AdminProfileCard = ({ profile, onUpdateProfile, onChangePassword }) => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onUpdateProfile}
-            className="flex items-center justify-center gap-[3px] sm:gap-[8px] px-2 sm:px-[24px] py-1 sm:py-[16px] h-[30px] sm:h-[52px] rounded-[8px] bg-[#D8E2FF] text-[#004395] cursor-pointer shrink-0 hover:bg-[#CBE0FF] transition-colors"
-            style={{ backgroundColor: "#D8E2FF", borderRadius: "8px" }}
-          >
-            <Pencil className="stroke-[2.2] text-[#004395] w-3.5 h-3.5 sm:w-[18px] sm:h-[18px]" />
-            <span
-              className="font-inter font-medium text-[10px] sm:text-[14px] leading-[14px] sm:leading-[20px] tracking-[0.14px] text-[#004395] text-center whitespace-nowrap"
-              style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, color: "#004395" }}
-            >
-              Update Profile
-            </span>
-          </button>
+
         </div>
 
         {/* Profile Details Table */}

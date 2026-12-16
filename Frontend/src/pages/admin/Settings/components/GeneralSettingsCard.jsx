@@ -1,16 +1,25 @@
 import {
   Settings as SettingsIcon,
-  Pencil,
   Building2,
   Tag,
   Mail,
   Phone,
-  ExternalLink,
+  Exte
+alLink,
   Sliders,
+  ChevronDown,
 } from "lucide-react";
 
-const GeneralSettingsCard = ({ settings, onEdit }) => {
-  return (
+const PAGINATION_OPTIONS = [
+  "10 items per page",
+  "25 items per page",
+  "50 items per page",
+  "100 items per page",
+];
+
+const GeneralSettingsCard = ({ settings, onPaginationChange }) => {
+  retu
+ (
     <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 md:p-7">
       {/* Header */}
       <div className="flex items-start justify-between mb-4 sm:mb-6 gap-2">
@@ -39,27 +48,6 @@ const GeneralSettingsCard = ({ settings, onEdit }) => {
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={onEdit}
-          className="flex items-center justify-center gap-[4px] p-2 sm:px-[16px] sm:py-[8px] h-[34px] sm:h-[38px] rounded-[8px] bg-[#DCE9FF] text-[#0058BE] border border-[#DCE9FF] cursor-pointer shrink-0 hover:bg-[#CBE0FF] transition-colors"
-          style={{
-            backgroundColor: "#DCE9FF",
-            borderRadius: "8px",
-            gap: "4px",
-            borderWidth: "1px",
-            borderColor: "#DCE9FF",
-          }}
-        >
-          <Pencil className="w-4 h-4 stroke-[2.2] text-[#0058BE]" style={{ width: "16px", height: "16px", color: "#0058BE" }} />
-          <span
-            className="font-inter font-medium text-[14px] leading-[20px] tracking-[0.14px] text-[#0058BE] text-center hidden sm:inline"
-            style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, fontSize: "14px", lineHeight: "20px", letterSpacing: "0.14px", color: "#0058BE" }}
-          >
-            Edit Settings
-          </span>
-        </button>
       </div>
 
       {/* Details List */}
@@ -114,7 +102,7 @@ const GeneralSettingsCard = ({ settings, onEdit }) => {
             </span>
           </div>
           <div
-            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] hover:underline cursor-pointer truncate"
+            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] truncate"
             style={{ fontFamily: "'Inter', sans-serif", fontWeight: 400, color: "#0058BE" }}
           >
             {settings?.supportEmail || "support@Hireshala.com"}
@@ -143,7 +131,8 @@ const GeneralSettingsCard = ({ settings, onEdit }) => {
         {/* Official Website */}
         <div className="flex items-center justify-between p-3 sm:p-[24px] min-h-[54px] sm:min-h-[73px] bg-white hover:bg-gray-50/40 transition-colors gap-2">
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
-            <ExternalLink className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style={{ color: "#45464D" }} />
+            <Exte
+alLink className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style={{ color: "#45464D" }} />
             <span
               className="font-inter font-medium text-[13px] sm:text-[16px] leading-[18px] sm:leading-[20px] tracking-[0.14px] text-[#45464D]"
               style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, color: "#45464D" }}
@@ -152,10 +141,10 @@ const GeneralSettingsCard = ({ settings, onEdit }) => {
             </span>
           </div>
           <div
-            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] hover:underline cursor-pointer truncate"
+            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] truncate"
             style={{ fontFamily: "'Inter', sans-serif", fontWeight: 400, color: "#0058BE" }}
           >
-            {settings?.officialWebsite || "www.Hireshala.com"}
+            {settings?.officialWebsite || "https://hireshala.com"}
           </div>
         </div>
 
@@ -163,20 +152,30 @@ const GeneralSettingsCard = ({ settings, onEdit }) => {
         <div className="flex items-center justify-between p-3 sm:p-[24px] min-h-[54px] sm:min-h-[73px] bg-white hover:bg-gray-50/40 transition-colors gap-2">
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <Sliders className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style={{ color: "#45464D" }} />
-            <span
+            <label
+              htmlFor="default-pagination-limit-select"
               className="font-inter font-medium text-[13px] sm:text-[16px] leading-[18px] sm:leading-[20px] tracking-[0.14px] text-[#45464D]"
               style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, color: "#45464D" }}
             >
               Default Pagination Limit
-            </span>
+            </label>
           </div>
-          <div className="text-right shrink-0">
-            <span
-              className="inline-flex items-center px-2.5 py-1 sm:px-4 sm:py-1.5 bg-[#DCE9FF] text-[#0058BE] border border-[#BFDBFE] rounded-[8px] font-inter font-bold text-[11px] sm:text-[14px] leading-[16px] sm:leading-[20px] tracking-[0.14px]"
+          <div className="relative text-right shrink-0">
+            <select
+              id="default-pagination-limit-select"
+              aria-label="Default Pagination Limit"
+              value={settings?.defaultPaginationLimit || "25 items per page"}
+              onChange={(e) => onPaginationChange?.(e.target.value)}
+              className="appearance-none pl-2.5 pr-7 py-1 sm:pl-4 sm:pr-9 sm:py-1.5 bg-[#DCE9FF] hover:bg-[#CBE0FF] text-[#0058BE] border border-[#BFDBFE] rounded-[8px] font-inter font-bold text-[11px] sm:text-[14px] leading-[16px] sm:leading-[20px] tracking-[0.14px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0058BE]/30 transition-colors"
               style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, color: "#0058BE" }}
             >
-              {settings?.defaultPaginationLimit || "25 items per page"}
-            </span>
+              {PAGINATION_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0058BE] absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
       </div>

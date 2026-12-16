@@ -5,11 +5,16 @@ import { AdminPageHeader } from "../../../components/admin/common";
 import GeneralSettingsCard from "./components/GeneralSettingsCard";
 import AdminProfileCard from "./components/AdminProfileCard";
 
-import {
-  EditGeneralModal,
-  UpdateProfileModal,
-  ChangePasswordModal,
-} from "./components/SettingsModals";
+import { ChangePasswordModal } from "./components/SettingsModals";
+
+const PAGINATION_STORAGE_KEY = "adminDefaultPaginationLimit";
+const getSavedPagination = () => {
+  try {
+    return localStorage.getItem(PAGINATION_STORAGE_KEY) || "25 items per page";
+  } catch {
+    return "25 items per page";
+  }
+};
 
 const Settings = () => {
   // State for General Settings
@@ -19,11 +24,11 @@ const Settings = () => {
     supportEmail: "support@Hireshala.com",
     contactNumber: "+91 98765 43210",
     officialWebsite: "www.Hireshala.com",
-    defaultPaginationLimit: "25 items per page",
+    defaultPaginationLimit: getSavedPagination(),
   });
 
   // State for Admin Profile
-  const [adminProfile, setAdminProfile] = useState({
+  const [adminProfile] = useState({
     name: "Hireshala",
     email: "Hireshala@Hireshala.com",
     phone: "+91 98123 45678",
@@ -34,9 +39,6 @@ const Settings = () => {
   // Modal active state: 'edit_general', 'update_profile', 'change_password', null
   const [activeModal, setActiveModal] = useState(null);
 
-  // Modal form states
-  const [generalForm, setGeneralForm] = useState({ ...generalSettings });
-  const [profileForm, setProfileForm] = useState({ ...adminProfile });
   const [passwordForm, setPasswordForm] = useState({
     current: "",
     newPass: "",
@@ -44,18 +46,17 @@ const Settings = () => {
   });
 
   // Handlers
-  const handleSaveGeneral = (e) => {
-    e.preventDefault();
-    setGeneralSettings({ ...generalForm });
-    setActiveModal(null);
-    toast.success("General settings updated successfully!");
-  };
-
-  const handleSaveProfile = (e) => {
-    e.preventDefault();
-    setAdminProfile({ ...profileForm });
-    setActiveModal(null);
-    toast.success("Admin profile updated successfully!");
+  const handlePaginationChange = (newLimit) => {
+    setGeneralSettings((prev) => ({
+      ...prev,
+      defaultPaginationLimit: newLimit,
+    }));
+    try {
+      localStorage.setItem(PAGINATION_STORAGE_KEY, newLimit);
+    } catch {
+      // Ignore storage errors
+    }
+    toast.success("Default pagination limit updated to " + newLimit);
   };
 
   const handleChangePassword = (e) => {
@@ -89,21 +90,13 @@ const Settings = () => {
         {/* Card 1: General Settings */}
         <GeneralSettingsCard
           settings={generalSettings}
-          onEdit={() => {
-            setGeneralForm({ ...generalSettings });
-            setActiveModal("edit_general");
-          }}
+          onPaginationChange={handlePaginationChange}
         />
 
         {/* Card 3: Admin Profile */}
         <AdminProfileCard
           profile={adminProfile}
-          onUpdateProfile={() => {
-            setProfileForm({ ...adminProfile });
-            setActiveModal("update_profile");
-          }}
           onChangePassword={() => setActiveModal("change_password")}
-          onManageSecurity={handleManageSecurity}
         />
 
         {/* Card 4: Security Settings */}
@@ -114,23 +107,7 @@ const Settings = () => {
       </div>
 
       {/* Modals */}
-      <EditGeneralModal
-        isOpen={activeModal === "edit_general"}
-        onClose={() => setActiveModal(null)}
-        formData={generalForm}
-        setFormData={setGeneralForm}
-        onSave={handleSaveGeneral}
-      />
 
-
-
-      <UpdateProfileModal
-        isOpen={activeModal === "update_profile"}
-        onClose={() => setActiveModal(null)}
-        profileData={profileForm}
-        setProfileData={setProfileForm}
-        onSave={handleSaveProfile}
-      />
 
       <ChangePasswordModal
         isOpen={activeModal === "change_password"}
