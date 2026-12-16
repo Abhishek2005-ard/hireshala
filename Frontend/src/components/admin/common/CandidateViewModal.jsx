@@ -1618,36 +1618,38 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                   </div>
                 </div>
 
-                {/* Top Right Action Buttons: Print | Edit Profile | Block Account */}
-                <div className="flex items-center gap-2.5 flex-wrap self-start">
-                  <button
-                    type="button"
-                    onClick={() => onDelete?.(candidateData)}
-                    className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleEditActiveSection}
-                    disabled={!isCurrentTabEditable || !canEditStudent}
-                    title={getEditButtonTitle(canEditStudent, isCurrentTabEditable, activeTab)}
-                    className="px-4 py-2 bg-[#0A58D0] hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-all active:scale-95 cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <Pencil size={13} />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleBlockClick}
-                    className={`px-4 py-2 border text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5 ${isBlocked
-                      ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-700"
-                      : "bg-white hover:bg-rose-50 border-rose-200 text-rose-600"
-                      }`}
-                  >
-                    {isBlocked ? "Unblock Account" : "Block Account"}
-                  </button>
-                </div>
+                {/* Top Right Action Buttons: Delete | Edit Profile | Block Account */}
+                {canEditStudent && (
+                  <div className="flex items-center gap-2.5 flex-wrap self-start">
+                    <button
+                      type="button"
+                      onClick={() => onDelete?.(candidateData)}
+                      className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleEditActiveSection}
+                      disabled={!isCurrentTabEditable}
+                      title={getEditButtonTitle(canEditStudent, isCurrentTabEditable, activeTab)}
+                      className="px-4 py-2 bg-[#0A58D0] hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-all active:scale-95 cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Pencil size={13} />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBlockClick}
+                      className={`px-4 py-2 border text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5 ${isBlocked
+                        ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-700"
+                        : "bg-white hover:bg-rose-50 border-rose-200 text-rose-600"
+                        }`}
+                    >
+                      {isBlocked ? "Unblock Account" : "Block Account"}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* 4-Column Grid: Contact & Preferences */}
