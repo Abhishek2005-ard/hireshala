@@ -1,5 +1,6 @@
 import asyncHandler from "../../../utils/asyncHandler.util.js";
 import ApiResponse from "../../../utils/apiResponse.util.js";
+import { sanitizeCsvCell } from "../../admin/reports/exporters/csv.exporter.js";
 import {
   createEmployerService,
   getEmployersService,
@@ -152,7 +153,7 @@ export const exportEmployersCsvController = asyncHandler(async (req, res) => {
       emp.createdAt ? new Date(emp.createdAt).toISOString() : "",
     ];
 
-    const escapedRow = row.map((val) => `"${String(val).replaceAll('"', '""')}"`);
+    const escapedRow = row.map((val) => `"${sanitizeCsvCell(val).replaceAll('"', '""')}"`);
     csvRows.push(escapedRow.join(","));
   });
 
