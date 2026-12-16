@@ -3,6 +3,7 @@ import ApiError from "../../../../utils/apiError.util.js";
 import ApiResponse from "../../../../utils/apiResponse.util.js";
 import asyncHandler from "../../../../utils/asyncHandler.util.js";
 import * as service from "../services/access-management.service.js";
+import { convertToCsv } from "../../reports/exporters/csv.exporter.js";
 
 import {
   createRoleSchema,
@@ -78,33 +79,91 @@ export const deleteRole = asyncHandler(async (req, res) => {
   return response(res, 200, null, "Role deleted successfully");
 });
 
+const parseSubAdminFilters = (query = {}) => {
+  let status;
+  if (query.status === "true") {
+    status = true;
+  } else if (query.status === "false") {
+    status = false;
+  } else if (query.status !== undefined) {
+    status = null;
+  }
+
+  if (status === null) throw new ApiError(400, "Status must be true or false");
+  if (query.search !== undefined && typeof query.search !== "string") {
+    throw new ApiError(400, "Search must be a string", "INVALID_SEARCH");
+  }
+  if (query.role !== undefined && !/^[a-f\d]{24}$/i.test(query.role)) {
+    throw new ApiError(400, "Invalid role ID", "INVALID_ROLE_ID");
+  }
+
+  return {
+    search: typeof query.search === "string" ? query.search.trim() : undefined,
+    role: query.role,
+    status,
+  };
+};
+
+const safeCsvCell = (value) => {
+  if (value === null || value === undefined) return "";
+  const str = String(value);
+  return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+};
+
+const formatSubAdminStatus = (profile) => {
+  if (!profile?.isActive) return "Disabled";
+  if (profile?.expiryDate && new Date(profile.expiryDate) <= new Date()) {
+    return "Expired";
+  }
+  return "Active";
+};
+
+const countSubAdminGrantedPages = (permissions = []) =>
+  Array.isArray(permissions)
+    ? permissions.filter((entry) => Array.isArray(entry?.actions) && entry.actions.length > 0).length
+    : 0;
+
 export const listSubAdmins = asyncHandler(async (req, res) => {
   const page = Number(req.query.page || 1);
   const limit = Number(req.query.limit || 10);
 
-  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) 
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100)
     throw new ApiError(400, "Page and limit must be valid positive integers; limit cannot exceed 100");
-  
-  let status;
-  if (req.query.status === "true") {
-    status = true;
-  } else if (req.query.status === "false") {
-    status = false;
-  } else if (req.query.status !== undefined) {
-    status = null;
-  }
-  
-  if (status === null) throw new ApiError(400, "Status must be true or false");
-  if (req.query.search !== undefined && typeof req.query.search !== "string") {
-    throw new ApiError(400, "Search must be a string", "INVALID_SEARCH");
-  }
-  if (req.query.role !== undefined && !/^[a-f\d]{24}$/i.test(req.query.role)) {
-    throw new ApiError(400, "Invalid role ID", "INVALID_ROLE_ID");
-  }
-  return response(res, 200, await service.getSubAdmins({
-    search: typeof req.query.search === "string" ? req.query.search.trim() : undefined,
-    role: req.query.role, status, page, limit }),
-     "Sub-admins fetched successfully");
+
+  const { search, role, status } = parseSubAdminFilters(req.query);
+  return response(
+    res,
+    200,
+    await service.getSubAdmins({ search, role, status, page, limit }),
+    "Sub-admins fetched successfully"
+  );
+});
+
+export const exportSubAdminsCsv = asyncHandler(async (req, res) => {
+  const { search, role, status } = parseSubAdminFilters(req.query);
+  const subAdmins = await service.getSubAdminsForExport({ search, role, status });
+
+  const indexed = subAdmins.map((item, idx) => ({
+    sno: idx + 1,
+    ...item,
+  }));
+
+  const csv = convertToCsv(indexed, [
+    { label: "S.No", value: (row) => row.sno },
+    { label: "Name", value: (row) => safeCsvCell(row.fullName || "") },
+    { label: "Email", value: (row) => safeCsvCell(row.email || "") },
+    { label: "Role", value: (row) => safeCsvCell(row.role?.name || "") },
+    { label: "Granted Pages", value: (row) => countSubAdminGrantedPages(row.permissions) },
+    { label: "Status", value: (row) => formatSubAdminStatus(row) },
+  ]);
+
+  const dateSlug = new Date().toISOString().slice(0, 10);
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="sub-admin-accounts-${dateSlug}.csv"`
+  );
+  return res.status(200).send(csv);
 });
 
 export const createSubAdmin = asyncHandler(async (req, res) => 
