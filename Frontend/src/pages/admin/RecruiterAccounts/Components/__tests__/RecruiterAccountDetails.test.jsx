@@ -137,7 +137,7 @@ describe('RecruiterAccountDetails - real data', () => {
     expect(screen.getByText('2018')).toBeInTheDocument();
     expect(screen.getByText('11-50')).toBeInTheDocument();
     expect(screen.getByText('Baner, Pune')).toBeInTheDocument();
-    expect(screen.getByText('Visit website').closest('a')).toHaveAttribute('href', 'https://edunova.com');
+    expect(screen.getByText('Visit website').closest('a')).toHaveAttribute('href', 'https://edunova.com/');
     expect(screen.getByText('Open company page').closest('a')).toHaveAttribute(
       'href',
       'https://linkedin.com/company/edunova'

@@ -28,7 +28,12 @@ describe("getGrantedFrontendModuleIds", () => {
     expect(granted.has("jobs_posted_list")).toBe(true);
     expect(granted.has("under_review")).toBe(true);
     expect(granted.has("premium_opportunity")).toBe(true);
-    expect(granted.has("selected_students_tracker")).toBe(true);
+    expect(granted.has("selected_students_tracker")).toBe(false);
+    expect(
+      getGrantedFrontendModuleIds({
+        permissions: [{ module: "selected-students", actions: ["view"] }],
+      }).has("selected_students_tracker")
+    ).toBe(true);
   });
 
   it("maps sections to the module that actually gates their APIs", () => {
