@@ -401,11 +401,15 @@ const getRecruiterApplications = async ({
     queryConditions.push({ _id: null });
   }
 
-  if (jobId && mongoose.Types.ObjectId.isValid(jobId)) {
-    const objId = new mongoose.Types.ObjectId(jobId);
-    queryConditions.push({
-      $or: [{ jobId: objId }, { internshipId: objId }],
-    });
+  if (jobId) {
+    if (mongoose.Types.ObjectId.isValid(jobId)) {
+      const objId = new mongoose.Types.ObjectId(jobId);
+      queryConditions.push({
+        $or: [{ jobId: objId }, { internshipId: objId }],
+      });
+    } else {
+      queryConditions.push({ _id: null });
+    }
   }
 
   if (status && status !== "ALL") {
@@ -419,6 +423,16 @@ const getRecruiterApplications = async ({
             "JOINING_PENDING",
             "OFFER_ACCEPTED",
             "JOINED",
+          ],
+        },
+      });
+    } else if (s === "PENDING_INTERVIEW") {
+      queryConditions.push({
+        status: {
+          $in: [
+            Status.APPLIED,
+            Status.UNDER_REVIEW,
+            Status.INTERVIEW_SCHEDULED,
           ],
         },
       });

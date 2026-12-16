@@ -141,9 +141,15 @@ export const getRecruiterApplicationStatsController = asyncHandler(
   async (req, res) => {
 
     const recruiterId = req.user.id; // Assuming recruiter ID is available in req.user
+    const { jobId, internshipId, applicationType, type } = req.query || {};
 
     const stats = await applicationService.getRecruiterApplicationStats(
-      recruiterId
+      recruiterId,
+      {
+        jobId: jobId || undefined,
+        internshipId: internshipId || undefined,
+        applicationType: applicationType || type || undefined,
+      }
     );
 
     return res.status(200).json(
