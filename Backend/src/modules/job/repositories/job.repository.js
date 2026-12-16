@@ -663,6 +663,16 @@ export const findRecruiterPostedJobs = async (
   }));
 };
 
+export const getRecruiterJobIds = async (recruiterId) => {
+  const rows = await Job.find({ recruiterId }).select("_id").lean();
+  return rows.map((row) => row._id);
+};
+
+export const getRecruiterJobTitleById = async (recruiterId, jobId) => {
+  const doc = await Job.findOne({ _id: jobId, recruiterId }).select("title").lean();
+  return doc?.title || null;
+};
+
 /* -------------------------------------------------------------------------- */
 /*                  Find Recruiter Posted Job By ID                            */
 /* -------------------------------------------------------------------------- */
