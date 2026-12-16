@@ -288,6 +288,7 @@ function formatRawOpportunity(j, fetchFn, opportunityType) {
     openings,
     postedDate,
     postDate,
+    postedAt: j.postedAt,
     deadline,
     rawJob: j,
   };
