@@ -12,7 +12,10 @@ import {
   skillsUpdateSchema,
 } from "../validations/candidate.validation.js";
 import { uploadSingle } from "../../../middlewares/upload.middleware.js";
-import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
+import {
+  signupRateLimiter,
+  uploadRateLimiter,
+} from "../../../middlewares/rateLimiter.middleware.js";
 const router = Router();
 //router.use(authenticate, requireCandidate);
 
@@ -70,6 +73,7 @@ const router = Router();
  */
 router.post(
   "/signup",
+  signupRateLimiter,
   validate(candidateSignupSchema),
   candidateController.signupCandidate,
 );
