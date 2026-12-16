@@ -31,6 +31,7 @@ import {
   parseLocationString,
   parseFieldString,
   getItemTimestamp,
+  extractModerationFields,
 } from "./dashboardHelpers";
 
 const getOpportunityStatus = (item) => {
@@ -78,12 +79,7 @@ const mapOpportunity = (item, isInternship) => ({
   isInternship,
   plan: item.plan || item.postingPlan,
   isPaid: Boolean(item.isPaid),
-  deletionReason: item.deletionReason || "",
-  deletedAt: item.deletedAt || null,
-  recheckReason: item.recheckReason || "",
-  recheckedAt: item.recheckedAt || null,
-  rejectionReason: item.rejectionReason || "",
-  rejectedAt: item.rejectedAt || null,
+  ...extractModerationFields(item),
   rawItem: item,
   createdAt: item.createdAt || item.datePosted || item.updatedAt,
 });

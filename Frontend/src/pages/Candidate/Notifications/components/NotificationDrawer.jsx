@@ -34,31 +34,28 @@ function formatNotificationTime(dateStr) {
   });
 }
 
+const NOTIFICATION_TYPE_RULES = [
+  ["APPROVED", "approved"],
+  ["RECHECK", "recheck"],
+  ["REJECT", "rejected"],
+  ["DELETE", "deleted"],
+  ["OFFER", "offer"],
+  ["JOB", "job"],
+  ["APPLICATION", "opportunity"],
+  ["OPPORTUNITY", "opportunity"],
+  ["DOCUMENT", "document"],
+  ["TASK", "document"],
+  ["INFO", "document"],
+  ["PROFILE", "profile"],
+  ["PASSWORD", "security"],
+  ["SECURITY", "security"],
+];
+
 function mapNotificationType(rawType) {
   if (!rawType) return "opportunity";
   const typeStr = String(rawType).toUpperCase();
-  if (typeStr.includes("OPPORTUNITY_APPROVED") || typeStr.includes("APPROVED"))
-    return "approved";
-  if (typeStr.includes("OPPORTUNITY_RECHECK") || typeStr.includes("RECHECK"))
-    return "recheck";
-  if (typeStr.includes("OPPORTUNITY_REJECTED") || typeStr.includes("REJECT"))
-    return "rejected";
-  if (typeStr.includes("OPPORTUNITY_DELETED") || typeStr.includes("DELETE"))
-    return "deleted";
-  if (typeStr.includes("OFFER")) return "offer"; // Flag icon
-  if (typeStr.includes("JOB")) return "job"; // Briefcase icon
-  if (typeStr.includes("APPLICATION") || typeStr.includes("OPPORTUNITY"))
-    return "opportunity"; // Graduation cap
-  if (
-    typeStr.includes("DOCUMENT") ||
-    typeStr.includes("TASK") ||
-    typeStr.includes("INFO")
-  )
-    return "document"; // Document icon
-  if (typeStr.includes("PROFILE")) return "profile"; // Clock / Recruiter view icon
-  if (typeStr.includes("PASSWORD") || typeStr.includes("SECURITY"))
-    return "security"; // Shield check icon
-  return "opportunity";
+  const matched = NOTIFICATION_TYPE_RULES.find(([token]) => typeStr.includes(token));
+  return matched ? matched[1] : "opportunity";
 }
 
 function extractRawNotificationData(res) {

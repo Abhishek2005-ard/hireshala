@@ -20,6 +20,7 @@ import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
+  extractModerationFields,
 } from "../Dashboard/component/dashboardHelpers";
 import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
 
@@ -130,12 +131,7 @@ const formatListingItem = (item, isInternship) => {
       : "N/A",
 
     applicationDeadline: rawDeadline || null,
-    deletionReason: item.deletionReason || "",
-    deletedAt: item.deletedAt || null,
-    recheckReason: item.recheckReason || "",
-    recheckedAt: item.recheckedAt || null,
-    rejectionReason: item.rejectionReason || "",
-    rejectedAt: item.rejectedAt || null,
+    ...extractModerationFields(item),
 
     rawJob: {
       ...item,

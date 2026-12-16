@@ -29,12 +29,8 @@ export function useOpportunityDetails({ type = "internship", fetchFn }) {
       fetchFn(activeSlug)
         .then((res) => {
           if (!isMounted) return;
-          const item =
-            res?.data?.data?.data ||
-            res?.data?.data?.job ||
-            res?.data?.data?.internship ||
-            res?.data?.data ||
-            res?.data;
+          const nested = res?.data?.data;
+          const item = nested?.data || nested?.job || nested?.internship || nested || res?.data;
 
           if (
             res?.success &&

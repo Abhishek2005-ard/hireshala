@@ -3,6 +3,7 @@ import { Building2, MapPin, CircleDot } from "lucide-react";
 import {
   parseLocationString,
   parseFieldString,
+  extractModerationFields,
 } from "./dashboardHelpers";
 
 const OpportunityCard = ({
@@ -25,12 +26,8 @@ const OpportunityCard = ({
   const isItemDraft = statusStr === "draft";
   const isItemRejected = statusStr.includes("reject");
   const isItemActive = !isItemDeleted && !isItemRecheck && !isItemUnderReview && !isItemDraft && !isItemRejected && (statusStr === "active" || statusStr === "published");
-  const deletionReason =
-    item.deletionReason || item.rawJob?.deletionReason || item.rawItem?.deletionReason || "";
-  const rejectionReason =
-    item.rejectionReason || item.rawJob?.rejectionReason || item.rawItem?.rejectionReason || "";
-  const recheckReason =
-    item.recheckReason || item.rawJob?.recheckReason || item.rawItem?.recheckReason || rejectionReason;
+  const { deletionReason, rejectionReason, recheckReason: rawRecheck } = extractModerationFields(item);
+  const recheckReason = rawRecheck || rejectionReason;
   const noticeBox = isItemDeleted && deletionReason
     ? { prefix: "Deleted by Admin — Reason:", text: deletionReason, cls: "bg-rose-50 border-rose-200/80 text-rose-800" }
     : isItemRejected && rejectionReason
