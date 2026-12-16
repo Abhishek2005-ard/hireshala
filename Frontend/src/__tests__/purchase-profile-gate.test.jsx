@@ -123,16 +123,16 @@ const renderAndSubmitConsultationForm = (selectedPlan = ONE_MONTH_PLAN) => {
     </MemoryRouter>
   );
 
-  fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
+  fireEvent.change(screen.getByLabelText(/full name/i), {
     target: { name: "fullName", value: "Asha Rao" },
   });
-  fireEvent.change(screen.getByPlaceholderText("9876543210"), {
+  fireEvent.change(screen.getByLabelText(/mobile number/i), {
     target: { name: "mobile", value: "9876543210" },
   });
-  fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
+  fireEvent.change(screen.getByLabelText(/email address/i), {
     target: { name: "email", value: "asha@example.com" },
   });
-  fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
+  fireEvent.change(screen.getByLabelText(/tell us about your goals/i), {
     target: { name: "goals", value: "Need structured guidance for placements." },
   });
 
