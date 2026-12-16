@@ -71,6 +71,18 @@ describe("CareerGuidance components", () => {
       const btn = screen.getByRole("button", { name: /enroll/i });
       fireEvent.click(btn);
       expect(screen.getByText(/Proceed to Payment/i)).toBeInTheDocument();
+
+      for (const label of [
+        /full name/i,
+        /mobile number/i,
+        /email address/i,
+        /tell us about your goals/i,
+      ]) {
+        const field = screen.getByLabelText(label);
+        expect(field.value).toBe("");
+        expect(field.getAttribute("placeholder") || "").toBe("");
+      }
+
       // The backdrop and the X button are both labelled "Close modal"; use the X.
       const closeButtons = screen.getAllByRole("button", { name: /close modal/i });
       fireEvent.click(closeButtons[closeButtons.length - 1]);
