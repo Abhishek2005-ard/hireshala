@@ -6,6 +6,8 @@ import { createNotification } from "../../notification/services/notification.ser
 import { NOTIFICATION_TYPES } from "../../notification/models/notification.model.js";
 import { OFFER_EVENTS, emitOfferEvent } from "../events/offer.events.js";
 import { findRecruiterByUserId } from "../../recruiter/repositories/recruiter.repository.js";
+import Company from "../../company/models/company.model.js";
+import { escapeHtml, stripHeaderNewlines } from "../../../utils/html.util.js";
 import { OFFER_STATUSES } from "../models/offer.model.js";
 import {
   createOffer, findOfferByCandidateAndPosting,
@@ -13,16 +15,22 @@ import {
 } from "../repositories/offer.repository.js";
 
 import { buildOfferEmail } from "./offer-email.service.js";
-import { ensureRecruiter, getUserId, normalizeOffer } from "./offer.helpers.js";
+import { ensureRecruiter, normalizeOffer } from "./offer.helpers.js";
 import {
   resolveCandidate,
   resolveCandidateWhatsAppNumber,
   resolvePosting,
+  verifyCandidateApplication,
 } from "./offer-resolver.service.js";
-const resolveCompanyName = async (user, bodyCompanyName) => {
-  if (bodyCompanyName) return bodyCompanyName;
-
-  const recruiter = await findRecruiterByUserId(getUserId(user));
+const resolveCompanyName = async (recruiter, companyId, user) => {
+  if (companyId) {
+    const company = await Company.findById(companyId)
+      .select("organizationName name")
+      .lean();
+    if (company?.organizationName || company?.name) {
+      return company.organizationName || company.name;
+    }
+  }
 
   return recruiter?.companyName || user?.companyName || "HireShala Partner Company";
 };
@@ -48,20 +56,38 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
   const jobId = body.jobId || null;
   const internshipId = body.internshipId || null;
 
-  const candidate = await resolveCandidate(candidateId, body);
-  if (!candidate.candidateEmail)
-   {
-    throw new ApiError(400, "Candidate email is required.");
+  const recruiter = await findRecruiterByUserId(recruiterId);
+  if (!recruiter) {
+    throw new ApiError(403, "Recruiter profile not found.");
   }
 
-  const posting = await resolvePosting({ offerType, jobId, internshipId, body });
+  const posting = await resolvePosting({
+    offerType,
+    jobId,
+    internshipId,
+    recruiterProfileId: recruiter._id,
+    body,
+  });
   if (!posting.role || !posting.department || posting.compensation === undefined || posting.compensation === null)
    {
     throw new ApiError(400, "Role, department, and compensation are required.");
   }
 
+  const candidate = await resolveCandidate(candidateId);
+  if (!candidate.candidateEmail)
+   {
+    throw new ApiError(400, "Candidate email is required.");
+  }
+
+  await verifyCandidateApplication({
+    candidateUserId: candidate.candidateUserId,
+    offerType,
+    jobId,
+    internshipId,
+  });
+
   const existing = await findOfferByCandidateAndPosting({
-    candidateId, jobId,
+    candidateId: candidate.candidateUserId, jobId,
     internshipId, recruiterId,
   });
 
@@ -70,7 +96,7 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
     throw new ApiError(409, "An offer already exists for this candidate and posting.");
   }
 
-  const companyName = await resolveCompanyName(user, body.companyName);
+  const companyName = await resolveCompanyName(recruiter, posting.companyId, user);
   const email = buildOfferEmail({
     candidateName: candidate.candidateName,
     role: posting.role,
@@ -80,6 +106,7 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
     targetDoj: body.targetDoj,
     companyName, offerType,
   });
+  const finalSubject = stripHeaderNewlines(body.emailSubject || email.subject);
 
   const shouldSendEmail = body.sendEmail !== false;
   // sendEmail is the checkbox used by the offer model. deliverEmail remains
@@ -88,7 +115,7 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
 
   // Create the offer before delivery so no email can go out without a DB record.
   let offer = await createOffer({
-    offerType, candidateId,
+    offerType, candidateId: candidate.candidateUserId,
     recruiterId, jobId,
     internshipId,
     candidateName: candidate.candidateName,
@@ -100,9 +127,9 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
     compensationType: posting.compensationType,
     targetDoj: body.targetDoj,
     companyName,
-    emailSubject: body.emailSubject || email.subject,
-    emailHtml: body.emailHtml || email.html,
-    emailText: body.emailText || email.text,
+    emailSubject: finalSubject,
+    emailHtml: email.html,
+    emailText: email.text,
     status: OFFER_STATUSES.UNDER_REVIEW,
     emailSentAt: null,
     metadata: body.metadata,
@@ -111,9 +138,9 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
   if (shouldDeliverEmail) {
     await sendMail({
       to: candidate.candidateEmail,
-      subject: body.emailSubject || email.subject,
-      html: body.emailHtml || email.html,
-      text: body.emailText || email.text,
+      subject: finalSubject,
+      html: email.html,
+      text: email.text,
     });
 
     // Mark sent only after the mailer accepts the candidate recipient.
@@ -198,9 +225,9 @@ export const sendOfferReminderService = async (user, offerId) => {
 
   await sendMail({
     to: offer.candidateEmail,
-    subject: `Reminder: Offer letter for ${offer.role}`,
+    subject: stripHeaderNewlines(`Reminder: Offer letter for ${offer.role}`),
     text: `Hi ${offer.candidateName},\n\nThis is a reminder regarding your offer letter for the ${offer.role} position. Please review the offer details.\n\nRegards,\n${offer.companyName}`,
-    html: `<p>Hi ${offer.candidateName},</p><p>This is a reminder regarding your offer letter for the <strong>${offer.role}</strong> position.</p><p>Please review the offer details.</p><p>Regards,<br>${offer.companyName}</p>`,
+    html: `<p>Hi ${escapeHtml(offer.candidateName)},</p><p>This is a reminder regarding your offer letter for the <strong>${escapeHtml(offer.role)}</strong> position.</p><p>Please review the offer details.</p><p>Regards,<br>${escapeHtml(offer.companyName)}</p>`,
   });
 
   const updatedOffer = await updateOfferById(offerId, recruiterId, {

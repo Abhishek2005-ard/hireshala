@@ -1,14 +1,4 @@
-const escapeHtml = (value) =>
-  String(value).replace(/[&<>"']/g, (character) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-    return entities[character];
-  });
+import { escapeHtml, safeEmailUrl } from "../../utils/html.util.js";
 
 const normalizeText = (value, fallback = "") =>
   typeof value === "string" && value.trim() ? value.trim() : fallback;
@@ -28,9 +18,10 @@ export const applicationSubmittedTemplate = ({
   const company = normalizeText(companyName);
   const type = normalizeText(opportunityType, "Job");
   const code = normalizeText(applicationCode);
-  const applicationsUrl = `${(
-    process.env.FRONTEND_URL || "http://localhost:5173"
-  ).replace(/\/+$/, "")}/student/applications`;
+  const applicationsUrl = safeEmailUrl(
+    `${(process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "")}/student/applications`,
+    "#",
+  );
   const subject = isPremiumOpportunity
     ? "Your Premium Opportunity application and payment are confirmed"
     : "Your HireShala application was submitted";

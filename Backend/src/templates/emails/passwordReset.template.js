@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../utils/html.util.js";
+
 export const passwordResetTemplate = (otp) => ({
 
     subject: "Reset your HireShala password",
@@ -23,7 +25,7 @@ export const passwordResetTemplate = (otp) => ({
                 letter-spacing: 4px;
                 margin: 24px 0;
             ">
-                ${otp}
+                ${escapeHtml(otp)}
             </p>
 
             <p>

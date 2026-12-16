@@ -1,14 +1,4 @@
-const escapeHtml = (value) =>
-  String(value).replace(/[&<>"']/g, (character) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-    return entities[character];
-  });
+import { escapeHtml, safeEmailUrl } from "../../utils/html.util.js";
 
 export const welcomeTemplate = (name = "there") => {
   const studentName =
@@ -18,7 +8,7 @@ export const welcomeTemplate = (name = "there") => {
   while (frontendUrl.endsWith("/")) {
     frontendUrl = frontendUrl.slice(0, -1);
   }
-  const loginUrl = `${frontendUrl}/student-login`;
+  const loginUrl = safeEmailUrl(`${frontendUrl}/student-login`, "#");
 
   return {
     subject: "Welcome to HireShala!",
