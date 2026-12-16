@@ -12,6 +12,8 @@ import {
   parseLastLoginTimestamp,
   matchesRecentLogin,
   normalizeCandidateRecord,
+  resolveBirthplaceState,
+  matchesStudentStateFilters,
   formatDegreeDisplay,
   formatLastLogin,
   resolveProfilePercentage,
@@ -248,5 +250,58 @@ describe("studentAccountUtils - Recent Login helpers", () => {
     URL.revokeObjectURL = originalRevoke;
     setAttrSpy.mockRestore();
     clickSpy.mockRestore();
+  });
+
+  it("resolves birthplaceState accurately and rejects mismatched state filter rows", () => {
+    expect(
+      resolveBirthplaceState({
+        currentState: "Madhya Pradesh",
+        birthplace: "bhopal",
+        birthplaceState: "",
+        personal: { permanentAddress: { address: { state: "Bihar" } } },
+      })
+    ).toBe("Bihar");
+
+    expect(
+      resolveBirthplaceState({
+        currentState: "Madhya Pradesh",
+        birthplace: "bhopal",
+        birthplaceState: "",
+      })
+    ).toBe("N/A");
+
+    expect(
+      resolveBirthplaceState({
+        currentState: "Madhya Pradesh",
+        personal: { permanentAddress: { sameAsCurrent: true } },
+      })
+    ).toBe("Madhya Pradesh");
+
+    const biharBirthplaceRow = normalizeCandidateRecord(
+      {
+        _id: "s-bihar",
+        currentState: "Madhya Pradesh",
+        birthplaceState: "Bihar",
+        collegeState: "Madhya Pradesh",
+      },
+      0
+    );
+    const mpBirthplaceRow = normalizeCandidateRecord(
+      {
+        _id: "s-mp",
+        currentState: "Madhya Pradesh",
+        birthplaceState: "Madhya Pradesh",
+        collegeState: "Madhya Pradesh",
+      },
+      1
+    );
+
+    const activeFilters = {
+      currentState: "Madhya Pradesh",
+      birthplaceState: "Madhya Pradesh",
+      collegeState: "",
+    };
+    expect(matchesStudentStateFilters(biharBirthplaceRow, activeFilters)).toBe(false);
+    expect(matchesStudentStateFilters(mpBirthplaceRow, activeFilters)).toBe(true);
   });
 });
