@@ -19,7 +19,7 @@ import { normalizeRole } from "./roleUtils";
 export const FRONTEND_TO_BACKEND_MODULE_MAP = {
   dashboard: "dashboard",
   user_management: "student-account-status",
-  selected_students_tracker: "job-posted-list",
+  selected_students_tracker: "selected-students",
   career_support: "career-guidance",
   "Career Support Tickets": "career-guidance",
   student_contact_us_enquiry: "premium-internship-program",

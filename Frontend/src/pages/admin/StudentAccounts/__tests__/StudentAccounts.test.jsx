@@ -778,4 +778,47 @@ describe("StudentAccounts - Recent Login filter", () => {
       expect(screen.queryByText("Kajal Bihar")).not.toBeInTheDocument();
     });
   });
+
+  it("hides Edit, Delete, and Block Account buttons in CandidateViewModal for a view-only sub-admin", async () => {
+    localStorage.setItem("userRole", "subadmin");
+    localStorage.setItem(
+      "user",
+      JSON.stringify({
+        role: "subadmin",
+        permissions: [{ module: "student-account-status", actions: ["view"] }],
+      })
+    );
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
+
+    fireEvent.click(screen.getAllByRole("button", { name: /View/i })[0]);
+
+    expect(await screen.findByText(/Candidate Profile Details/i)).toBeInTheDocument();
+    expect(screen.getAllByText("aarav@example.com").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByRole("button", { name: /^Edit$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Delete$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Block Account/i })).not.toBeInTheDocument();
+  });
+
+  it("shows Edit, Delete, and Block Account buttons in CandidateViewModal for an edit-enabled sub-admin", async () => {
+    localStorage.setItem("userRole", "subadmin");
+    localStorage.setItem(
+      "user",
+      JSON.stringify({
+        role: "subadmin",
+        permissions: [{ module: "student-account-status", actions: ["view", "edit"] }],
+      })
+    );
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
+
+    fireEvent.click(screen.getAllByRole("button", { name: /View/i })[0]);
+
+    expect(await screen.findByText(/Candidate Profile Details/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Edit$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Delete$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Block Account/i })).toBeInTheDocument();
+  });
 });
