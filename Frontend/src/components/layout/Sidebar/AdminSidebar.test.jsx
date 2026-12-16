@@ -76,20 +76,24 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.queryByText("Payment Management")).not.toBeInTheDocument();
   });
 
-  it("shows only Student Management and Career Support without leaking Premium Jobs Controls or Job Management", () => {
+  const setSubAdminPermissions = (permissions) => {
     localStorage.setItem("userRole", "subadmin");
     localStorage.setItem(
       "user",
       JSON.stringify({
         email: "sub@example.com",
         role: "subadmin",
-        permissions: [
-          { module: "student-account-status", actions: ["view"] },
-          { module: "selected-students", actions: ["view"] },
-          { module: "career-guidance", actions: ["view", "edit"] },
-        ],
+        permissions,
       })
     );
+  };
+
+  it("shows only Student Management and Career Support without leaking Premium Jobs Controls or Job Management", () => {
+    setSubAdminPermissions([
+      { module: "student-account-status", actions: ["view"] },
+      { module: "selected-students", actions: ["view"] },
+      { module: "career-guidance", actions: ["view", "edit"] },
+    ]);
 
     renderSidebar();
 
@@ -102,15 +106,7 @@ describe("AdminSidebar sub-admin visibility", () => {
   });
 
   it("still shows Job Management and Premium Jobs Controls when job-posted-list is explicitly granted", () => {
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({
-        email: "sub@example.com",
-        role: "subadmin",
-        permissions: [{ module: "job-posted-list", actions: ["view"] }],
-      })
-    );
+    setSubAdminPermissions([{ module: "job-posted-list", actions: ["view"] }]);
 
     renderSidebar();
 
