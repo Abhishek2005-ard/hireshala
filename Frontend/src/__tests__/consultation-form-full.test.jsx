@@ -26,17 +26,13 @@ import {
 import { loadRazorpay } from "../utils/helper/loadRazorpay";
 
 const fillValidForm = () => {
-  fireEvent.change(screen.getByLabelText(/full name/i), {
-    target: { name: "fullName", value: "John Doe" },
-  });
-  fireEvent.change(screen.getByLabelText(/mobile number/i), {
-    target: { name: "mobile", value: "9876543210" },
-  });
-  fireEvent.change(screen.getByLabelText(/email address/i), {
-    target: { name: "email", value: "john@example.com" },
-  });
-  fireEvent.change(screen.getByLabelText(/tell us about your goals/i), {
-    target: { name: "goals", value: "Looking for career transition advice." },
+  [
+    { label: /full name/i, name: "fullName", value: "John Doe" },
+    { label: /mobile number/i, name: "mobile", value: "9876543210" },
+    { label: /email address/i, name: "email", value: "john@example.com" },
+    { label: /tell us about your goals/i, name: "goals", value: "Looking for career transition advice." },
+  ].forEach(({ label, name, value }) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { name, value } });
   });
 };
 
