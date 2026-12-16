@@ -498,6 +498,13 @@ export const getRecruiterInternshipIds = async (recruiterId) => {
   return rows.map((row) => row._id);
 };
 
+export const getRecruiterInternshipTitleById = async (recruiterId, internshipId) => {
+  const doc = await Internship.findOne({ _id: internshipId, recruiterId })
+    .select("title")
+    .lean();
+  return doc?.title || null;
+};
+
 export const saveInternship = async (internship) => {
   return await internship.save();
 };
