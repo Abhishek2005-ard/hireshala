@@ -75,4 +75,43 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.queryByText("Dashboard")).not.toBeInTheDocument();
     expect(screen.queryByText("Payment Management")).not.toBeInTheDocument();
   });
+
+  const setSubAdminPermissions = (permissions) => {
+    localStorage.setItem("userRole", "subadmin");
+    localStorage.setItem(
+      "user",
+      JSON.stringify({
+        email: "sub@example.com",
+        role: "subadmin",
+        permissions,
+      })
+    );
+  };
+
+  it("shows only Student Management and Career Support without leaking Premium Jobs Controls or Job Management", () => {
+    setSubAdminPermissions([
+      { module: "student-account-status", actions: ["view"] },
+      { module: "selected-students", actions: ["view"] },
+      { module: "career-guidance", actions: ["view", "edit"] },
+    ]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Student Management")).toBeInTheDocument();
+    expect(screen.getByText("Student Accounts")).toBeInTheDocument();
+    expect(screen.getByText("Selected Students")).toBeInTheDocument();
+    expect(screen.getByText("Career Support")).toBeInTheDocument();
+    expect(screen.queryByText("Premium Jobs Controls")).not.toBeInTheDocument();
+    expect(screen.queryByText("Job Management")).not.toBeInTheDocument();
+  });
+
+  it("still shows Job Management and Premium Jobs Controls when job-posted-list is explicitly granted", () => {
+    setSubAdminPermissions([{ module: "job-posted-list", actions: ["view"] }]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Job Management")).toBeInTheDocument();
+    expect(screen.getByText("Premium Jobs Controls")).toBeInTheDocument();
+    expect(screen.queryByText("Selected Students")).not.toBeInTheDocument();
+  });
 });
