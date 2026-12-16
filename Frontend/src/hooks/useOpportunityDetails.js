@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { buildOpportunityObject, isDeadlineExpired } from "../utils/helper/opportunityFormatter";
-import { subscribeOpportunityRemoved } from "../utils/opportunityEvents";
+import { subscribeLiveSync } from "../utils/opportunityEvents";
 
 /**
  * Reusable hook to fetch, parse, and format public opportunity details (Jobs, Internships).
@@ -23,49 +23,62 @@ export function useOpportunityDetails({ type = "internship", fetchFn }) {
     if (!activeSlug) return undefined;
 
     let isMounted = true;
+    let resolvedOpportunityId = "";
 
-    fetchFn(activeSlug)
-      .then((res) => {
-        if (!isMounted) return;
-        const item =
-          res?.data?.data?.data ||
-          res?.data?.data?.job ||
-          res?.data?.data?.internship ||
-          res?.data?.data ||
-          res?.data;
+    const loadDetails = () => {
+      fetchFn(activeSlug)
+        .then((res) => {
+          if (!isMounted) return;
+          const nested = res?.data?.data;
+          const item = nested?.data || nested?.job || nested?.internship || nested || res?.data;
 
-        if (
-          res?.success &&
-          item &&
-          (item._id || item.title) &&
-          !(item.status && item.status !== "PUBLISHED") &&
-          !isDeadlineExpired(item)
-        ) {
-          setData(buildOpportunityObject(item, activeSlug, type));
-        } else {
+          if (
+            res?.success &&
+            item &&
+            (item._id || item.title) &&
+            !(item.status && item.status !== "PUBLISHED") &&
+            !isDeadlineExpired(item)
+          ) {
+            resolvedOpportunityId = String(item._id || item.id || "");
+            setData(buildOpportunityObject(item, activeSlug, type));
+          } else {
+            setData(null);
+          }
+        })
+        .catch(() => {
+          if (isMounted) setData(null);
+        })
+        .finally(() => {
+          if (isMounted) {
+            setResolvedSlug(activeSlug);
+          }
+        });
+    };
+
+    loadDetails();
+
+    const unsubscribeSync = subscribeLiveSync({
+      onRefresh: () => {
+        if (isMounted) loadDetails();
+      },
+      onOpportunityChange: ({ id: changedId, status } = {}) => {
+        if (!isMounted || !changedId) return;
+        const targetId = String(changedId);
+        if (targetId !== String(activeSlug) && targetId !== resolvedOpportunityId) return;
+
+        const normalized = String(status || "DELETED").trim().toUpperCase();
+        if (normalized === "DELETED" || normalized === "REJECTED") {
           setData(null);
-        }
-      })
-      .catch(() => {
-        if (isMounted) setData(null);
-      })
-      .finally(() => {
-        if (isMounted) {
           setResolvedSlug(activeSlug);
+          return;
         }
-      });
-
-    const unsubscribe = subscribeOpportunityRemoved(({ id: removedId }) => {
-      if (!isMounted || !removedId) return;
-      if (String(removedId) === String(activeSlug)) {
-        setData(null);
-        setResolvedSlug(activeSlug);
-      }
+        loadDetails();
+      },
     });
 
     return () => {
       isMounted = false;
-      unsubscribe();
+      unsubscribeSync();
     };
   }, [activeSlug, type, fetchFn]);
 

@@ -26,6 +26,8 @@ vi.mock("../../../../components/Common_ui/Modal/ConfirmManagedHiringModal", () =
   default: () => null,
 }));
 
+import { createApplication } from "../../../../services/candidate/applicationServices";
+import { getApplicationSnapshot } from "../../Applications/utils/applicationStatus";
 import ApplyOpportunityPage from "./ApplyOpportunityPage";
 import ApplyInternship from "../../Internships/ApplyInternship/ApplyInternship";
 
@@ -279,5 +281,46 @@ describe("ApplyOpportunityPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Returned From ApplyInternship")).toBeInTheDocument();
     });
+  });
+
+  it("snapshots job title and company on submit so My Applications keeps them if the recruiter later deletes the post", async () => {
+    mockGetCandidateProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          profileCompletionPercentage: 100,
+          resume: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view",
+        },
+      },
+    });
+    vi.mocked(createApplication).mockResolvedValue({
+      success: true,
+      data: { data: { _id: "app-new-1" } },
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/apply"]}>
+        <ApplyOpportunityPage
+          infoCard={<div>Opportunity</div>}
+          data={{
+            _id: "507f1f77bcf86cd799439099",
+            title: "Software Engineer",
+            company: "HireShala Managed Hiring",
+          }}
+          type="job"
+          cancelPath="/cancel"
+        />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/drive\.google\.com/)).toBeInTheDocument();
+    });
+    tickAllConfirmationCheckboxes();
+    fireEvent.click(screen.getByRole("button", { name: /submit|apply/i }));
+
+    await waitFor(() => expect(createApplication).toHaveBeenCalledTimes(1));
+    expect(getApplicationSnapshot("app-new-1")?.title).toBe("Software Engineer");
+    expect(getApplicationSnapshot("app-new-1")?.companyName).toBe("HireShala Managed Hiring");
   });
 });

@@ -9,6 +9,13 @@ import { getCandidateApplications } from "../../../services/candidate/applicatio
 import { getPublicJobs } from "../../../services/jobs/publicJobService";
 import { getPublicInternships } from "../../../services/internship/publicInternshipService";
 import {
+  applyOpportunityStatusToRecord,
+  getApplicationOpportunityId,
+  isApplicationOpportunityDeleted,
+  mergeCachedApplicationMeta,
+  subscribeApplicationLiveSync,
+} from "./utils/applicationStatus";
+import {
   formatPackageStr,
   extractLogoUrl,
   extractCompanyName,
@@ -79,22 +86,38 @@ const formatAppRecord = (item, idx, oppMap = new Map()) => {
     formatLocationStr(targetOpp?.location) ||
     "India";
 
+  const appKey = item?._id ? String(item._id) : "";
+  const deletedOpportunity = isApplicationOpportunityDeleted(item);
+  const resolved = mergeCachedApplicationMeta(appKey, {
+    title: targetOpp?.title || item?.jobTitle || item?.opportunityTitle || "",
+    companyName: compName,
+    logo,
+    location: loc,
+    hasLocation: Boolean(targetOpp?.location),
+    salary: sal,
+    hasSalary: Boolean(targetOpp?.package || targetOpp?.stipend),
+    employmentType:
+      targetOpp?.employmentType ||
+      targetOpp?.internshipType ||
+      (isJob ? "Full-Time" : "Internship"),
+    opportunityId: oppId ? String(oppId) : "",
+  });
+
   // Return formatted object
   // which ApplicationTabs can display
   return {
     id: item?._id || idx + 1,
     _id: item?._id,
-    logo,
-    companyName: compName,
-    jobTitle: targetOpp?.title,
-    location: loc,
-    salary: sal,
-    employmentType:
-      targetOpp?.employmentType ||
-      targetOpp?.internshipType ||
-      (isJob ? "Full-Time" : "Internship"),
+    logo: resolved.logo,
+    companyName: resolved.companyName,
+    jobTitle: resolved.title || undefined,
+    location: resolved.location,
+    salary: resolved.salary,
+    employmentType: resolved.employmentType || (isJob ? "Full-Time" : "Internship"),
     appliedDate: formatAppliedDate(item),
     status: item?.status?.toLowerCase() || "pending",
+    opportunityId: resolved.opportunityId,
+    opportunityStatus: targetOpp?.status || (deletedOpportunity ? "DELETED" : ""),
     type: isJob ? "job" : "internship",
     isManaged,
     applicationType: item?.applicationType,
@@ -176,24 +199,34 @@ const Application = () => {
   const [error, setError] = useState(null);
   const [applicationsList, setApplicationsList] = useState([]);
   const requestIdRef = useRef(0);
+  const trackedOppIdsRef = useRef(new Set());
 
   useEffect(() => {
     let isMounted = true;
-    const requestId = ++requestIdRef.current;
-    //For 3 Independet api's we use Promise.all , a general api 
-    Promise.all([
-      fetchAllCandidateApplications(),
-      getPublicJobs({ limit: 50 }),
-      getPublicInternships({ limit: 50 }),
-    ])
-      .then(([resApps, resJobs, resInternships]) => {
-        if (!isMounted || requestId !== requestIdRef.current) return;
+
+    const loadApplications = async ({ silent = false } = {}) => {
+      const requestId = ++requestIdRef.current;
+      const isActiveRequest = () => isMounted && requestId === requestIdRef.current;
+      if (!silent) {
+        setIsLoading(true);
+      }
+
+      try {
+        const [resApps, resJobs, resInternships] = await Promise.all([
+          fetchAllCandidateApplications(),
+          getPublicJobs({ limit: 50 }),
+          getPublicInternships({ limit: 50 }),
+        ]);
+        if (!isActiveRequest()) return;
+
         const rawApps = extractApplicationsList(resApps);
         const oppMap = buildOppMap(resJobs, resInternships);
 
         if (!resApps?.success) {
-          setApplicationsList([]);
-          setError(resApps?.message || "Unable to load applications.");
+          if (!silent) {
+            setApplicationsList([]);
+            setError(resApps?.message || "Unable to load applications.");
+          }
           return;
         }
 
@@ -201,19 +234,35 @@ const Application = () => {
         const formatted = Array.isArray(rawApps)
           ? rawApps.map((item, idx) => formatAppRecord(item, idx, oppMap))
           : [];
+        trackedOppIdsRef.current = new Set(
+          formatted.map((app) => getApplicationOpportunityId(app)).filter(Boolean)
+        );
         setApplicationsList(formatted);
-      })
-      .catch((err) => {
-        if (!isMounted || requestId !== requestIdRef.current) return;
+      } catch (err) {
+        if (!isActiveRequest() || silent) return;
         setApplicationsList([]);
         setError(err?.message || "Unable to load applications.");
-      })
-      .finally(() => {
-        if (isMounted && requestId === requestIdRef.current) setIsLoading(false);
-      });
+      } finally {
+        if (isActiveRequest() && !silent) setIsLoading(false);
+      }
+    };
+
+    void loadApplications();
+
+    const unsubscribeSync = subscribeApplicationLiveSync({
+      isActive: () => isMounted,
+      matchesOpportunityId: (targetId) => trackedOppIdsRef.current.has(targetId),
+      onPatchStatus: (targetId, nextStatus) => {
+        setApplicationsList((prev) =>
+          prev.map((app) => applyOpportunityStatusToRecord(app, targetId, nextStatus))
+        );
+      },
+      onRefresh: () => void loadApplications({ silent: true }),
+    });
 
     return () => {
       isMounted = false;
+      unsubscribeSync();
     };
   }, []);
 

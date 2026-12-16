@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Small helpers shared by the admin pages that map backend records to what the UI reads
  * (Posted Jobs, Posted Internships and Recruiter Accounts).
  */
@@ -35,27 +35,32 @@ export const buildOpportunityCsvHeaders = ({
   profileHeader,
   compensationHeader,
   includePostType = false,
-}) => [
-  "S.NO",
-  profileHeader,
-  "UNIQUE ID",
-  "COMPANY",
-  "RECRUITER NAME",
-  "RECRUITER ID",
-  "EMAIL ID",
-  "MOBILE NO",
-  compensationHeader,
-  "NO. OF OPENINGS",
-  "WORK MODE",
-  "LOCATION",
-  ...(includePostType ? ["POST TYPE"] : []),
-  "DATE POSTED",
-  "STATUS",
-  "TOTAL APPLICATIONS",
-  "SELECTED",
-  "REJECTED",
-  "PENDING INTERVIEW",
-];
+  postTypePosition = "afterLocation",
+}) => {
+  const afterId = includePostType && postTypePosition === "afterId";
+  return [
+    "S.NO",
+    profileHeader,
+    "UNIQUE ID",
+    ...(afterId ? ["POST TYPE"] : []),
+    "COMPANY",
+    "RECRUITER NAME",
+    "RECRUITER ID",
+    "EMAIL ID",
+    "MOBILE NO",
+    compensationHeader,
+    "NO. OF OPENINGS",
+    "WORK MODE",
+    "LOCATION",
+    ...(includePostType && !afterId ? ["POST TYPE"] : []),
+    "DATE POSTED",
+    "STATUS",
+    "TOTAL APPLICATIONS",
+    "SELECTED",
+    "REJECTED",
+    "PENDING INTERVIEW",
+  ];
+};
 
 /**
  * Build the ordered header column definitions for admin job and internship tables.
@@ -67,11 +72,15 @@ export const buildOpportunityTableColumns = ({
   idKey = includeJobId ? "jobId" : "internshipId",
   compensationLabel,
   includePostType = false,
+  postTypePosition = "afterLocation",
 }) => {
+  const afterId = includePostType && postTypePosition === "afterId";
+  const postTypeCol = "postType|Post Type|text-center min-w-[90px] whitespace-nowrap";
   const specs = [
     "sno|S.No|text-center w-[50px]",
     `profile|${profileLabel}|text-left min-w-[200px] whitespace-nowrap`,
     ...(idLabel ? [`${idKey}|${idLabel}|text-left min-w-[130px] whitespace-nowrap`] : []),
+    ...(afterId ? [postTypeCol] : []),
     "recruiterName|Recruiter Name|text-left min-w-[140px] whitespace-nowrap",
     "recruiterId|Recruiter ID|text-left min-w-[140px] whitespace-nowrap",
     "companyName|Company Name|text-left min-w-[150px] whitespace-nowrap",
@@ -81,7 +90,7 @@ export const buildOpportunityTableColumns = ({
     "openings|No. of Openings|text-center min-w-[110px] whitespace-nowrap",
     "workMode|Work Mode|text-left min-w-[100px] whitespace-nowrap",
     "location|Location|text-left min-w-[100px] whitespace-nowrap",
-    ...(includePostType ? ["postType|Post Type|text-center min-w-[90px] whitespace-nowrap"] : []),
+    ...(includePostType && !afterId ? [postTypeCol] : []),
     "datePosted|Date Posted|text-left min-w-[105px] whitespace-nowrap",
     "status|Status|text-center min-w-[110px] whitespace-nowrap",
     "applications|Applications|text-center min-w-[110px] whitespace-nowrap",

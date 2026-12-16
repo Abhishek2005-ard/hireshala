@@ -140,6 +140,19 @@ describe("PostOpportunity (recruiter listings)", () => {
       expect(tableProps.listings[0].status).toBe("Rejected");
     });
 
+    it("maps the Recheck status and preserves recheckReason", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [job({ status: "RECHECK", recheckReason: "Need clearer skills list" })],
+          },
+        })
+      );
+      await renderPage({ listType: "jobs" });
+      expect(tableProps.listings[0].status).toBe("Recheck");
+      expect(tableProps.listings[0].recheckReason).toBe("Need clearer skills list");
+    });
+
     it("reads a plain array response", async () => {
       getRecruiterPostedJobs.mockResolvedValue(ok([job()]));
       await renderPage({ listType: "jobs" });
@@ -273,6 +286,35 @@ describe("PostOpportunity (recruiter listings)", () => {
         await tableProps.onDeleteJob("job1", false);
       });
       expect(toast.error).toHaveBeenCalledWith("Failed to delete item.");
+    });
+
+    it("hides recruiter self-deleted items while keeping admin-deleted items labeled Deleted by Admin", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [
+              job({ _id: "rec-del", status: "DELETED", deletedByRole: "RECRUITER" }),
+              job({
+                _id: "adm-del",
+                title: "Admin Removed Job",
+                status: "DELETED",
+                deletedByRole: "ADMIN",
+                deletionReason: "Invalid compensation",
+              }),
+            ],
+            pagination: { totalJobs: 2, totalPages: 1 },
+          },
+        })
+      );
+      getRecruiterPostedInternships.mockResolvedValue(
+        ok({ data: { internships: [], pagination: { totalInternships: 0, totalPages: 1 } } })
+      );
+
+      await renderPage();
+      expect(tableProps.listings.find((l) => l.id === "rec-del")).toBeUndefined();
+      const adminRow = tableProps.listings.find((l) => l.id === "adm-del");
+      expect(adminRow).toBeDefined();
+      expect(adminRow.status).toBe("Deleted by Admin");
     });
   });
 });

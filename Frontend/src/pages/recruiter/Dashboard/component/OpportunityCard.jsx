@@ -3,6 +3,7 @@ import { Building2, MapPin, CircleDot } from "lucide-react";
 import {
   parseLocationString,
   parseFieldString,
+  extractModerationFields,
 } from "./dashboardHelpers";
 
 const OpportunityCard = ({
@@ -20,14 +21,20 @@ const OpportunityCard = ({
 
   const statusStr = String(item.status || item.rawStatus || "").toLowerCase();
   const isItemDeleted = statusStr === "deleted" || statusStr.includes("deleted");
+  const isItemRecheck = statusStr.includes("recheck");
   const isItemUnderReview = statusStr.includes("review");
   const isItemDraft = statusStr === "draft";
   const isItemRejected = statusStr.includes("reject");
-  const isItemActive = !isItemDeleted && !isItemUnderReview && !isItemDraft && !isItemRejected && (statusStr === "active" || statusStr === "published");
-  const deletionReason =
-    item.deletionReason || item.rawJob?.deletionReason || item.rawItem?.deletionReason || "";
-  const rejectionReason =
-    item.rejectionReason || item.rawJob?.rejectionReason || item.rawItem?.rejectionReason || "";
+  const isItemActive = !isItemDeleted && !isItemRecheck && !isItemUnderReview && !isItemDraft && !isItemRejected && (statusStr === "active" || statusStr === "published");
+  const { deletionReason, rejectionReason, recheckReason: rawRecheck } = extractModerationFields(item);
+  const recheckReason = rawRecheck || rejectionReason;
+  const noticeBox = isItemDeleted && deletionReason
+    ? { prefix: "Deleted by Admin — Reason:", text: deletionReason, cls: "bg-rose-50 border-rose-200/80 text-rose-800" }
+    : isItemRejected && rejectionReason
+      ? { prefix: "Rejected — Reason:", text: rejectionReason, cls: "bg-rose-50 border-rose-200/80 text-rose-800" }
+      : isItemRecheck && recheckReason
+        ? { prefix: "Recheck — Reason:", text: recheckReason, cls: "bg-amber-50 border-amber-200 text-[#92400E]" }
+        : null;
 
   const displayType =
     item.type?.toLowerCase() === "internship" || item.isInternship
@@ -63,6 +70,10 @@ const OpportunityCard = ({
           ) : isItemDraft ? (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/60">
               Draft
+            </span>
+          ) : isItemRecheck ? (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FEF3C7] text-[#92400E] border border-amber-200">
+              Recheck
             </span>
           ) : isItemRejected ? (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/60">
@@ -118,14 +129,9 @@ const OpportunityCard = ({
           </button>
         </div>
 
-        {isItemDeleted && deletionReason && (
-          <div className="mt-2.5 rounded-lg bg-rose-50 border border-rose-200/80 px-3 py-1.5 text-xs text-rose-800">
-            <span className="font-semibold">Deleted by Admin — Reason:</span> {deletionReason}
-          </div>
-        )}
-        {isItemRejected && rejectionReason && (
-          <div className="mt-2.5 rounded-lg bg-rose-50 border border-rose-200/80 px-3 py-1.5 text-xs text-rose-800">
-            <span className="font-semibold">Rejected — Reason:</span> {rejectionReason}
+        {noticeBox && (
+          <div className={`mt-2.5 rounded-lg border px-3 py-1.5 text-xs ${noticeBox.cls}`}>
+            <span className="font-semibold">{noticeBox.prefix}</span> {noticeBox.text}
           </div>
         )}
       </div>

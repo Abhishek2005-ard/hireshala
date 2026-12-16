@@ -135,6 +135,7 @@ const InternshipPostListing = () => {
                 onStatusChange={handleStatusChange}
                 onDeletePost={handleDeletePost}
                 isLoading={isLoading}
+                allowRecheck={false}
             />
         </div>
     );

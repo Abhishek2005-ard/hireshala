@@ -256,6 +256,8 @@ describe('ViewJobModal status actions', () => {
     expect(screen.queryByText('22')).toBeNull();
 
     await waitFor(() => expect(getAdminJobApplicants).toHaveBeenCalledWith('j1'));
-    expectActivityOverview({ total: 2, selected: 1, rejected: 0, pending: 1 });
+    await waitFor(() =>
+      expectActivityOverview({ total: 2, selected: 1, rejected: 0, pending: 1 })
+    );
   });
 });

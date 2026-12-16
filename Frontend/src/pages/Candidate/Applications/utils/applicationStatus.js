@@ -1,5 +1,12 @@
 // Shared presentation metadata for candidate application statuses.
 // Status values mirror the backend enum in `application.model.js`.
+import { subscribeLiveSync } from "../../../../utils/opportunityEvents";
+
+const redBadge = (label) => ({
+  label,
+  className: "bg-[#FEF2F2] text-[#B91C1C] ring-1 ring-inset ring-[#FECACA]",
+  dotClassName: "bg-[#EF4444]",
+});
 
 const STATUS_META = {
   APPLIED: {
@@ -72,6 +79,8 @@ const STATUS_META = {
     className: "bg-[#F1F5F9] text-[#475569] ring-1 ring-inset ring-[#CBD5E1]",
     dotClassName: "bg-[#94A3B8]",
   },
+  JOB_DELETED: redBadge("Job Deleted"),
+  INTERNSHIP_DELETED: redBadge("Internship Deleted"),
 };
 
 const FALLBACK_META = STATUS_META.APPLIED;
@@ -105,5 +114,243 @@ export const getApplicationStatus = (status) => {
     dotClassName: FALLBACK_META.dotClassName,
   };
 };
+
+const UNAVAILABLE_OPPORTUNITY_STATUSES = new Set(["DELETED", "REJECTED"]);
+
+export const isOpportunityUnavailableStatus = (opportunityStatus) =>
+  UNAVAILABLE_OPPORTUNITY_STATUSES.has(
+    String(opportunityStatus ?? "")
+      .trim()
+      .toUpperCase()
+  );
+
+const hasMissingPopulatedOpportunity = (container) => {
+  if (!container || typeof container !== "object") return false;
+  const typeUpper = String(container.type || container.applicationType || "")
+    .trim()
+    .toUpperCase();
+  if (typeUpper === "INTERNSHIP") {
+    return "internshipId" in container && !container.internshipId;
+  }
+  if (typeUpper === "JOB") {
+    return "jobId" in container && !container.jobId;
+  }
+  return (
+    ("jobId" in container && !container.jobId && !container.internshipId) ||
+    ("internshipId" in container && !container.internshipId && !container.jobId)
+  );
+};
+
+/**
+ * Returns true when an application's underlying job or internship was deleted
+ * either by Admin or by the Recruiter (soft-delete via status/isDeleted/deletedAt
+ * or hard-delete resulting in a null populated reference).
+ */
+export const isApplicationOpportunityDeleted = (application) => {
+  if (!application || typeof application !== "object") return false;
+  const raw = application.rawApplication;
+  if (application.isOpportunityDeleted === true || raw?.isOpportunityDeleted === true) {
+    return true;
+  }
+  if (hasMissingPopulatedOpportunity(raw) || hasMissingPopulatedOpportunity(application)) {
+    return true;
+  }
+  const opp = raw?.jobId || raw?.internshipId || application.jobId || application.internshipId;
+  if (opp && typeof opp === "object") {
+    const oppStatus = String(opp.status || "").trim().toUpperCase();
+    if (oppStatus !== "PUBLISHED" && (opp.isDeleted === true || Boolean(opp.deletedAt))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * Resolves the effective display status for a candidate's application.
+ * Shows "Job Deleted" / "Internship Deleted" whenever the underlying listing
+ * is DELETED, REJECTED, or removed by the recruiter, and restores the saved
+ * application status (e.g. "Applied") if the post is later re-approved to PUBLISHED.
+ */
+export const resolveCandidateApplicationStatus = (application) => {
+  const oppStatus =
+    application?.opportunityStatus ??
+    application?.rawApplication?.jobId?.status ??
+    application?.rawApplication?.internshipId?.status ??
+    application?.jobId?.status ??
+    application?.internshipId?.status ??
+    "";
+  const isDeletedByFlagOrNullRef = isApplicationOpportunityDeleted(application);
+  const normalizedOppStatus =
+    isDeletedByFlagOrNullRef && !oppStatus
+      ? "DELETED"
+      : String(oppStatus).trim().toUpperCase();
+
+  if (isDeletedByFlagOrNullRef || isOpportunityUnavailableStatus(normalizedOppStatus)) {
+    const isInternship =
+      String(application?.type || application?.applicationType || "")
+        .trim()
+        .toLowerCase()
+        .includes("intern") ||
+      Boolean(application?.internshipId || application?.rawApplication?.internshipId);
+    const key = isInternship ? "INTERNSHIP_DELETED" : "JOB_DELETED";
+    return {
+      ...getApplicationStatus(key),
+      isOpportunityUnavailable: true,
+      opportunityStatus: normalizedOppStatus || "DELETED",
+    };
+  }
+
+  return {
+    ...getApplicationStatus(application?.status),
+    isOpportunityUnavailable: false,
+    opportunityStatus: normalizedOppStatus,
+  };
+};
+
+const extractRefId = (ref) => {
+  if (!ref) return "";
+  if (typeof ref === "string") return ref;
+  return ref?._id ? String(ref._id) : ref?.id ? String(ref.id) : "";
+};
+
+export const getApplicationOpportunityId = (application) => {
+  if (!application || typeof application !== "object") return "";
+  if (application.opportunityId) return String(application.opportunityId);
+  return (
+    extractRefId(application.rawApplication?.jobId) ||
+    extractRefId(application.rawApplication?.internshipId) ||
+    extractRefId(application.jobId) ||
+    extractRefId(application.internshipId) ||
+    ""
+  );
+};
+
+const patchOpportunityContainer = (container, normalizedStatus) => {
+  if (!container || typeof container !== "object") return container;
+  let updated = null;
+  ["jobId", "internshipId"].forEach((key) => {
+    if (container[key] && typeof container[key] === "object") {
+      updated = updated || { ...container };
+      updated[key] = { ...container[key], status: normalizedStatus };
+    }
+  });
+  return updated || container;
+};
+
+export const applyOpportunityStatusToRecord = (application, targetId, nextStatus) => {
+  if (!application || !targetId || !nextStatus) return application;
+  if (getApplicationOpportunityId(application) !== String(targetId)) {
+    return application;
+  }
+
+  const normalized = String(nextStatus).trim().toUpperCase();
+  const nextRecord = {
+    ...patchOpportunityContainer(application, normalized),
+    opportunityStatus: normalized,
+  };
+  if (nextRecord.rawApplication) {
+    nextRecord.rawApplication = patchOpportunityContainer(nextRecord.rawApplication, normalized);
+  }
+  return nextRecord;
+};
+
+const SNAPSHOT_STORAGE_KEY = "hireshala_candidate_app_snapshots_v1";
+const memorySnapshotCache = new Map();
+
+const readSnapshotStore = () => {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+export const getApplicationSnapshot = (applicationId) => {
+  if (!applicationId) return null;
+  const key = String(applicationId);
+  if (memorySnapshotCache.has(key)) return memorySnapshotCache.get(key);
+  const store = readSnapshotStore();
+  if (store[key]) {
+    memorySnapshotCache.set(key, store[key]);
+    return store[key];
+  }
+  return null;
+};
+
+export const rememberApplicationSnapshot = (applicationId, snapshot) => {
+  if (!applicationId || !snapshot?.title) return;
+  const key = String(applicationId);
+  const cleanSnapshot = {
+    title: snapshot.title,
+    companyName: snapshot.companyName || "",
+    logo: snapshot.logo || "",
+    location: snapshot.location || "",
+    salary: snapshot.salary || "",
+    employmentType: snapshot.employmentType || "",
+    opportunityId: snapshot.opportunityId || "",
+  };
+  memorySnapshotCache.set(key, cleanSnapshot);
+  if (typeof localStorage === "undefined") return;
+  try {
+    const store = readSnapshotStore();
+    store[key] = cleanSnapshot;
+    localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage quota / privacy mode errors cleanly.
+  }
+};
+
+export const rememberSubmittedApplicationSnapshot = (apiResponse, snapshot) => {
+  const createdApp =
+    apiResponse?.data?.data?.application ||
+    apiResponse?.data?.application ||
+    apiResponse?.data?.data ||
+    apiResponse?.data;
+  const createdId = createdApp?._id || createdApp?.id;
+  if (createdId && snapshot?.title) {
+    rememberApplicationSnapshot(createdId, snapshot);
+  }
+};
+
+export const mergeCachedApplicationMeta = (appKey, liveMeta) => {
+  const cached = appKey ? getApplicationSnapshot(appKey) : null;
+  const liveTitle = liveMeta?.title || "";
+  const resolved = {
+    title: liveTitle || cached?.title || liveMeta?.fallbackTitle || "",
+    companyName: liveTitle ? liveMeta.companyName : cached?.companyName || liveMeta.companyName,
+    logo: liveMeta.logo || cached?.logo || "",
+    location:
+      (liveMeta.hasLocation ? liveMeta.location : cached?.location) || liveMeta.location || "India",
+    salary: (liveMeta.hasSalary ? liveMeta.salary : cached?.salary) || liveMeta.salary || "",
+    employmentType: liveMeta.employmentType || cached?.employmentType || "",
+    opportunityId: liveMeta.opportunityId || cached?.opportunityId || "",
+  };
+  if (appKey && liveTitle) {
+    rememberApplicationSnapshot(appKey, resolved);
+  }
+  return resolved;
+};
+
+export const subscribeApplicationLiveSync = ({
+  isActive,
+  matchesOpportunityId,
+  onPatchStatus,
+  onRefresh,
+}) =>
+  subscribeLiveSync({
+    onRefresh: () => {
+      if (isActive()) onRefresh();
+    },
+    onOpportunityChange: ({ id: changedId, status: nextStatus } = {}) => {
+      if (!isActive() || !changedId) return;
+      const targetId = String(changedId);
+      if (matchesOpportunityId && !matchesOpportunityId(targetId)) return;
+      if (nextStatus) onPatchStatus(targetId, nextStatus);
+      onRefresh();
+    },
+  });
 
 export default getApplicationStatus;

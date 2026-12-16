@@ -57,4 +57,13 @@ export const formatTimeAgo = (dateInput) => {
   return `${Math.floor(diffDays / 30)}mo ago`;
 };
 
+export const extractModerationFields = (item) => ({
+  deletionReason: item?.deletionReason || item?.rawJob?.deletionReason || item?.rawItem?.deletionReason || "",
+  deletedAt: item?.deletedAt || null,
+  recheckReason: item?.recheckReason || item?.rawJob?.recheckReason || item?.rawItem?.recheckReason || "",
+  recheckedAt: item?.recheckedAt || null,
+  rejectionReason: item?.rejectionReason || item?.rawJob?.rejectionReason || item?.rawItem?.rejectionReason || "",
+  rejectedAt: item?.rejectedAt || null,
+});
+
 

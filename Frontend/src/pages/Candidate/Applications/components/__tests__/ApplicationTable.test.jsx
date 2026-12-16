@@ -97,6 +97,30 @@ describe("ApplicationTable", () => {
     expect(screen.queryByText("Job Position 1")).toBeNull();
   });
 
+  it("shows Job Deleted for deleted or rejected posts and reverts to Applied when re-approved", () => {
+    const { rerender } = render(
+      <ApplicationTable
+        applications={[
+          { _id: "a1", jobTitle: "Deleted Job", companyName: "Acme", status: "APPLIED", type: "job", opportunityStatus: "DELETED" },
+          { _id: "a2", jobTitle: "Rejected Job", companyName: "Beta", status: "APPLIED", type: "job", opportunityStatus: "REJECTED" },
+        ]}
+      />
+    );
+
+    expect(screen.getAllByText("Job Deleted")).toHaveLength(2);
+
+    rerender(
+      <ApplicationTable
+        applications={[
+          { _id: "a2", jobTitle: "Rejected Job", companyName: "Beta", status: "APPLIED", type: "job", opportunityStatus: "PUBLISHED" },
+        ]}
+      />
+    );
+
+    expect(screen.queryByText("Job Deleted")).toBeNull();
+    expect(screen.getByText("Applied")).toBeDefined();
+  });
+
   it("shows a Premium badge for managed opportunity applications", () => {
     render(
       <ApplicationTable

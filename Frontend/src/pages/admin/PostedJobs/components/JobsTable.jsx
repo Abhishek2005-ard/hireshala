@@ -98,6 +98,7 @@ export default function JobsTable({
   onDeletePost,
   isLoading = false,
   statusTabs = DECIDED_STATUS_TABS,
+  allowRecheck = true,
 }) {
   const dataSource = jobs;
 
@@ -717,6 +718,7 @@ export default function JobsTable({
         job={selectedJob ? dataSource.find((j) => j.id === selectedJob.id) || selectedJob : null}
         onStatusChange={onStatusChange}
         onDeletePost={onDeletePost}
+        allowRecheck={allowRecheck}
         onOpenApplications={(item) => {
           setIsViewModalOpen(false);
           handleOpenApplicationsModal(item);

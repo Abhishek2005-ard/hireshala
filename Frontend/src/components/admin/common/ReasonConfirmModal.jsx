@@ -8,6 +8,21 @@ const MAX_REASON_LENGTH = 500;
  * Shared confirmation dialog asking Admin for a mandatory reason/comment
  * (min 5 chars, max 500 chars) before rejecting or soft-deleting a post.
  */
+const TONE_CLASSES = {
+  danger: {
+    iconWrap: 'bg-rose-50 text-rose-600',
+    chipHover: 'hover:bg-rose-50 hover:text-rose-700',
+    inputFocus: 'focus:border-rose-500 focus:ring-rose-500/15',
+    submitBtn: 'bg-[#DC2626] hover:bg-[#B91C1C] text-white',
+  },
+  warning: {
+    iconWrap: 'bg-[#FEF3C7] text-[#92400E]',
+    chipHover: 'hover:bg-amber-50 hover:text-[#92400E]',
+    inputFocus: 'focus:border-amber-500 focus:ring-amber-500/20',
+    submitBtn: 'bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-amber-300',
+  },
+};
+
 export default function ReasonConfirmModal({
   isOpen,
   titleId,
@@ -20,6 +35,7 @@ export default function ReasonConfirmModal({
   submitLabel,
   submittingLabel,
   closeAriaLabel,
+  tone = 'danger',
   isSubmitting = false,
   onClose,
   onConfirm,
@@ -30,6 +46,7 @@ export default function ReasonConfirmModal({
   if (!isOpen) return null;
 
   const trimmed = reason.trim();
+  const toneCls = TONE_CLASSES[tone] || TONE_CLASSES.danger;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -51,7 +68,7 @@ export default function ReasonConfirmModal({
       <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+            <span className={`w-8 h-8 rounded-full flex items-center justify-center ${toneCls.iconWrap}`}>
               <AlertTriangle size={16} />
             </span>
             <h3 id={titleId} className="text-base font-bold text-slate-900">
@@ -89,7 +106,7 @@ export default function ReasonConfirmModal({
                       setReason(preset);
                       setError('');
                     }}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200/80 transition-colors cursor-pointer disabled:opacity-50"
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 transition-colors cursor-pointer disabled:opacity-50 ${toneCls.chipHover}`}
                   >
                     {preset}
                   </button>
@@ -118,7 +135,7 @@ export default function ReasonConfirmModal({
                 }
               }}
               placeholder={placeholder}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 resize-none"
+              className={`w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 resize-none ${toneCls.inputFocus}`}
             />
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-rose-600">{error}</span>
@@ -140,7 +157,7 @@ export default function ReasonConfirmModal({
             <button
               type="submit"
               disabled={isSubmitting || trimmed.length < MIN_REASON_LENGTH}
-              className="px-4 py-2 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${toneCls.submitBtn}`}
             >
               {isSubmitting ? submittingLabel : submitLabel}
             </button>
