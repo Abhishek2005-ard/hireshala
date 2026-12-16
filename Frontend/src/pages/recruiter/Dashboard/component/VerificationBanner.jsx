@@ -1,6 +1,8 @@
 import { useEffect, useState, memo } from "react";
 import { ShieldCheck, ShieldAlert, Clock, BadgeCheck } from "lucide-react";
 import { recruiterProfile } from "../../../../services/recuriter/recruiter-profile";
+import BannerCloseButton from "../../common/BannerCloseButton";
+import { useDismissedBanners } from "../../common/dismissedBanners";
 
 /**
  * Visual config for each verification state. Any value the backend does not
@@ -58,17 +60,16 @@ const VERIFICATION_VIEWS = {
   },
 };
 
-const resolveVerificationView = (accountStatus) => {
+const resolveVerificationStatusKey = (accountStatus) => {
   const key = String(accountStatus || "").toLowerCase();
   // Own-property lookup so inherited keys such as "constructor" never match.
-  return Object.hasOwn(VERIFICATION_VIEWS, key)
-    ? VERIFICATION_VIEWS[key]
-    : VERIFICATION_VIEWS.under_review;
+  return Object.hasOwn(VERIFICATION_VIEWS, key) ? key : "under_review";
 };
 
 const VerificationBanner = () => {
   // null until the real status is known, so a wrong state is never flashed.
   const [accountStatus, setAccountStatus] = useState(null);
+  const { dismissedKeys, dismiss } = useDismissedBanners();
 
   useEffect(() => {
     let isActive = true;
@@ -88,12 +89,16 @@ const VerificationBanner = () => {
 
   if (accountStatus === null) return null;
 
-  const view = resolveVerificationView(accountStatus);
+  const statusKey = resolveVerificationStatusKey(accountStatus);
+  const dismissKey = `verification-banner:${statusKey}`;
+  if (dismissedKeys.has(dismissKey)) return null;
+
+  const view = VERIFICATION_VIEWS[statusKey];
   const { Icon } = view;
 
   return (
     <div
-      className={`${view.container} border rounded-xl p-4 flex items-center gap-3.5 shadow-2xs`}
+      className={`${view.container} border rounded-xl p-4 flex items-start sm:items-center gap-3.5 shadow-2xs`}
       data-testid="verification-banner"
     >
       <div
@@ -118,6 +123,8 @@ const VerificationBanner = () => {
         </div>
         <p className={`${view.text} text-xs sm:text-[13px] mt-0.5`}>{view.message}</p>
       </div>
+
+      <BannerCloseButton onClick={() => dismiss(dismissKey)} />
     </div>
   );
 };

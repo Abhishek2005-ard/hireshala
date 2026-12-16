@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import BannerCloseButton from "./BannerCloseButton";
+import { getOpportunityNoticeKey, useDismissedBanners } from "./dismissedBanners";
 
 /**
  * Shared alert banner displaying admin moderation notices (deleted or rejected posts)
@@ -17,15 +18,20 @@ const OpportunityNoticeBanner = ({
   fallbackReason = "Updated by administrator.",
   onViewItem,
 }) => {
-  const [dismissedSignature, setDismissedSignature] = useState(null);
+  const { dismissedKeys, dismiss } = useDismissedBanners();
 
   if (!Array.isArray(items) || items.length === 0) return null;
 
-  const signature = items
-    .map((item) => String(item.id || item._id || item.title || ""))
-    .join("|");
+  const keyOptions = { testId, reasonField, fallbackReason };
+  const visibleItems = items.filter(
+    (item) => !dismissedKeys.has(getOpportunityNoticeKey(item, keyOptions))
+  );
 
-  if (dismissedSignature === signature) return null;
+  if (visibleItems.length === 0) return null;
+
+  const handleClose = () => {
+    dismiss(visibleItems.map((item) => getOpportunityNoticeKey(item, keyOptions)));
+  };
 
   return (
     <section
@@ -39,9 +45,9 @@ const OpportunityNoticeBanner = ({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold text-slate-900 leading-5">
-              {items.length === 1
+              {visibleItems.length === 1
                 ? singularHeading
-                : pluralHeading(items.length)}
+                : pluralHeading(visibleItems.length)}
             </h2>
             <span className="inline-flex items-center rounded-full border border-rose-300 bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-rose-700">
               {badgeLabel}
@@ -51,19 +57,14 @@ const OpportunityNoticeBanner = ({
             {description}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setDismissedSignature(signature)}
-          aria-label="Close banner"
-          title="Hide banner"
-          className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-100/60 hover:text-slate-700 transition-colors cursor-pointer"
-        >
-          <X size={16} />
-        </button>
+        <BannerCloseButton
+          onClick={handleClose}
+          className="text-slate-400 hover:bg-rose-100/60 hover:text-slate-700"
+        />
       </div>
 
       <ul className="space-y-2 pl-0 sm:pl-[50px]">
-        {items.map((item) => {
+        {visibleItems.map((item) => {
           const itemId = item.id || item._id;
           const title = item.jobTitle || item.title || "Untitled Opportunity";
           const typeLabel =
