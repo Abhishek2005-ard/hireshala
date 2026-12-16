@@ -97,9 +97,10 @@ describe("admin path access", () => {
 });
 
 describe("canCurrentUserEditModule", () => {
-  it("allows full admins and checks edit action for sub-admins", () => {
+  it("fails closed without a verified user, allows full admins, and checks edit action for sub-admins", () => {
     localStorage.clear();
-    expect(canCurrentUserEditModule("user_management")).toBe(true);
+    expect(canCurrentUserEditModule("user_management")).toBe(false);
+    expect(canCurrentUserEditModule("user_management", { role: "admin" })).toBe(true);
 
     localStorage.setItem("userRole", "subadmin");
     expect(

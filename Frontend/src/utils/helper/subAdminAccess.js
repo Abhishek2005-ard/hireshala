@@ -180,7 +180,12 @@ export function getFirstAllowedAdminPath(grantedModuleIds) {
  * frontend module id (full admins always can; sub-admins require "edit").
  */
 export function canCurrentUserEditModule(moduleId, user = getStoredAuthUser()) {
-  if (!isStoredSubAdmin(user)) return true;
+  if (!user || typeof user !== "object") return false;
+  const rawRole = typeof user.role === "object" ? user.role?.name : user.role;
+  const normalizedRole = normalizeRole(rawRole);
+  if (!normalizedRole) return false;
+  if (normalizedRole === "admin" || normalizedRole === "superadmin") return true;
+  if (normalizedRole !== "subadmin") return false;
   if (!moduleId || !hasKnownPermissions(user)) return false;
 
   const permissions = user.permissions;

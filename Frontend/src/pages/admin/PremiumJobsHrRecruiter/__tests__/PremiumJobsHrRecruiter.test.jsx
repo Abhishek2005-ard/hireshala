@@ -16,12 +16,14 @@ vi.mock("../../../../components/admin/common", async () => {
 });
 
 import ManagedHiring from "../PremiumJobsHrRecruiter";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 describe("PremiumJobsHrRecruiter HR export", () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockExportToCsv.mockReset();
     localStorage.clear();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
   });
 
   afterEach(() => {

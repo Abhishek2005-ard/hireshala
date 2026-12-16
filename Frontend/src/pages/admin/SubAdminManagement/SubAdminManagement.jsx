@@ -163,15 +163,21 @@ export default function SubAdminManagement() {
   const handleExportCsv = useCallback(async () => {
     if (!canCurrentUserExportCsv()) return;
     try {
-      const responseBlob = await exportSubAdminsCsv({
+      const statusParam =
+        statusFilter === "Active"
+          ? true
+          : statusFilter === "Inactive"
+            ? false
+            : undefined;
+      const res = await exportSubAdminsCsv({
         search: searchTerm,
-        status: statusFilter,
+        status: statusParam,
       });
-      const blob =
-        responseBlob instanceof Blob
-          ? responseBlob
-          : new Blob([responseBlob], { type: "text/csv;charset=utf-8;" });
-      const url = window.URL.createObjectURL(blob);
+      if (!res?.success || !(res?.data instanceof Blob)) {
+        toast.error(res?.message || "Failed to export sub admin accounts");
+        return;
+      }
+      const url = window.URL.createObjectURL(res.data);
       const link = document.createElement("a");
       link.href = url;
       link.setAttribute(

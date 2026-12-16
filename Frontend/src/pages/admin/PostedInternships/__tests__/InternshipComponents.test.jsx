@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import StatsSection from '../components/StatsSection';
 import ViewInternshipModal from '../components/ViewInternshipModal';
 import InternshipTable from '../components/InternshipTable';
+import { tokenStorage } from '../../../../utils/helper/tokenStorage';
 
 vi.mock('../../../../components/admin/common', async (importOriginal) => {
   const actual = await importOriginal();
@@ -81,6 +82,7 @@ describe('ViewInternshipModal status actions', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    tokenStorage.setVerifiedUser({ role: 'admin', canExportCsv: true });
   });
 
   it('closes after the status change is saved', async () => {

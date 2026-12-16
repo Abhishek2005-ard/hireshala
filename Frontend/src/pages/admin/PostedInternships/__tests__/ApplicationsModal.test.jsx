@@ -5,6 +5,7 @@ import ApplicationsModal from '../components/ApplicationsModal';
 import ViewInternshipModal from '../components/ViewInternshipModal';
 import InternshipTable from '../components/InternshipTable';
 import { getAdminInternshipApplicants } from '../../../../services/admin/admin-internships';
+import { tokenStorage } from '../../../../utils/helper/tokenStorage';
 
 vi.mock('../../../../services/admin/admin-internships', () => ({
   getAdminInternshipApplicants: vi.fn(),
@@ -40,6 +41,7 @@ const EMPTY_TEXT = 'No candidates have applied to this internship yet.';
 describe('Internship ApplicationsModal (live data)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: 'admin', canExportCsv: true });
   });
 
   it('renders nothing when closed or without an internship and does not call the API', () => {

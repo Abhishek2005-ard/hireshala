@@ -144,12 +144,18 @@ export default function ProtectedRoute({
   // Missing permissions or unknown /admin/* routes fail closed.
   if (location.pathname.startsWith("/admin")) {
     if (isStoredSubAdmin(verifiedUser)) {
+      const isProfilePath =
+        location.pathname === "/admin/profile" ||
+        location.pathname.startsWith("/admin/profile/");
       if (!hasKnownPermissions(verifiedUser)) {
-        return <Navigate to="/admin/profile" replace />;
-      }
-      const grantedModuleIds = getGrantedFrontendModuleIds(verifiedUser);
-      if (!canSubAdminAccessAdminPath(grantedModuleIds, location.pathname)) {
-        return <Navigate to={getFirstAllowedAdminPath(grantedModuleIds)} replace />;
+        if (!isProfilePath) {
+          return <Navigate to="/admin/profile" replace />;
+        }
+      } else {
+        const grantedModuleIds = getGrantedFrontendModuleIds(verifiedUser);
+        if (!canSubAdminAccessAdminPath(grantedModuleIds, location.pathname)) {
+          return <Navigate to={getFirstAllowedAdminPath(grantedModuleIds)} replace />;
+        }
       }
     }
   }

@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import JobsTable from '../components/JobsTable';
 import { REVIEW_STATUS_TABS } from '../../../../components/admin/common/opportunityStatusTabs';
+import { tokenStorage } from '../../../../utils/helper/tokenStorage';
 
 const job = {
   id: 'j1',
@@ -42,6 +43,10 @@ const captureCsvExport = (jobs) => {
 };
 
 describe('JobsTable data source', () => {
+  beforeEach(() => {
+    tokenStorage.setVerifiedUser({ role: 'admin', canExportCsv: true });
+  });
+
   it('shows a loading message while jobs are being fetched', () => {
     render(<JobsTable jobs={[]} isLoading />);
 

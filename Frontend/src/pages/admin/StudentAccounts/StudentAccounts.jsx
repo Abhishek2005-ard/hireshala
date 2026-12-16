@@ -416,7 +416,16 @@ const StudentAccountStatus = () => {
           return;
         }
         if (res?.data?.downloadUrl) {
-          window.open(res.data.downloadUrl, "_blank");
+          try {
+            const parsed = new URL(String(res.data.downloadUrl));
+            if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+              window.open(parsed.href, "_blank", "noopener,noreferrer");
+              return;
+            }
+          } catch {
+            // Fall through to error toast on invalid external downloadUrl
+          }
+          toast.error("Invalid export download URL");
           return;
         }
 

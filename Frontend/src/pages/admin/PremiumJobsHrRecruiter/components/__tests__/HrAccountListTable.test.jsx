@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import HrAccountListTable from "../HrAccountListTable";
+import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 
 const SAMPLE_HRS = [
   {
@@ -30,6 +31,10 @@ const SAMPLE_HRS = [
 ];
 
 describe("HrAccountListTable", () => {
+  beforeEach(() => {
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
+  });
+
   afterEach(() => {
     cleanup();
   });

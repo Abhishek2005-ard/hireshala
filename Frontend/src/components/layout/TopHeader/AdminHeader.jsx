@@ -18,6 +18,7 @@ import { normalizeRole } from "../../../utils/helper/roleUtils";
 import PrivateApi from "../../../utils/privateApi";
 import { safeSetItem } from "../../../utils/helper/storageHelper";
 import { listSubAdmins } from "../../../services/admin/sub-admin.service";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import {
   getGrantedFrontendModuleIds,
   getStoredAuthUser,
@@ -178,6 +179,7 @@ export default function AdminHeader({ toggleSidebar }) {
         ...(fetchedProfile || {}),
         fullName: fullName || currentUser.fullName,
       };
+      tokenStorage.setVerifiedUser(mergedUser);
       safeSetItem("user", JSON.stringify(mergedUser));
       setGrantedModuleIds(getGrantedFrontendModuleIds(mergedUser));
       if (fullName) {

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import toast from 'react-hot-toast';
 import JobApplicationsModal from '../components/JobApplicationsModal';
 import { getAdminJobApplicants } from '../../../../services/admin/admin-jobs';
+import { tokenStorage } from '../../../../utils/helper/tokenStorage';
 
 vi.mock('../../../../services/admin/admin-jobs', () => ({
   getAdminJobApplicants: vi.fn(),
@@ -39,6 +40,7 @@ const EMPTY_TEXT = 'No candidates have applied to this job yet.';
 describe('JobApplicationsModal (live data)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: 'admin', canExportCsv: true });
   });
 
   it('renders nothing when closed or without a job and does not call the API', () => {

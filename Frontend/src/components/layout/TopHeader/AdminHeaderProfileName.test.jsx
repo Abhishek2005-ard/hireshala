@@ -10,6 +10,7 @@ import { MemoryRouter } from "react-router-dom";
 import PrivateApi from "../../../utils/privateApi";
 import { listSubAdmins } from "../../../services/admin/sub-admin.service";
 import AdminHeader from "./AdminHeader";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 vi.mock("../../../utils/privateApi", () => ({
   default: { get: vi.fn() },
@@ -23,15 +24,12 @@ describe("AdminHeader profile name", () => {
   beforeEach(() => {
     cleanup();
     localStorage.clear();
+    tokenStorage.clearVerifiedUser();
     vi.clearAllMocks();
   });
 
   it("loads and stores the full name when the login response omitted it", async () => {
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ email: "onkar@example.com", role: "subadmin" })
-    );
+    tokenStorage.setVerifiedUser({ email: "onkar@example.com", role: "subadmin" });
     PrivateApi.get.mockResolvedValue({
       data: {
         data: {
@@ -60,11 +58,7 @@ describe("AdminHeader profile name", () => {
   });
 
   it("uses the matching created sub-admin account when auth/me omits the name", async () => {
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ email: "pawar@gmail.com", role: "subadmin" })
-    );
+    tokenStorage.setVerifiedUser({ email: "pawar@gmail.com", role: "subadmin" });
     PrivateApi.get.mockResolvedValue({
       data: { data: { email: "pawar@gmail.com" } },
     });

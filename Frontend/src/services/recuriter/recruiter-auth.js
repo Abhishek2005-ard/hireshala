@@ -128,6 +128,11 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
           }
 
           if (isManagedAccount) {
+            tokenStorage.setVerifiedUser({
+              ...recruiter,
+              isManagedHiring: true,
+              portalMode: "managed_hiring",
+            });
             safeSetItem("recruiterPortalMode", "managed_hiring");
             return ApiResponseMessage.success({
               ...response.data,

@@ -64,6 +64,7 @@ vi.mock("../components/CompanyDetailModal", () => ({
 }));
 
 import CompanyEnquiries from "../ManagedHiringEnquiries";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 // ---------------------------------------------------------------------------
 // Helpers / fixtures
@@ -142,6 +143,7 @@ beforeEach(() => {
   Object.values(h).forEach((v) => {
     if (typeof v?.mockReset === "function") v.mockReset();
   });
+  tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
   h.toast.success.mockReset();
   h.toast.error.mockReset();
   Object.keys(captured).forEach((k) => delete captured[k]);

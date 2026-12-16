@@ -9,7 +9,12 @@ import {
 } from "../routes/authUtils";
 import { tokenStorage } from "../utils/helper/tokenStorage";
 import { canCurrentUserExportCsv } from "../utils/helper/roleUtils";
-import { canSubAdminAccessAdminPath } from "../utils/helper/subAdminAccess";
+import {
+  canSubAdminAccessAdminPath,
+  canCurrentUserEditModule,
+} from "../utils/helper/subAdminAccess";
+import ApiResponseMessage from "../utils/helper/apiResponseMessage";
+import { sanitizeCsvCell, escapeCsvCell } from "../utils/helper/exportCsv";
 import ProtectedRoute from "../routes/ProtectedRoute";
 import PrivateApi from "../utils/privateApi";
 import SubAdminManagement from "../pages/admin/SubAdminManagement/SubAdminManagement";
@@ -197,10 +202,58 @@ describe("F-09: Authentication, Authorization & CSV Export Security", () => {
       });
       expect(screen.queryByText("Admin Dashboard")).not.toBeInTheDocument();
     });
+
+    it("allows sub-admin with missing permissions to view /admin/profile without an infinite redirect loop", async () => {
+      const futureExp = Math.floor(Date.now() / 1000) + 600;
+      tokenStorage.setToken(makeJwt({ id: "sa3", role: "subadmin", exp: futureExp }));
+      tokenStorage.setVerifiedUser({
+        id: "sa3",
+        role: "subadmin",
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/admin/profile"]}>
+          <Routes>
+            <Route
+              path="/admin/profile"
+              element={
+                <ProtectedRoute allowedRoles={["admin", "subadmin"]}>
+                  <div>Direct Profile Render</div>
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText("Direct Profile Render")).toBeInTheDocument();
+    });
+
+    it("fails closed in canCurrentUserEditModule when verified user is missing, invalid, or non-admin", () => {
+      localStorage.setItem("userRole", "admin");
+      expect(canCurrentUserEditModule("user_management")).toBe(false);
+      expect(canCurrentUserEditModule("user_management", null)).toBe(false);
+      expect(canCurrentUserEditModule("user_management", { role: "candidate" })).toBe(false);
+      expect(canCurrentUserEditModule("user_management", { role: "recruiter" })).toBe(false);
+      expect(canCurrentUserEditModule("user_management", { role: "admin" })).toBe(true);
+      expect(canCurrentUserEditModule("user_management", { role: "superadmin" })).toBe(true);
+      expect(
+        canCurrentUserEditModule("user_management", {
+          role: "subadmin",
+          permissions: [{ module: "student-account-status", actions: ["view"] }],
+        })
+      ).toBe(false);
+      expect(
+        canCurrentUserEditModule("user_management", {
+          role: "subadmin",
+          permissions: [{ module: "student-account-status", actions: ["view", "edit"] }],
+        })
+      ).toBe(true);
+    });
   });
 
   describe("4. Backend-enforced CSV exports (SubAdminManagement & StudentAccounts)", () => {
-    it("SubAdminManagement exports CSV via backend endpoint and does not fabricate client-side CSV", async () => {
+    it("SubAdminManagement unwraps ApiResponseMessage Blob, maps status filter, and aborts on 403/500 error", async () => {
       tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
       vi.spyOn(subAdminService, "getRoles").mockResolvedValue({ success: true, data: [] });
       vi.spyOn(subAdminService, "getSubAdminStats").mockResolvedValue({
@@ -211,15 +264,24 @@ describe("F-09: Authentication, Authorization & CSV Export Security", () => {
         success: true,
         data: { admins: [], total: 0, totalPages: 1 },
       });
+      const csvBlob = new Blob(["S.No,Name\n1,Alice\n"], { type: "text/csv" });
       const exportSpy = vi
         .spyOn(subAdminService, "exportSubAdminsCsv")
-        .mockResolvedValue(new Blob(["S.No,Name\n1,Alice\n"], { type: "text/csv" }));
+        .mockResolvedValueOnce(ApiResponseMessage.success(csvBlob))
+        .mockResolvedValueOnce(ApiResponseMessage.success(csvBlob))
+        .mockResolvedValueOnce(
+          ApiResponseMessage.err({
+            status: 403,
+            response: { data: { message: "Forbidden CSV export" } },
+          })
+        );
 
       const createObjectUrlSpy = vi.fn(() => "blob:mock-csv");
       const revokeObjectUrlSpy = vi.fn();
       window.URL.createObjectURL = createObjectUrlSpy;
       window.URL.revokeObjectURL = revokeObjectUrlSpy;
       const toastSuccessSpy = vi.spyOn(toast, "success").mockImplementation(() => {});
+      const toastErrorSpy = vi.spyOn(toast, "error").mockImplementation(() => {});
 
       render(
         <MemoryRouter>
@@ -231,10 +293,31 @@ describe("F-09: Authentication, Authorization & CSV Export Security", () => {
       fireEvent.click(exportBtn);
 
       await waitFor(() => {
-        expect(exportSpy).toHaveBeenCalledTimes(1);
-        expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+        expect(exportSpy).toHaveBeenCalledWith({ search: "", status: undefined });
+        expect(createObjectUrlSpy).toHaveBeenCalledWith(csvBlob);
         expect(toastSuccessSpy).toHaveBeenCalledWith("Sub admin accounts exported successfully");
       });
+
+      // Switch filter to Active -> status: true
+      fireEvent.change(screen.getByLabelText("Filter by status"), {
+        target: { value: "Active" },
+      });
+      fireEvent.click(exportBtn);
+
+      await waitFor(() => {
+        expect(exportSpy).toHaveBeenCalledWith({ search: "", status: true });
+      });
+
+      // Simulate 403 ApiResponseMessage.err -> must abort download & show error toast (no success toast, no Blob)
+      toastSuccessSpy.mockClear();
+      createObjectUrlSpy.mockClear();
+      fireEvent.click(exportBtn);
+
+      await waitFor(() => {
+        expect(toastErrorSpy).toHaveBeenCalledWith("Forbidden CSV export");
+      });
+      expect(createObjectUrlSpy).not.toHaveBeenCalled();
+      expect(toastSuccessSpy).not.toHaveBeenCalled();
     });
 
     it("StudentAccounts aborts and shows error when backend exportCandidatesData fails (no local fallback)", async () => {
@@ -287,6 +370,26 @@ describe("F-09: Authentication, Authorization & CSV Export Security", () => {
         expect(toastErrorSpy).toHaveBeenCalledWith("Export permission denied");
       });
       expect(createObjectUrlSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("5. CSV formula injection sanitization (sanitizeCsvCell / escapeCsvCell)", () => {
+    it("neutralizes formula prefixes including leading whitespace and newlines while preserving legitimate values", () => {
+      expect(sanitizeCsvCell("=1+1")).toBe("'=1+1");
+      expect(sanitizeCsvCell("+SUM(1,1)")).toBe("'+SUM(1,1)");
+      expect(sanitizeCsvCell("-1+1")).toBe("'-1+1");
+      expect(sanitizeCsvCell("@SUM(1,1)")).toBe("'@SUM(1,1)");
+      expect(sanitizeCsvCell(" =1+1")).toBe("' =1+1");
+      expect(sanitizeCsvCell("\n=1+1")).toBe("'\n'=1+1");
+      expect(sanitizeCsvCell("\r=1+1")).toBe("'\r'=1+1");
+      expect(sanitizeCsvCell("\t=1+1")).toBe("'\t=1+1");
+      expect(sanitizeCsvCell("safe\n=1+1")).toBe("safe\n'=1+1");
+
+      // Preserves legitimate text, Unicode, emails, commas, quotes, and benign multiline
+      expect(sanitizeCsvCell("José 🚀 日本語")).toBe("José 🚀 日本語");
+      expect(sanitizeCsvCell("user@example.com")).toBe("user@example.com");
+      expect(sanitizeCsvCell("line1\nline2")).toBe("line1\nline2");
+      expect(escapeCsvCell('Alice, "Ops"')).toBe('"Alice, ""Ops"""');
     });
   });
 });

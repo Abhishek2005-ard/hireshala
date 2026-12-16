@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import SelectionTracker from "../SelectedStudents";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const h = vi.hoisted(() => ({
   getSelectedStudents: vi.fn(),
@@ -65,6 +66,7 @@ const liveResponse = () => ({
 describe("SelectedStudents", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     h.getSelectedStudents.mockResolvedValue(liveResponse());
     URL.createObjectURL = vi.fn(() => "blob:test");
     URL.revokeObjectURL = vi.fn();

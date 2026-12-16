@@ -23,6 +23,7 @@ vi.mock("../../../../components/admin/common", async (importOriginal) => ({
 }));
 
 import CareerSupportTickets from "../CareerSupportTickets";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const ticket = (over = {}) => ({
   id: "t1",
@@ -82,6 +83,7 @@ const renderPage = async () => {
 describe("admin Career Support Tickets page", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     mocks.getTickets.mockResolvedValue(reply(two()));
   });
 
