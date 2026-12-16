@@ -301,9 +301,16 @@ const autoCreateEnrollmentOnPayment = async (
   const existing = await LaunchpadEnrollment.findOne({ applicationId: application._id });
   if (existing) return existing;
 
-  // 3. Create the enrollment (status = PENDING — admin will approve)
+  // 3. Resolve current admin-configured program fee before creating the enrollment
+  //    so the student's totalFee is locked to the price at the time of enrollment.
+  let fee = { programFee: 0 };
+  try {
+    fee = await getCorporateLaunchpadFee();
+  } catch (_) {}
+
+  // 4. Create the enrollment (status = PENDING — admin will approve)
   const enrollmentId = await generateEnrollmentId();
-  const enrollment = await LaunchpadEnrollment.create({
+  const enrollmentPayload = {
     enrollmentId,
     candidateId,
     applicationId: application._id,
@@ -311,12 +318,11 @@ const autoCreateEnrollmentOnPayment = async (
     status: "PENDING",
     startDate: null,
     completedAt: null,
-  });
-
-  let fee = { programFee: 0 };
-  try {
-    fee = await getCorporateLaunchpadFee();
-  } catch (_) {}
+  };
+  if (Number.isFinite(Number(fee?.programFee)) && Number(fee.programFee) > 0) {
+    enrollmentPayload.totalFee = Number(fee.programFee);
+  }
+  const enrollment = await LaunchpadEnrollment.create(enrollmentPayload);
 
   await enrollmentEmailService.sendEnrollmentConfirmationSafely({
     userId,
