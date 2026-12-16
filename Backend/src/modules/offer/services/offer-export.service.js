@@ -2,11 +2,12 @@ import PDFDocument from "pdfkit";
 import ApiError from "../../../utils/apiError.util.js";
 import { countOffers, findOfferById, findOffers } from "../repositories/offer.repository.js";
 import { ensureRecruiter, formatCurrency, formatDate, normalizeOffer } from "./offer.helpers.js";
+import { sanitizeCsvCell } from "../../admin/reports/exporters/csv.exporter.js";
 
 const EXPORT_BATCH_SIZE = 500;
 
 const csvValue = (value) => {
-  const stringValue = value === undefined || value === null ? "" : String(value);
+  const stringValue = sanitizeCsvCell(value);
   return `"${stringValue.replaceAll('"', '""')}"`;
 };
 

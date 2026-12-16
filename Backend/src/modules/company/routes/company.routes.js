@@ -42,6 +42,7 @@ import {
 } from "../controllers/company.controller.js";
 
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { requireExportCsvPermission } from "../../../middlewares/sub-admin-access.middleware.js";
 
 import {
   adminMiddleware,
@@ -336,6 +337,7 @@ router.get(
   "/export",
   authMiddleware,
   adminMiddleware,
+  requireExportCsvPermission,
   validateExportCompanyQuery,
   exportCompaniesController,
 );
