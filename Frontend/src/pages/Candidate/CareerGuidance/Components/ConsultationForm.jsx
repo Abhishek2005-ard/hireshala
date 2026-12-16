@@ -311,7 +311,7 @@ const handlePayment = async () => {
             name="fullName"
             value={formData.fullName}
             onChange={handleChange}
-            placeholder="Harsh Kanojiya"
+            placeholder=""
             icon={<UserRound size={17} />}
             error={errors.fullName}
           />
@@ -321,7 +321,7 @@ const handlePayment = async () => {
             name="mobile"
             value={formData.mobile}
             onChange={handleChange}
-            placeholder="9876543210"
+            placeholder=""
             icon={<Phone size={17} />}
             error={errors.mobile}
             type="tel"
@@ -338,7 +338,7 @@ const handlePayment = async () => {
             type="email"
             value={formData.email}
             onChange={handleChange}
-            placeholder="harsh.kanojiya@example.com"
+            placeholder=""
             icon={<Mail size={17} />}
             error={errors.email}
           />
@@ -368,7 +368,7 @@ const handlePayment = async () => {
               value={formData.goals}
               onChange={handleChange}
               maxLength={500}
-              placeholder="I am a 2nd-year student looking for guidance on skills, projects, internships, and career planning."
+              placeholder=""
               className={`
                 min-h-[145px]
                 w-full

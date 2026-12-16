@@ -26,17 +26,13 @@ import {
 import { loadRazorpay } from "../utils/helper/loadRazorpay";
 
 const fillValidForm = () => {
-  fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
-    target: { name: "fullName", value: "John Doe" },
-  });
-  fireEvent.change(screen.getByPlaceholderText("9876543210"), {
-    target: { name: "mobile", value: "9876543210" },
-  });
-  fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
-    target: { name: "email", value: "john@example.com" },
-  });
-  fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
-    target: { name: "goals", value: "Looking for career transition advice." },
+  [
+    { label: /full name/i, name: "fullName", value: "John Doe" },
+    { label: /mobile number/i, name: "mobile", value: "9876543210" },
+    { label: /email address/i, name: "email", value: "john@example.com" },
+    { label: /tell us about your goals/i, name: "goals", value: "Looking for career transition advice." },
+  ].forEach(({ label, name, value }) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { name, value } });
   });
 };
 
@@ -134,11 +130,11 @@ describe("ConsultationForm full coverage", () => {
 
   it("rejects invalid email and mobile input", () => {
     render(<ConsultationForm />);
-    const phoneInput = screen.getByPlaceholderText("9876543210");
+    const phoneInput = screen.getByLabelText(/mobile number/i);
     fireEvent.change(phoneInput, { target: { name: "mobile", value: "123" } });
     expect(phoneInput.value).toBe("");
 
-    fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
+    fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { name: "email", value: "invalid-email" },
     });
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
