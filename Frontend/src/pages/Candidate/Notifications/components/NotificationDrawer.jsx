@@ -39,6 +39,8 @@ function mapNotificationType(rawType) {
   const typeStr = String(rawType).toUpperCase();
   if (typeStr.includes("OPPORTUNITY_APPROVED") || typeStr.includes("APPROVED"))
     return "approved";
+  if (typeStr.includes("OPPORTUNITY_RECHECK") || typeStr.includes("RECHECK"))
+    return "recheck";
   if (typeStr.includes("OPPORTUNITY_REJECTED") || typeStr.includes("REJECT"))
     return "rejected";
   if (typeStr.includes("OPPORTUNITY_DELETED") || typeStr.includes("DELETE"))
@@ -76,10 +78,12 @@ function formatRawNotifications(rawData) {
     title: item.title || item.heading || "Notification",
     description: item.message || item.description || item.body || "",
     comment:
+      item.metadata?.recheckReason ||
       item.metadata?.rejectionReason ||
       item.metadata?.deletionReason ||
       item.metadata?.reason ||
       item.metadata?.comment ||
+      item.recheckReason ||
       item.rejectionReason ||
       item.deletionReason ||
       item.reason ||
@@ -139,6 +143,7 @@ function resolveNotificationNavigation(item, currentPathname = "") {
     currentPathname.startsWith("/premium-hr-recruiter");
   const isModerationAlert =
     item.type === "approved" ||
+    item.type === "recheck" ||
     item.type === "rejected" ||
     item.type === "deleted";
 

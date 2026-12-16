@@ -13,6 +13,7 @@ export default function ViewInternshipModal({
   onStatusChange,
   onDeletePost,
   onOpenApplications,
+  allowRecheck = true,
 }) {
   // Normalize responsibilities: preserve HTML strings intact; otherwise normalize plain-text bullets
   const normalizedResponsibilities = useMemo(() => {
@@ -148,6 +149,7 @@ export default function ViewInternshipModal({
           <OpportunityReasonBanner
             status={status}
             rejectionReason={internship.rejectionReason}
+            recheckReason={internship.recheckReason}
             deletionReason={internship.deletionReason}
             expiredDeadlineNote={expiredDeadlineNote}
           />
@@ -345,6 +347,7 @@ export default function ViewInternshipModal({
           expiredMessage="This internship is already expired"
           deleteConfirmMessage="Are you sure you want to delete this internship post?"
           rejectConfirmMessage="Are you sure you want to reject this internship post?"
+          allowRecheck={allowRecheck}
           onStatusChange={onStatusChange}
           onDeletePost={onDeletePost}
           onClose={onClose}

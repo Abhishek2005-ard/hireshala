@@ -40,19 +40,33 @@ export const applyOpportunityStatusUpdate = (
   setItems((prev) =>
     prev.map((item) => {
       if (item.id !== id) return item;
+      const isClearing = updatedStatus === "Under Review" || updatedStatus === "Live";
       let nextRejectionReason = item.rejectionReason;
       if (updatedDoc?.rejectionReason !== undefined) {
         nextRejectionReason = updatedDoc.rejectionReason;
-      } else if (reason) {
+      } else if (updatedStatus === "Rejected" && reason) {
         nextRejectionReason = reason;
-      } else if (updatedStatus === "Under Review" || updatedStatus === "Live") {
+      } else if (isClearing || updatedStatus === "Recheck") {
         nextRejectionReason = "";
       }
+
+      let nextRecheckReason = item.recheckReason;
+      if (updatedDoc?.recheckReason !== undefined) {
+        nextRecheckReason = updatedDoc.recheckReason;
+      } else if (updatedStatus === "Recheck" && reason) {
+        nextRecheckReason = reason;
+      } else if (isClearing || updatedStatus === "Rejected") {
+        nextRecheckReason = "";
+      }
+
       return {
         ...item,
         status: updatedStatus,
         ...(nextRejectionReason !== undefined
           ? { rejectionReason: nextRejectionReason }
+          : {}),
+        ...(nextRecheckReason !== undefined
+          ? { recheckReason: nextRecheckReason }
           : {}),
       };
     })

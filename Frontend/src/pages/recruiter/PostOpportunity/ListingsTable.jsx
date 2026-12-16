@@ -44,7 +44,7 @@ const filterOptions = [
 ];
 
 const LISTING_BADGE_MAP = {
-  recheck: { label: "Recheck", pill: "bg-purple-50 text-purple-700 border-purple-200/60", dot: "bg-purple-500" },
+  recheck: { label: "Recheck", pill: "bg-[#FEF3C7] text-[#92400E] border-amber-200", dot: "bg-amber-500" },
   underReview: { label: "Under Review", pill: "bg-amber-50 text-amber-700 border-amber-200/60", dot: "bg-amber-500" },
   pendingPayment: { label: "Pending Payment", pill: "bg-orange-50 text-orange-700 border-orange-200/60", dot: "bg-orange-500" },
   draft: { label: "Draft", pill: "bg-slate-100 text-slate-700 border-slate-200/60", dot: "bg-slate-400" },
@@ -62,9 +62,15 @@ const resolveListingStatusBadge = ({
   isDeleted,
   isRejected,
   isActiveStatus,
+  recheckReason,
   rejectionReason,
 }) => {
-  if (isRecheck) return LISTING_BADGE_MAP.recheck;
+  if (isRecheck) {
+    return {
+      ...LISTING_BADGE_MAP.recheck,
+      title: recheckReason ? `Reason: ${recheckReason}` : undefined,
+    };
+  }
   if (isUnderReview) return LISTING_BADGE_MAP.underReview;
   if (isPendingPayment) return LISTING_BADGE_MAP.pendingPayment;
   if (isDraft) return LISTING_BADGE_MAP.draft;
@@ -555,16 +561,22 @@ const ListingsTable = ({
                     item.rawStatus || item.status || item.rawJob?.status || ""
                   ).toUpperCase().replace(/[-_]/g, " ");
                   const isUnderReview = rawStatusNormalized.includes("REVIEW");
-                  const isRecheck = rawStatusNormalized === "RECHECK";
+                  const isRecheck =
+                    rawStatusNormalized === "RECHECK" ||
+                    rawStatusNormalized === "RECHECK / NEED IMPROVEMENT";
                   const isDraft = rawStatusNormalized === "DRAFT";
                   const isPendingPayment = rawStatusNormalized === "PENDING PAYMENT";
                   const isRejected = ["REJECT", "REJECTED"].includes(rawStatusNormalized);
                   const isDeleted = rawStatusNormalized === "DELETED" || item.status === "Deleted by Admin";
                   const deletionReason = item.deletionReason || item.rawJob?.deletionReason || "";
                   const rejectionReason = item.rejectionReason || item.rawJob?.rejectionReason || "";
-                  const moderationReason = isDeleted ? deletionReason : isRejected ? rejectionReason : "";
+                  const recheckReason = item.recheckReason || item.rawJob?.recheckReason || rejectionReason;
+                  let moderationReason = "";
+                  if (isDeleted) moderationReason = deletionReason;
+                  else if (isRejected) moderationReason = rejectionReason;
+                  else if (isRecheck) moderationReason = recheckReason;
                   const isActiveStatus = !isDeleted && !isUnderReview && !isRecheck && !isDraft && !isPendingPayment && !isRejected && (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
-                  const isEditable = !isDeleted && ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT", "RECHECK"].includes(rawStatusNormalized);
+                  const isEditable = !isDeleted && ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT", "RECHECK", "RECHECK / NEED IMPROVEMENT"].includes(rawStatusNormalized);
                   const statusBadge = resolveListingStatusBadge({
                     isRecheck,
                     isUnderReview,
@@ -573,6 +585,7 @@ const ListingsTable = ({
                     isDeleted,
                     isRejected,
                     isActiveStatus,
+                    recheckReason,
                     rejectionReason,
                   });
 
@@ -604,9 +617,13 @@ const ListingsTable = ({
                               type="button"
                               onClick={() => handleViewListing(item)}
                               title={`Reason: ${moderationReason}`}
-                              className="mt-1 inline-flex items-center gap-1 max-w-[210px] rounded-md bg-rose-50/90 hover:bg-rose-100/80 border border-rose-200/80 px-2 py-0.5 text-[11px] text-rose-700 transition-colors cursor-pointer text-left"
+                              className={`mt-1 inline-flex items-center gap-1 max-w-[210px] rounded-md border px-2 py-0.5 text-[11px] transition-colors cursor-pointer text-left ${
+                                isRecheck
+                                  ? "bg-amber-50/90 hover:bg-amber-100/80 border-amber-200 text-[#92400E]"
+                                  : "bg-rose-50/90 hover:bg-rose-100/80 border-rose-200/80 text-rose-700"
+                              }`}
                             >
-                              <AlertCircle size={11} className="shrink-0 text-rose-600" />
+                              <AlertCircle size={11} className={`shrink-0 ${isRecheck ? "text-amber-600" : "text-rose-600"}`} />
                               <span className="truncate">
                                 <span className="font-semibold">Reason:</span> {moderationReason}
                               </span>

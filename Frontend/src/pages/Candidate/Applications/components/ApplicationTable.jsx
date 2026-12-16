@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight, FileText } from "lucide-react";
 import CompanyLogo from "../../../../features/internships/components/CompanyLogo";
-import getApplicationStatus from "../utils/applicationStatus";
+import { resolveCandidateApplicationStatus } from "../utils/applicationStatus";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 
 /**
@@ -56,7 +56,7 @@ const ApplicationTable = ({ applications = [] }) => {
           </thead>
           <tbody>
             {paginatedApplications.map((application) => {
-              const statusMeta = getApplicationStatus(application?.status);
+              const statusMeta = resolveCandidateApplicationStatus(application);
               const key =
                 application?._id ||
                 application?.id ||

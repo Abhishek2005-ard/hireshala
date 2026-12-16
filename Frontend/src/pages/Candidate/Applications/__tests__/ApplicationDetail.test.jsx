@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import ApplicationDetail from "../ApplicationDetail";
 
 const h = vi.hoisted(() => ({
@@ -175,6 +175,164 @@ describe("ApplicationDetail", () => {
     expect(screen.getByText("Requirements & Qualifications")).toBeDefined();
     expect(screen.getByText("Preferred Qualifications")).toBeDefined();
     expect(screen.getByText("Eligibility")).toBeDefined();
+  });
+
+  it("shows Job Deleted and deleted banner when underlying post is DELETED or REJECTED, and reverts to Applied when PUBLISHED", async () => {
+    h.getApplicationById.mockReturnValue(
+      respond({
+        _id: "app-5",
+        applicationType: "JOB",
+        status: "APPLIED",
+        jobId: {
+          title: "Backend Engineer",
+          status: "REJECTED",
+        },
+      })
+    );
+    const { rerender } = render(<ApplicationDetail />);
+
+    expect(await screen.findByText("Job Deleted")).toBeDefined();
+    expect(screen.getByTestId("candidate-opportunity-deleted-banner")).toBeDefined();
+
+    h.getApplicationById.mockReturnValue(
+      respond({
+        _id: "app-6",
+        applicationType: "JOB",
+        status: "APPLIED",
+        jobId: {
+          title: "Backend Engineer",
+          status: "DELETED",
+        },
+      })
+    );
+    rerender(<ApplicationDetail key="deleted" />);
+    expect(await screen.findByText("Job Deleted")).toBeDefined();
+    expect(screen.getByTestId("candidate-opportunity-deleted-banner")).toBeDefined();
+
+    h.getApplicationById.mockReturnValue(
+      respond({
+        _id: "app-7",
+        applicationType: "JOB",
+        status: "APPLIED",
+        jobId: {
+          title: "Backend Engineer",
+          status: "PUBLISHED",
+        },
+      })
+    );
+    rerender(<ApplicationDetail key="reapproved" />);
+    expect(await screen.findByText("Applied")).toBeDefined();
+    expect(screen.queryByTestId("candidate-opportunity-deleted-banner")).toBeNull();
+  });
+
+  it("updates application status in real time via SSE without requiring page refresh", async () => {
+    const sseListeners = new Map();
+    const origEventSource = globalThis.EventSource;
+    globalThis.EventSource = class {
+      addEventListener(event, cb) {
+        sseListeners.set(event, cb);
+      }
+      removeEventListener(event) {
+        sseListeners.delete(event);
+      }
+      close() {}
+    };
+
+    try {
+      h.getApplicationById
+        .mockResolvedValueOnce({
+          success: true,
+          data: {
+            data: {
+              _id: "app-live",
+              applicationType: "JOB",
+              status: "APPLIED",
+              jobId: { _id: "job-live-1", title: "Realtime Engineer", status: "PUBLISHED" },
+            },
+          },
+        })
+        .mockResolvedValueOnce({
+          success: true,
+          data: {
+            data: {
+              _id: "app-live",
+              applicationType: "JOB",
+              status: "APPLIED",
+              jobId: { _id: "job-live-1", title: "Realtime Engineer", status: "REJECTED" },
+            },
+          },
+        })
+        .mockResolvedValueOnce({
+          success: true,
+          data: {
+            data: {
+              _id: "app-live",
+              applicationType: "JOB",
+              status: "APPLIED",
+              jobId: { _id: "job-live-1", title: "Realtime Engineer", status: "PUBLISHED" },
+            },
+          },
+        });
+
+      render(<ApplicationDetail />);
+      expect(await screen.findByText("Applied")).toBeDefined();
+
+      act(() => {
+        sseListeners.get("opportunity-removed")({
+          data: JSON.stringify({ id: "job-live-1", status: "REJECTED" }),
+        });
+      });
+
+      expect(await screen.findByText("Job Deleted")).toBeDefined();
+      expect(screen.getByTestId("candidate-opportunity-deleted-banner")).toBeDefined();
+
+      act(() => {
+        sseListeners.get("opportunity-updated")({
+          data: JSON.stringify({ id: "job-live-1", status: "PUBLISHED" }),
+        });
+      });
+
+      expect(await screen.findByText("Applied")).toBeDefined();
+      expect(screen.queryByTestId("candidate-opportunity-deleted-banner")).toBeNull();
+    } finally {
+      globalThis.EventSource = origEventSource;
+    }
+  });
+
+  it("preserves original job title and shows Job Deleted banner when recruiter deletes job (null jobId)", async () => {
+    h.getApplicationById
+      .mockReturnValueOnce(
+        respond({
+          _id: "app-rec-null",
+          applicationType: "JOB",
+          status: "APPLIED",
+          jobId: { _id: "job-rec-2", title: "DevOps Engineer", status: "PUBLISHED" },
+        })
+      )
+      .mockReturnValueOnce(
+        respond({
+          _id: "app-rec-null",
+          applicationType: "JOB",
+          status: "APPLIED",
+          jobId: null,
+        })
+      );
+
+    render(<ApplicationDetail />);
+    expect(await screen.findByText("DevOps Engineer")).toBeDefined();
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(await screen.findByText("Job Deleted")).toBeDefined();
+    expect(screen.getByText("DevOps Engineer")).toBeDefined();
+    expect(screen.queryByText("Deleted Job Opening")).toBeNull();
+    expect(screen.getByTestId("candidate-opportunity-deleted-banner")).toBeDefined();
   });
 
   it("ignores state updates after unmount", async () => {

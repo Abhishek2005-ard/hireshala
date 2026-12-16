@@ -8,6 +8,14 @@ import HireshalaServices from "./components/HireShalaServices";
 import { getCandidateApplications } from "../../../services/candidate/applicationServices";
 import { getPublicJobs } from "../../../services/jobs/publicJobService";
 import { getPublicInternships } from "../../../services/internship/publicInternshipService";
+import { subscribeLiveSync } from "../../../utils/opportunityEvents";
+import {
+  applyOpportunityStatusToRecord,
+  getApplicationOpportunityId,
+  getApplicationSnapshot,
+  isApplicationOpportunityDeleted,
+  rememberApplicationSnapshot,
+} from "./utils/applicationStatus";
 import {
   formatPackageStr,
   extractLogoUrl,
@@ -67,21 +75,48 @@ const formatAppRecord = (item, idx, oppMap) => {
     formatLocationStr(targetOpp?.location) ||
     "India";
 
+  const appKey = item?._id ? String(item._id) : "";
+  const cached = appKey ? getApplicationSnapshot(appKey) : null;
+  const deletedOpportunity = isApplicationOpportunityDeleted(item);
+  const liveTitle = targetOpp?.title || item?.jobTitle || item?.opportunityTitle || "";
+  const resolvedTitle = liveTitle || cached?.title || "";
+  const resolvedCompanyName = targetOpp?.title ? compName : (cached?.companyName || compName);
+  const resolvedLogo = logo || cached?.logo || "";
+  const resolvedLocation = (targetOpp?.location ? loc : cached?.location) || loc;
+  const resolvedSalary = (targetOpp?.package || targetOpp?.stipend ? sal : cached?.salary) || sal;
+  const resolvedEmploymentType =
+    targetOpp?.employmentType ||
+    targetOpp?.internshipType ||
+    cached?.employmentType ||
+    (isJob ? "Full-Time" : "Internship");
+  const resolvedOppId = oppId ? String(oppId) : (cached?.opportunityId || "");
+
+  if (appKey && liveTitle) {
+    rememberApplicationSnapshot(appKey, {
+      title: liveTitle,
+      companyName: resolvedCompanyName,
+      logo: resolvedLogo,
+      location: resolvedLocation,
+      salary: resolvedSalary,
+      employmentType: resolvedEmploymentType,
+      opportunityId: resolvedOppId,
+    });
+  }
+
   // Return formatted object
   // which ApplicationTabs can display
   return {
     id: item?._id || idx + 1,
-    logo,
-    companyName: compName,
-    jobTitle: targetOpp?.title,
-    location: loc,
-    salary: sal,
-    employmentType:
-      targetOpp?.employmentType ||
-      targetOpp?.internshipType ||
-      (isJob ? "Full-Time" : "Internship"),
+    logo: resolvedLogo,
+    companyName: resolvedCompanyName,
+    jobTitle: resolvedTitle || undefined,
+    location: resolvedLocation,
+    salary: resolvedSalary,
+    employmentType: resolvedEmploymentType,
     appliedDate: formatAppliedDate(item),
     status: item?.status?.toLowerCase() || "pending",
+    opportunityId: resolvedOppId,
+    opportunityStatus: targetOpp?.status || (deletedOpportunity ? "DELETED" : ""),
     type: isJob ? "job" : "internship",
     rawApplication: item,
     companyId: targetOpp?.companyId || item?.companyId,
@@ -123,24 +158,37 @@ const Application = () => {
   const [error, setError] = useState(null);
   const [applicationsList, setApplicationsList] = useState([]);
   const requestIdRef = useRef(0);
+  const trackedOppIdsRef = useRef(new Set());
 
   useEffect(() => {
     let isMounted = true;
-    const requestId = ++requestIdRef.current;
-    //For 3 Independet api's we use Promise.all , a general api 
-    Promise.all([
-      getCandidateApplications(),
-      getPublicJobs({ limit: 50 }),
-      getPublicInternships({ limit: 50 }),
-    ])
-      .then(([resApps, resJobs, resInternships]) => {
-        if (!isMounted || requestId !== requestIdRef.current) return;
-        const rawApps = resApps?.data?.data?.applications || resApps?.data?.applications || (Array.isArray(resApps?.data?.data) ? resApps.data.data : []);
+
+    const loadApplications = async ({ silent = false } = {}) => {
+      const requestId = ++requestIdRef.current;
+      const isActiveRequest = () => isMounted && requestId === requestIdRef.current;
+      if (!silent) {
+        setIsLoading(true);
+      }
+
+      try {
+        const [resApps, resJobs, resInternships] = await Promise.all([
+          getCandidateApplications(),
+          getPublicJobs({ limit: 50 }),
+          getPublicInternships({ limit: 50 }),
+        ]);
+        if (!isActiveRequest()) return;
+
+        const rawApps =
+          resApps?.data?.data?.applications ||
+          resApps?.data?.applications ||
+          (Array.isArray(resApps?.data?.data) ? resApps.data.data : []);
         const oppMap = buildOppMap(resJobs, resInternships);
 
         if (!resApps?.success) {
-          setApplicationsList([]);
-          setError(resApps?.message || "Unable to load applications.");
+          if (!silent) {
+            setApplicationsList([]);
+            setError(resApps?.message || "Unable to load applications.");
+          }
           return;
         }
 
@@ -148,19 +196,42 @@ const Application = () => {
         const formatted = Array.isArray(rawApps)
           ? rawApps.map((item, idx) => formatAppRecord(item, idx, oppMap))
           : [];
+        trackedOppIdsRef.current = new Set(
+          formatted.map((app) => getApplicationOpportunityId(app)).filter(Boolean)
+        );
         setApplicationsList(formatted);
-      })
-      .catch((err) => {
-        if (!isMounted || requestId !== requestIdRef.current) return;
+      } catch (err) {
+        if (!isActiveRequest() || silent) return;
         setApplicationsList([]);
         setError(err?.message || "Unable to load applications.");
-      })
-      .finally(() => {
-        if (isMounted && requestId === requestIdRef.current) setIsLoading(false);
-      });
+      } finally {
+        if (isActiveRequest() && !silent) setIsLoading(false);
+      }
+    };
+
+    void loadApplications();
+
+    const unsubscribeSync = subscribeLiveSync({
+      onRefresh: () => {
+        if (isMounted) void loadApplications({ silent: true });
+      },
+      onOpportunityChange: ({ id: changedId, status: nextStatus } = {}) => {
+        if (!isMounted || !changedId) return;
+        const targetId = String(changedId);
+        if (!trackedOppIdsRef.current.has(targetId)) return;
+
+        if (nextStatus) {
+          setApplicationsList((prev) =>
+            prev.map((app) => applyOpportunityStatusToRecord(app, targetId, nextStatus))
+          );
+        }
+        void loadApplications({ silent: true });
+      },
+    });
 
     return () => {
       isMounted = false;
+      unsubscribeSync();
     };
   }, []);
 

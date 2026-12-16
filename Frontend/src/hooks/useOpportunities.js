@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { getPublicJobs } from "../services/jobs/publicJobService";
 import { formatStipendOrSalary, isDeadlineExpired, getOpportunityDeadline, isManagedOpportunity } from "../utils/helper/opportunityFormatter";
-import { subscribeOpportunityRemoved } from "../utils/opportunityEvents";
+import { subscribeLiveSync } from "../utils/opportunityEvents";
 export { isManagedOpportunity };
 
 function isPublishedStatus(j) {
@@ -432,36 +432,34 @@ export function useOpportunities({
 
     void loadAllPages();
 
-    const unsubscribeRemoved = subscribeOpportunityRemoved(({ id }) => {
-      if (!isMounted || !id) return;
-      const targetId = String(id);
-      setApiJobs((prev) =>
-        Array.isArray(prev)
-          ? prev.filter(
-              (item) =>
-                String(item.id || "") !== targetId &&
-                String(item._id || "") !== targetId &&
-                String(item.rawJob?._id || "") !== targetId
-            )
-          : prev
-      );
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+    const unsubscribeSync = subscribeLiveSync({
+      onRefresh: () => {
+        if (isMounted) void loadAllPages({ silent: true });
+      },
+      onOpportunityChange: ({ id, status } = {}) => {
+        if (!isMounted || !id) return;
+        const normalized = String(status || "DELETED").trim().toUpperCase();
+        if (normalized === "DELETED" || normalized === "REJECTED") {
+          const targetId = String(id);
+          setApiJobs((prev) =>
+            Array.isArray(prev)
+              ? prev.filter(
+                  (item) =>
+                    String(item.id || "") !== targetId &&
+                    String(item._id || "") !== targetId &&
+                    String(item.rawJob?._id || "") !== targetId
+                )
+              : prev
+          );
+          return;
+        }
         void loadAllPages({ silent: true });
-      }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
+      },
+    });
 
     return () => {
       isMounted = false;
-      unsubscribeRemoved();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-      }
+      unsubscribeSync();
     };
   }, [fetchFn, opportunityType, isManaged]);
 

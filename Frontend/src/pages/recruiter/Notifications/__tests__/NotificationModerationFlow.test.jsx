@@ -5,6 +5,7 @@ import CandidateNotificationDrawer from "../../../Candidate/Notifications/compon
 import ListingsTable from "../../PostOpportunity/ListingsTable";
 import OpportunityCard from "../../Dashboard/component/OpportunityCard";
 import RejectedOpportunitiesBanner from "../../common/RejectedOpportunitiesBanner";
+import OpportunityModerationBanners from "../../common/OpportunityModerationBanners";
 import JobDetails from "../../Jobs/JobDetails/JobDetails";
 
 vi.mock("../../../../hooks/useCandidateProfile", () => ({
@@ -65,8 +66,21 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
                 deletionReason: "Duplicate listing",
               },
             },
+            {
+              _id: "507f1f77bcf86cd799439013",
+              type: "OPPORTUNITY_RECHECK",
+              title: "Job needs improvement",
+              message: "Admin asked for a few updates before approval.",
+              isRead: false,
+              createdAt: new Date().toISOString(),
+              metadata: {
+                opportunityId: "job-77",
+                opportunityType: "JOB",
+                recheckReason: "Clarify stipend and role responsibilities",
+              },
+            },
           ],
-          pagination: { total: 3 },
+          pagination: { total: 4 },
         },
       },
     });
@@ -105,6 +119,9 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
     expect(screen.getByText("Rejected")).toBeInTheDocument();
     expect(screen.getByText("Deleted")).toBeInTheDocument();
     expect(screen.getByText(/Duplicate listing/)).toBeInTheDocument();
+    expect(screen.getByTestId("notification-icon-recheck")).toBeInTheDocument();
+    expect(screen.getByText("Recheck")).toBeInTheDocument();
+    expect(screen.getByText(/Clarify stipend and role responsibilities/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Job post approved by Admin"));
 
@@ -112,6 +129,15 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
       expect(markAsReadFn).toHaveBeenCalledWith("507f1f77bcf86cd799439010");
       expect(screen.getByTestId("location-display").textContent).toBe(
         "/recruiter/jobs/details?id=job-10"
+      );
+    });
+
+    fireEvent.click(screen.getByText("Job needs improvement"));
+
+    await waitFor(() => {
+      expect(markAsReadFn).toHaveBeenCalledWith("507f1f77bcf86cd799439013");
+      expect(screen.getByTestId("location-display").textContent).toBe(
+        "/recruiter/jobs/details?id=job-77"
       );
     });
 
@@ -205,5 +231,79 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
     expect(screen.getByTestId("recruiter-rejection-reason-banner")).toHaveTextContent(
       "Detailed compensation missing"
     );
+  });
+
+  it("displays RECHECK status and yellow reason indicators in ListingsTable, OpportunityCard, and JobDetails without a top banner", () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/recruiter/jobs/details" }]}>
+        <OpportunityModerationBanners
+          items={[
+            {
+              id: "job-rec-1",
+              jobTitle: "Platform Engineer",
+              isInternship: false,
+              status: "Recheck",
+              rawStatus: "RECHECK",
+              recheckReason: "Specify salary band and shift timings",
+            },
+          ]}
+        />
+        <ListingsTable
+          listings={[
+            {
+              id: "job-rec-1",
+              _id: "job-rec-1",
+              jobTitle: "Platform Engineer",
+              status: "Recheck",
+              rawStatus: "RECHECK",
+              recheckReason: "Specify salary band and shift timings",
+              location: "Remote",
+              mode: "REMOTE",
+              openings: 3,
+              applicationsCount: 0,
+              rawJob: {
+                _id: "job-rec-1",
+                status: "RECHECK",
+                recheckReason: "Specify salary band and shift timings",
+              },
+            },
+          ]}
+        />
+        <OpportunityCard
+          item={{
+            id: "int-rec-1",
+            title: "Data Intern",
+            type: "Internship",
+            isInternship: true,
+            status: "Recheck",
+            rawStatus: "RECHECK",
+            recheckReason: "Add project deliverables",
+          }}
+        />
+        <Routes>
+          <Route
+            path="/recruiter/jobs/details"
+            element={
+              <JobDetails
+                jobDetails={{
+                  title: "Platform Engineer",
+                  status: "RECHECK",
+                  recheckReason: "Detailed salary band missing",
+                }}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByTestId("recheck-opportunities-banner")).not.toBeInTheDocument();
+    expect(screen.getByText(/Specify salary band and shift timings/)).toBeInTheDocument();
+    expect(screen.getAllByText("Recheck").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Add project deliverables/)).toBeInTheDocument();
+    expect(screen.getByTestId("recruiter-recheck-reason-banner")).toHaveTextContent(
+      "Detailed salary band missing"
+    );
+    expect(screen.getByTestId("recruiter-recheck-reason-banner").className).toContain("bg-amber-50");
   });
 });

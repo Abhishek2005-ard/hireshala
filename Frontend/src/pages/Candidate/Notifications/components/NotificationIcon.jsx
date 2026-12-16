@@ -70,6 +70,16 @@ const NotificationIcon = ({ type }) => {
         </div>
       );
 
+    case "recheck":
+      return (
+        <div
+          data-testid="notification-icon-recheck"
+          className="w-[44px] h-[44px] rounded-[12px] bg-[#FEF3C7] flex items-center justify-center shrink-0"
+        >
+          <AlertCircle className={`${iconClass} text-[#92400E]`} />
+        </div>
+      );
+
     case "deleted":
       return (
         <div

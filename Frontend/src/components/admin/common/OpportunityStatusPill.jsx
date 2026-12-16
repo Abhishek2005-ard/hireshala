@@ -4,7 +4,7 @@ const STATUS_PILL_CONFIG = {
   rejected: { label: 'Rejected', badgeClass: 'bg-[#FEE2E2] text-[#991B1B]' },
   delete: { label: 'Rejected', badgeClass: 'bg-[#FEE2E2] text-[#991B1B]' },
   deleted: { label: 'Deleted', badgeClass: 'bg-[#FEE2E2] text-[#991B1B]' },
-  recheck: { label: 'Recheck', badgeClass: 'bg-purple-50 text-purple-700 border border-purple-200/60' },
+  recheck: { label: 'Recheck', badgeClass: 'bg-[#FEF3C7] text-[#92400E] border border-amber-200' },
   'on hold': { label: 'On Hold', badgeClass: 'bg-slate-100 text-slate-700' },
   expired: { label: 'Expired', badgeClass: 'bg-slate-100 text-slate-700' },
 };

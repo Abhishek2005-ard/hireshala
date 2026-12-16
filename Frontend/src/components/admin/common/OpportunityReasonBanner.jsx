@@ -21,6 +21,16 @@ const REASON_CONFIG = {
     headingClass: 'text-rose-800',
     textClass: 'text-rose-700',
   },
+  recheck: {
+    testId: 'admin-recheck-reason-banner',
+    heading: 'Recheck / Improvement comment',
+    fallback: 'No improvement comment provided.',
+    Icon: AlertCircle,
+    boxClass: 'border-amber-200 bg-amber-50/90 text-amber-900',
+    iconClass: 'text-amber-600',
+    headingClass: 'text-amber-900',
+    textClass: 'text-amber-800',
+  },
   expired: {
     testId: 'admin-expired-deadline-note',
     heading: 'Already expired',
@@ -34,12 +44,13 @@ const REASON_CONFIG = {
 };
 
 /**
- * Displays admin moderation comments (rejectionReason / deletionReason)
+ * Displays admin moderation comments (rejectionReason / recheckReason / deletionReason)
  * and expired status guidance inside Admin ViewJobModal / ViewInternshipModal.
  */
 export default function OpportunityReasonBanner({
   status,
   rejectionReason = '',
+  recheckReason = '',
   deletionReason = '',
   expiredDeadlineNote = '',
 }) {
@@ -50,6 +61,7 @@ export default function OpportunityReasonBanner({
   const messageByStatus = {
     deleted: deletionReason,
     rejected: rejectionReason,
+    recheck: recheckReason || rejectionReason,
     expired: expiredDeadlineNote,
   };
   const { Icon } = config;

@@ -8,6 +8,7 @@ import ActionButtons from "./ActionButtons";
 import ApplicationSuccessModal from "./ApplicationSuccessModal";
 import { createApplication } from "../../../../services/candidate/applicationServices";
 import { getCandidateProfile } from "../../../../services/candidate/candidateServices";
+import { rememberSubmittedApplicationSnapshot } from "../../Applications/utils/applicationStatus";
 
 import ConfirmManagedHiringModal from "../../../../components/Common_ui/Modal/ConfirmManagedHiringModal";
 
@@ -146,6 +147,15 @@ const isManagedHiring =
           setErrorMessage(msg || "Failed to submit application. Please check details or try again.");
           return;
         }
+        rememberSubmittedApplicationSnapshot(res, {
+          title: data?.title || data?.jobTitle || data?.roleTitle || "",
+          companyName: data?.company || data?.companyName || "",
+          logo: data?.logo || data?.companyLogo || "",
+          location: typeof data?.location === "string" ? data.location : "",
+          salary: data?.salary || data?.package || data?.stipend || "",
+          employmentType: data?.type || (String(type).toLowerCase() === "job" ? "Full-Time" : "Internship"),
+          opportunityId: String(targetId),
+        });
       }
 
       setIsSubmitted(true);

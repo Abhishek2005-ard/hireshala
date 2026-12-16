@@ -37,6 +37,7 @@ const getOpportunityStatus = (item) => {
   const raw = String(item.status || "").toUpperCase();
   if (raw === "DELETED") return "Deleted by Admin";
   if (raw === "CLOSED" || raw === "EXPIRED") return "Closed";
+  if (raw === "RECHECK") return "Recheck";
   if (raw.includes("REVIEW")) return "Under Review";
   if (raw === "DRAFT") return "Draft";
   if (raw.includes("REJECT")) return "Rejected";
@@ -79,6 +80,8 @@ const mapOpportunity = (item, isInternship) => ({
   isPaid: Boolean(item.isPaid),
   deletionReason: item.deletionReason || "",
   deletedAt: item.deletedAt || null,
+  recheckReason: item.recheckReason || "",
+  recheckedAt: item.recheckedAt || null,
   rejectionReason: item.rejectionReason || "",
   rejectedAt: item.rejectedAt || null,
   rawItem: item,

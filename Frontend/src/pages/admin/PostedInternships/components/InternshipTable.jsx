@@ -72,6 +72,7 @@ export default function InternshipTable({
   onDeletePost,
   isLoading = false,
   statusTabs = DECIDED_STATUS_TABS,
+  allowRecheck = true,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
@@ -662,6 +663,7 @@ export default function InternshipTable({
         }
         onStatusChange={onStatusChange}
         onDeletePost={onDeletePost}
+        allowRecheck={allowRecheck}
         onOpenApplications={(item) => {
           setIsViewModalOpen(false);
           handleOpenApplicationsModal(item);

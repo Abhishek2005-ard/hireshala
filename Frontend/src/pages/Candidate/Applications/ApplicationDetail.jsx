@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -21,7 +21,14 @@ import {
   formatPackageStr,
   formatPrettyDate,
 } from "../../../utils/helper/detailsDataHelper";
-import getApplicationStatus from "./utils/applicationStatus";
+import { subscribeLiveSync } from "../../../utils/opportunityEvents";
+import getApplicationStatus, {
+  applyOpportunityStatusToRecord,
+  getApplicationOpportunityId,
+  getApplicationSnapshot,
+  rememberApplicationSnapshot,
+  resolveCandidateApplicationStatus,
+} from "./utils/applicationStatus";
 
 const DetailList = ({ title, items }) => (
   <section className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:px-7">
@@ -48,27 +55,33 @@ const ApplicationDetail = () => {
   const [application, setApplication] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const opportunityIdRef = useRef("");
 
   useEffect(() => {
     let isActive = true;
+    opportunityIdRef.current = "";
 
-    const loadApplication = async () => {
+    const loadApplication = async ({ silent = false } = {}) => {
       if (!id) {
         setError("Invalid application link.");
         setIsLoading(false);
         return;
       }
 
-      setIsLoading(true);
-      setError("");
+      if (!silent) {
+        setIsLoading(true);
+        setError("");
+      }
 
       try {
         const result = await getApplicationById(id);
         if (!isActive) return;
 
         if (!result?.success) {
-          setError(result?.message || "We couldn't load this application. Please try again.");
-          setApplication(null);
+          if (!silent) {
+            setError(result?.message || "We couldn't load this application. Please try again.");
+            setApplication(null);
+          }
           return;
         }
 
@@ -78,24 +91,46 @@ const ApplicationDetail = () => {
             ? payload.data
             : payload;
         if (!data || typeof data !== "object" || Array.isArray(data)) {
-          setError("Application not found.");
-          setApplication(null);
+          if (!silent) {
+            setError("Application not found.");
+            setApplication(null);
+          }
           return;
         }
 
+        opportunityIdRef.current = getApplicationOpportunityId(data);
+        setError("");
         setApplication(data);
       } catch (err) {
-        if (!isActive) return;
+        if (!isActive || silent) return;
         setError(err?.message || "Something went wrong while loading this application.");
         setApplication(null);
       } finally {
-        if (isActive) setIsLoading(false);
+        if (isActive && !silent) setIsLoading(false);
       }
     };
 
     void loadApplication();
+
+    const unsubscribeSync = subscribeLiveSync({
+      onRefresh: () => {
+        if (isActive) void loadApplication({ silent: true });
+      },
+      onOpportunityChange: ({ id: changedId, status: nextStatus } = {}) => {
+        if (!isActive || !changedId) return;
+        const targetId = String(changedId);
+        if (opportunityIdRef.current && opportunityIdRef.current !== targetId) return;
+
+        if (nextStatus) {
+          setApplication((prev) => applyOpportunityStatusToRecord(prev, targetId, nextStatus));
+        }
+        void loadApplication({ silent: true });
+      },
+    });
+
     return () => {
       isActive = false;
+      unsubscribeSync();
     };
   }, [id]);
 
@@ -146,14 +181,40 @@ const ApplicationDetail = () => {
       return { ...entry, key: `${base}#${occurrence}` };
     });
 
+    const cached = getApplicationSnapshot(application?._id || id);
+    const liveTitle = opportunity?.title || application?.jobTitle || application?.opportunityTitle || "";
+    const resolvedTitle = liveTitle || cached?.title || (isJob ? "Job Opening" : "Internship");
+    const resolvedCompany = opportunity?.title
+      ? extractCompanyName(opportunity, application)
+      : cached?.companyName || extractCompanyName(opportunity, application);
+    const resolvedLogo = extractLogoUrl(opportunity, application) || cached?.logo || "";
+    const resolvedLocation = opportunity?.location
+      ? formatLocationStr(opportunity.location) || "India"
+      : cached?.location || "India";
+    const resolvedSalary =
+      opportunity?.package || opportunity?.stipend
+        ? formatPackageStr(opportunity?.package, opportunity?.stipend, opportunity?.internshipType)
+        : cached?.salary || formatPackageStr(opportunity?.package, opportunity?.stipend, opportunity?.internshipType);
+
+    if (application?._id && liveTitle) {
+      rememberApplicationSnapshot(application._id, {
+        title: liveTitle,
+        companyName: resolvedCompany,
+        logo: resolvedLogo,
+        location: resolvedLocation,
+        salary: resolvedSalary,
+        opportunityId: getApplicationOpportunityId(application),
+      });
+    }
+
     return {
       isJob,
       opportunity,
-      title: opportunity?.title || (isJob ? "Job Opening" : "Internship"),
-      companyName: extractCompanyName(opportunity, application),
-      logo: extractLogoUrl(opportunity, application),
-      location: formatLocationStr(opportunity?.location) || "India",
-      salary: formatPackageStr(opportunity?.package, opportunity?.stipend, opportunity?.internshipType),
+      title: resolvedTitle,
+      companyName: resolvedCompany,
+      logo: resolvedLogo,
+      location: resolvedLocation,
+      salary: resolvedSalary,
       aboutText,
       responsibilityItems: toItems(responsibilities),
       requirementItems: toItems(requirements),
@@ -162,9 +223,9 @@ const ApplicationDetail = () => {
       statusItems,
       appliedOn: formatPrettyDate(application?.createdAt || application?.appliedAt),
     };
-  }, [application]);
+  }, [application, id]);
 
-  const statusMeta = getApplicationStatus(application?.status);
+  const statusMeta = resolveCandidateApplicationStatus(application);
 
   if (isLoading) {
     return (
@@ -226,6 +287,14 @@ const ApplicationDetail = () => {
               <p className="mt-2 font-hanken text-xs text-slate-500">
                 Applied on {details.appliedOn}
               </p>
+              {statusMeta.isOpportunityUnavailable && (
+                <p
+                  data-testid="candidate-opportunity-deleted-banner"
+                  className="mt-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 font-hanken text-xs font-medium text-[#B91C1C]"
+                >
+                  This {details.isJob ? "job" : "internship"} post has been deleted and is no longer active.
+                </p>
+              )}
             </div>
             <span className="rounded-lg bg-white px-3 py-1.5 font-hanken text-xs font-semibold text-[#475569] ring-1 ring-[#E2E8F0]">
               {details.isJob ? "Job Application" : "Internship Application"}

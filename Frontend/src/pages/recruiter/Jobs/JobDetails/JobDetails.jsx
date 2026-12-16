@@ -462,25 +462,45 @@ const JobDetails = ({ jobDetails }) => {
           deleteLabel={isIntern ? "Delete Internship" : "Delete Job"}
         />
 
-        {(jobStatus === "DELETED" || jobStatus === "REJECTED") && (
+        {(jobStatus === "DELETED" || jobStatus === "REJECTED" || jobStatus === "RECHECK") && (
           <div
             data-testid={
-              jobStatus === "REJECTED" ? "recruiter-rejection-reason-banner" : undefined
+              jobStatus === "REJECTED"
+                ? "recruiter-rejection-reason-banner"
+                : jobStatus === "RECHECK"
+                  ? "recruiter-recheck-reason-banner"
+                  : undefined
             }
-            className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 shadow-2xs"
+            className={`rounded-xl border px-5 py-4 text-sm shadow-2xs ${
+              jobStatus === "RECHECK"
+                ? "border-amber-200 bg-amber-50 text-[#92400E]"
+                : "border-rose-200 bg-rose-50 text-rose-900"
+            }`}
           >
-            <p className="font-semibold text-rose-800">
-              {`This ${isIntern ? "internship" : "job"} post was ${
-                jobStatus === "DELETED" ? "deleted" : "rejected"
-              } by Admin`}
+            <p className={`font-semibold ${jobStatus === "RECHECK" ? "text-[#92400E]" : "text-rose-800"}`}>
+              {jobStatus === "RECHECK"
+                ? `This ${isIntern ? "internship" : "job"} post needs improvement (Recheck by Admin)`
+                : `This ${isIntern ? "internship" : "job"} post was ${
+                    jobStatus === "DELETED" ? "deleted" : "rejected"
+                  } by Admin`}
             </p>
-            <p className="mt-1 text-xs sm:text-sm text-rose-700">
+            <p className={`mt-1 text-xs sm:text-sm ${jobStatus === "RECHECK" ? "text-amber-800" : "text-rose-700"}`}>
               <span className="font-semibold">
-                {jobStatus === "DELETED" ? "Reason:" : "Rejection comment:"}
+                {jobStatus === "DELETED"
+                  ? "Reason:"
+                  : jobStatus === "RECHECK"
+                    ? "Improvement comment:"
+                    : "Rejection comment:"}
               </span>{" "}
               {jobStatus === "DELETED"
                 ? job.deletionReason || data.deletionReason || "Removed by administrator."
-                : job.rejectionReason || data.rejectionReason || "Rejected by administrator."}
+                : jobStatus === "RECHECK"
+                  ? job.recheckReason ||
+                    data.recheckReason ||
+                    job.rejectionReason ||
+                    data.rejectionReason ||
+                    "Needs improvement before approval."
+                  : job.rejectionReason || data.rejectionReason || "Rejected by administrator."}
             </p>
           </div>
         )}
