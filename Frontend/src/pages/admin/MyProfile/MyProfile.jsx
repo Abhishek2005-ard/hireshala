@@ -1,93 +1,113 @@
-import { useEffect, useRef, useState } from "react";
 import { AdminPageHeader } from "../../../components/admin/common";
-import PrivateApi from "../../../utils/privateApi";
 import PersonalInfoCard from "./components/PersonalInfoCard";
 import PlatformOverviewCard from "./components/PlatformOverviewCard";
 import ProfessionalSummaryCard from "./components/ProfessionalSummaryCard";
 import AccessLevelCard from "./components/AccessLevelCard";
 import AccountSecurityCard from "./components/AccountSecurityCard";
-import { getStoredProfileUser, persistProfileUser } from "./profileUtils";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { getCurrentUser, updateOwnProfile } from "../../../services/candidate/candidate-auth/candidate-change";
+import { safeSetItem } from "../../../utils/helper/storageHelper";
 
-const extractMePayload = (response) => {
-    const candidate =
-        response?.data?.data?.user ||
-        response?.data?.data ||
-        response?.data?.user ||
-        response?.data;
-    return candidate && typeof candidate === "object" ? candidate : null;
+const syncStoredUser = (profile) => {
+  try {
+    const raw = localStorage.getItem("user");
+    const existing = raw ? JSON.parse(raw) : {};
+    const merged = existing && typeof existing === "object" ? { ...existing, ...profile } : profile;
+    safeSetItem("user", JSON.stringify(merged));
+    const role = typeof profile?.role === "object" ? profile.role?.name : profile?.role;
+    if (role) safeSetItem("userRole", String(role));
+  } catch {
+    safeSetItem("user", JSON.stringify(profile));
+  }
+  return profile;
+};
+
+const applyApiResult = (result, setProfile, setError) => {
+  if (result.success) {
+    const data = result.data?.data ?? result.data ?? {};
+    setProfile(syncStoredUser(data));
+    setError("");
+    return data;
+  }
+  const message = result?.message || "Unable to load profile.";
+  setError(message);
+  setProfile(null);
+  return null;
 };
 
 const MyProfile = () => {
-    const [profileUser, setProfileUser] = useState(() => getStoredProfileUser());
-     const profileUpdateVersion = useRef(0);
-    useEffect(() => {
-        let isMounted = true;
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-    const syncProfile = async () => {
-    const requestVersion = profileUpdateVersion.current;
+  const loadProfile = async () => {
+    setLoading(true);
+    const res = await getCurrentUser();
+    applyApiResult(res, setProfile, setError);
+    setLoading(false);
+  };
 
-    try {
-        const response = await PrivateApi.get("/auth/me", { skipToast: true });
-        const fetched = extractMePayload(response);
+  useEffect(() => {
+    let mounted = true;
+    const run = async () => {
+      const res = await getCurrentUser();
+      if (!mounted) return;
+      applyApiResult(res, setProfile, setError);
+      setLoading(false);
+    };
+    void run();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-        if (
-            !isMounted ||
-            !fetched ||
-            requestVersion !== profileUpdateVersion.current
-        ) {
-            return;
-        }
-
-        const merged = persistProfileUser(fetched);
-        setProfileUser(merged);
-    } catch {
-        // Keep stored profile details if background refresh fails
+  const handleSaveName = async (fullName) => {
+    setSaving(true);
+    const res = await updateOwnProfile({ fullName });
+    setSaving(false);
+    if (!res.success) {
+      const message = res?.message || "Unable to update profile.";
+      toast.error(message);
+      return { ok: false, message };
     }
-};
+    const data = res.data?.data ?? res.data ?? {};
+    setProfile(syncStoredUser(data));
+    toast.success(res.data?.message || "Profile updated successfully.");
+    return { ok: true };
+  };
 
-        void syncProfile();
-        return () => {
-            isMounted = false;
-        };
-    }, []);
+  return (
+    <div className="space-y-6 max-w-[1400px] mx-auto pb-10">
+      <AdminPageHeader
+        variant="plain"
+        title="My Profile"
+        subtitle="Manage your account details."
+      />
 
-    return (
-        <div className="space-y-6 max-w-[1400px] mx-auto pb-10">
-            {/* Page Header */}
-            <AdminPageHeader
-                variant="plain"
-                title="My Profile"
-                subtitle="Manage your personal, academic, and career information in one place."
-            />
+      <PersonalInfoCard
+        profile={profile}
+        loading={loading}
+        error={error}
+        saving={saving}
+        onRetry={() => loadProfile()}
+        onSaveName={handleSaveName}
+      />
 
-            {/* TOP SECTION: Personal Information Card */}
-            <PersonalInfoCard user={profileUser} onUserUpdated={(updatedUser) => {
-        profileUpdateVersion.current += 1;
-        setProfileUser(updatedUser);
-    }} />
-
-            {/* BOTTOM SECTION: 2 Column Grid (Left 65%, Right 35%) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* LEFT COLUMN */}
-                <div className="lg:col-span-7 xl:col-span-8 space-y-6">
-                    {/* Platform Overview Card */}
-                    <PlatformOverviewCard />
-
-                    {/* Professional Summary Card */}
-                    <ProfessionalSummaryCard />
-                </div>
-
-                {/* RIGHT COLUMN */}
-                <div className="lg:col-span-5 xl:col-span-4 space-y-6">
-                    {/* Access Level Card */}
-                    <AccessLevelCard />
-
-                    {/* Account Security Card */}
-                    <AccountSecurityCard user={profileUser} />
-                </div>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+          <PlatformOverviewCard />
+          <ProfessionalSummaryCard />
         </div>
-    );
+
+        <div className="lg:col-span-5 xl:col-span-4 space-y-6">
+          <AccessLevelCard profile={profile} loading={loading} />
+          <AccountSecurityCard profile={profile} />
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default MyProfile;
