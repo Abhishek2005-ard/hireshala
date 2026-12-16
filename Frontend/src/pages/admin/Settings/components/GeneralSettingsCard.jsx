@@ -4,8 +4,7 @@ import {
   Tag,
   Mail,
   Phone,
-  Exte
-alLink,
+  ExternalLink,
   Sliders,
   ChevronDown,
 } from "lucide-react";
@@ -18,8 +17,7 @@ const PAGINATION_OPTIONS = [
 ];
 
 const GeneralSettingsCard = ({ settings, onPaginationChange }) => {
-  retu
- (
+  return (
     <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 md:p-7">
       {/* Header */}
       <div className="flex items-start justify-between mb-4 sm:mb-6 gap-2">
@@ -48,6 +46,8 @@ const GeneralSettingsCard = ({ settings, onPaginationChange }) => {
             </p>
           </div>
         </div>
+
+
       </div>
 
       {/* Details List */}
@@ -102,7 +102,7 @@ const GeneralSettingsCard = ({ settings, onPaginationChange }) => {
             </span>
           </div>
           <div
-            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] truncate"
+            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] hover:underline cursor-pointer truncate"
             style={{ fontFamily: "'Inter', sans-serif", fontWeight: 400, color: "#0058BE" }}
           >
             {settings?.supportEmail || "support@Hireshala.com"}
@@ -131,8 +131,7 @@ const GeneralSettingsCard = ({ settings, onPaginationChange }) => {
         {/* Official Website */}
         <div className="flex items-center justify-between p-3 sm:p-[24px] min-h-[54px] sm:min-h-[73px] bg-white hover:bg-gray-50/40 transition-colors gap-2">
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
-            <Exte
-alLink className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style={{ color: "#45464D" }} />
+            <ExternalLink className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style={{ color: "#45464D" }} />
             <span
               className="font-inter font-medium text-[13px] sm:text-[16px] leading-[18px] sm:leading-[20px] tracking-[0.14px] text-[#45464D]"
               style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, color: "#45464D" }}
@@ -141,10 +140,10 @@ alLink className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style
             </span>
           </div>
           <div
-            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] truncate"
+            className="text-right font-inter font-normal text-[13px] sm:text-[16px] leading-[18px] sm:leading-[24px] tracking-normal text-[#0058BE] hover:underline cursor-pointer truncate"
             style={{ fontFamily: "'Inter', sans-serif", fontWeight: 400, color: "#0058BE" }}
           >
-            {settings?.officialWebsite || "https://hireshala.com"}
+            {settings?.officialWebsite || "www.Hireshala.com"}
           </div>
         </div>
 
@@ -152,13 +151,12 @@ alLink className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style
         <div className="flex items-center justify-between p-3 sm:p-[24px] min-h-[54px] sm:min-h-[73px] bg-white hover:bg-gray-50/40 transition-colors gap-2">
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <Sliders className="shrink-0 text-[#45464D] w-4 h-4 sm:w-[20px] sm:h-[18px]" style={{ color: "#45464D" }} />
-            <label
-              htmlFor="default-pagination-limit-select"
+            <span
               className="font-inter font-medium text-[13px] sm:text-[16px] leading-[18px] sm:leading-[20px] tracking-[0.14px] text-[#45464D]"
               style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, color: "#45464D" }}
             >
               Default Pagination Limit
-            </label>
+            </span>
           </div>
           <div className="relative text-right shrink-0">
             <select

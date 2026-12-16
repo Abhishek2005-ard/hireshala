@@ -70,12 +70,7 @@ const Settings = () => {
     toast.success("Password changed successfully!");
   };
 
-  const handleManageSecurity = () => {
-    const el = document.getElementById("admin-profile-card");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-    }
-  };
+
 
   return (
     <div className="w-full min-h-screen pb-12">
