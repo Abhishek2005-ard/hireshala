@@ -215,6 +215,7 @@ const buildDetailedJobItem = (j, selected) => {
     openings: j.numberOfOpenings || selected?.openings || 1,
     postedDate,
     postDate,
+    postedAt: j.postedAt || selected?.postedAt,
     deadline,
     department: j.department || selected?.department || "",
     jobCategory: j.category || selected?.jobCategory || "",
