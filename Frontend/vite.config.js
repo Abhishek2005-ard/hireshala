@@ -57,9 +57,9 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules")) {
             if (
-              id.includes("react-dom") ||
-              id.includes("react-router-dom") ||
-              id.includes("react/")
+              /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|cookie|set-cookie-parser)[\\/]/.test(
+                id,
+              )
             ) {
               return "vendor-react";
             }
@@ -87,8 +87,6 @@ export default defineConfig({
             ) {
               return "vendor-utils";
             }
-
-            return "vendor-others";
           }
         },
       },

@@ -1,6 +1,6 @@
-import { Outlet } from "react-router-dom";
 import Navbar from "../components/layout/Navbar/Navbar";
 import Footer from "../components/layout/Footer/Footer";
+import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
 
 export default function PublicLayout() {
   return (
@@ -8,7 +8,7 @@ export default function PublicLayout() {
       <Navbar />
 
       <main className="grow pt-0 bg-[#F5F9FD]">
-        <Outlet />
+        <SuspenseOutlet className="flex min-h-[60vh] w-full items-center justify-center" />
       </main>
 
       <Footer />
