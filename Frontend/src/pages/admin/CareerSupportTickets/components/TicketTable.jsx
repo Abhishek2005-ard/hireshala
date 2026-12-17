@@ -143,12 +143,12 @@ const TicketTable = ({
 
                     {/* Birthplace State */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-normal whitespace-nowrap">
-                      {item.birthplaceState}
+                      {item.birthplaceState || "—"}
                     </td>
 
                     {/* College State */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-normal whitespace-nowrap">
-                      {item.collegeState}
+                      {item.collegeState || "—"}
                     </td>
 
                     {/* Degree */}
