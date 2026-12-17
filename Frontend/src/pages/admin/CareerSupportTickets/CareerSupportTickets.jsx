@@ -116,6 +116,7 @@ export default function CareerSupportTickets() {
         const query = search.toLowerCase().trim();
         const matches = [
           item.studentName,
+          item.studentId,
           item.uniqueId,
           item.ticketId,
           item.mobile,
@@ -250,8 +251,8 @@ export default function CareerSupportTickets() {
       t.passingYear,
       t.currentState,
       t.currentCity,
-      t.birthplaceState,
-      t.collegeState,
+      t.birthplaceState || NO_VALUE,
+      t.collegeState || NO_VALUE,
       t.degree,
       t.status,
     ]);
