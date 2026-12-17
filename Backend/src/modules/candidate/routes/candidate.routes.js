@@ -16,6 +16,7 @@ import {
   signupRateLimiter,
   uploadRateLimiter,
 } from "../../../middlewares/rateLimiter.middleware.js";
+import { rejectNoSqlOperators } from "../../../middlewares/noSqlInjection.middleware.js";
 const router = Router();
 //router.use(authenticate, requireCandidate);
 
@@ -390,7 +391,10 @@ const optionalResumeUpload = (req, res, next) => {
   if (req.is("multipart/form-data")) {
     return uploadRateLimiter(req, res, (err) => {
       if (err) return next(err);
-      return uploadSingle("resume")(req, res, next);
+      return uploadSingle("resume")(req, res, (uploadErr) => {
+        if (uploadErr) return next(uploadErr);
+        return rejectNoSqlOperators(req, res, next);
+      });
     });
   }
   next();

@@ -33,6 +33,7 @@ const CandidateJobBaseSelect = `
 
 const CandidateJobDetailSelect = `
   ${CandidateJobBaseSelect}
+  createdAt
   employmentType
   numberOfOpenings
   category
@@ -50,6 +51,12 @@ const CandidateJobDetailSelect = `
   additionalEmployeeBenefits
   hiringHighlights
   publishedAt
+`;
+
+const CandidateJobListSelect = `
+  ${CandidateJobBaseSelect}
+  publishedAt
+  createdAt
 `;
 
 const RecruiterJobBaseSelect = `
@@ -271,6 +278,16 @@ const populateJobRelations = (query) =>
       select: "firstName lastName userId companyName",
     });
 
+const mapPublicJob = (job, { includePublishedAt = false } = {}) => {
+  const { publishedAt, createdAt, ...jobFields } = job;
+
+  return {
+    ...jobFields,
+    ...(includePublishedAt ? { publishedAt } : {}),
+    postedAt: publishedAt || createdAt,
+  };
+};
+
 /* -------------------------------------------------------------------------- */
 /*                           Find Public Jobs                                  */
 /* -------------------------------------------------------------------------- */
@@ -303,13 +320,15 @@ export const findPublicJobs = async ({
     postedByType,
   });
 
-  return await populateJobRelations(
+  const jobs = await populateJobRelations(
     Job.find(query)
       .sort(buildPublicJobSort(sort, search))
       .skip((page - 1) * limit)
       .limit(limit)
-      .select(CandidateJobBaseSelect),
+      .select(CandidateJobListSelect),
   ).lean();
+
+  return jobs.map((job) => mapPublicJob(job));
 };
 
 /* -------------------------------------------------------------------------- */
@@ -542,12 +561,14 @@ export const countRecruiterPostedJobs = async (
 /* -------------------------------------------------------------------------- */
 
 export const findPublicJobById = async (id) => {
-  return await populateJobRelations(
+  const job = await populateJobRelations(
     Job.findOne({
       _id: id,
       ...buildPublicJobQuery(),
     }).select(CandidateJobDetailSelect),
   ).lean();
+
+  return job ? mapPublicJob(job, { includePublishedAt: true }) : job;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -661,6 +682,16 @@ export const findRecruiterPostedJobs = async (
     ...job,
     applicationCount: countByJob.get(String(job._id)) ?? 0,
   }));
+};
+
+export const getRecruiterJobIds = async (recruiterId) => {
+  const rows = await Job.find({ recruiterId }).select("_id").lean();
+  return rows.map((row) => row._id);
+};
+
+export const getRecruiterJobTitleById = async (recruiterId, jobId) => {
+  const doc = await Job.findOne({ _id: jobId, recruiterId }).select("title").lean();
+  return doc?.title || null;
 };
 
 /* -------------------------------------------------------------------------- */

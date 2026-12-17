@@ -3,8 +3,7 @@ import Internship, { INTERNSHIP_STATUS, INTERNSHIP_POSTED_BY_TYPES } from "../..
 import Application from "../../application/models/application.model.js";
 import Interview from "../../interview/models/interview.model.js";
 import { sanitizeIdNumberForDisplay } from "../../recruiter/helper/governmentId.helper.js";
-
-const escapeRegex = (value) => String(value || "").trim().replace(/[.*+?{}()[\]\\/]/g, "\\$&");
+import { buildSafeRegex } from "../../../utils/regex.util.js";
 
 const normalizeTypeFilter = (value) => {
   const normalized = String(value || "").trim().toLowerCase();
@@ -223,7 +222,7 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
 
   const typeFilter = normalizeTypeFilter(query.type);
   const statusFilter = normalizeStatusFilter(query.status);
-  const search = escapeRegex(query.search);
+  const searchRegex = buildSafeRegex(query.search);
 
   const tabScopedOpportunities =
     typeFilter !== "All"
@@ -231,8 +230,7 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
       : allOpportunities;
 
   let opportunities = tabScopedOpportunities;
-  if (search) {
-    const searchRegex = new RegExp(search, "i");
+  if (searchRegex) {
     opportunities = opportunities.filter((item) =>
       [item.jobId, item.id, item.profile, item.recruiterName, item.recruiterId, item.email, item.mobile]
         .some((value) => searchRegex.test(String(value || "")))

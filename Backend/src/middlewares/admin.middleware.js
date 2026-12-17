@@ -47,15 +47,16 @@ const MODULE_ALIASES = {
   "college-enquiries": "premium-internship-program",
   "internship-profiles": "content-management",
   "launchpad-profiles": "content-management",
+  employers: "dashboard",
 };
 
-const actionForMethod = (method) => ({
+export const actionForMethod = (method) => ({
   GET: "view",
   POST: "create",
   PUT: "edit",
   PATCH: "edit",
   DELETE: "delete",
-}[method] || "view");
+}[String(method || "").toUpperCase()] || "view");
 
 // Use this when a module is mounted directly from app.js and therefore does
 // not already have adminMiddleware inside its router.

@@ -1,14 +1,4 @@
-const escapeHtml = (value) =>
-  String(value).replace(/[&<>"']/g, (character) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-    return entities[character];
-  });
+import { escapeHtml, safeEmailUrl } from "../../utils/html.util.js";
 
 const normalizeText = (value, fallback = "") =>
   typeof value === "string" && value.trim() ? value.trim() : fallback;
@@ -47,9 +37,10 @@ export const enrollmentConfirmationTemplate = ({
 } = {}) => {
   const name = normalizeText(studentName, "there");
   const program = normalizeText(programName, "your program");
-  const dashboardUrl = `${(
-    process.env.FRONTEND_URL || "http://localhost:5173"
-  ).replace(/\/+$/, "")}/student/dashboard`;
+  const dashboardUrl = safeEmailUrl(
+    `${(process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "")}/student/dashboard`,
+    "#",
+  );
   const isInternship = program === "Internship Program";
   const isLaunchpad = program === "Corporate Launchpad";
 

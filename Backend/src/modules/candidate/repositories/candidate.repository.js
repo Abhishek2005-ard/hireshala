@@ -1,5 +1,6 @@
 // TODO: Implement
 import Candidate from "../models/candidate.model.js";
+import { sanitizeMergePayload } from "../../../middlewares/noSqlInjection.middleware.js";
 
 const createCandidate = async (data) => {
   return await Candidate.create(data);
@@ -47,8 +48,10 @@ const updateSection = async (userId, section, data) => {
     candidate[section] = {};
   }
 
-  const sanitizedData = Object.fromEntries(
-    Object.entries(data || {}).filter(([, value]) => value !== undefined),
+  const sanitizedData = sanitizeMergePayload(
+    Object.fromEntries(
+      Object.entries(data || {}).filter(([, value]) => value !== undefined),
+    ),
   );
 
   Object.assign(candidate[section], sanitizedData);

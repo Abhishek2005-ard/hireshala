@@ -141,9 +141,15 @@ export const getRecruiterApplicationStatsController = asyncHandler(
   async (req, res) => {
 
     const recruiterId = req.user.id; // Assuming recruiter ID is available in req.user
+    const { jobId, internshipId, applicationType, type } = req.validatedQuery || req.query || {};
 
     const stats = await applicationService.getRecruiterApplicationStats(
-      recruiterId
+      recruiterId,
+      {
+        jobId: jobId || undefined,
+        internshipId: internshipId || undefined,
+        applicationType: applicationType || type || undefined,
+      }
     );
 
     return res.status(200).json(
@@ -296,7 +302,7 @@ export const updateApplicationStatusController = asyncHandler(
 export const getShortlistedCandidatesController = asyncHandler(
   async (req, res) => {
     const recruiterId = req.user.id;
-    const query = req.query || {};
+    const query = req.validatedQuery || req.query || {};
     const {
       applicationType,
       type,
@@ -387,7 +393,7 @@ export const shortlistCandidateController = asyncHandler(
 export const getSelectedCandidatesController = asyncHandler(
   async (req, res) => {
     const recruiterId = req.user.id;
-    const query = req.query || {};
+    const query = req.validatedQuery || req.query || {};
     const {
       applicationType,
       type,

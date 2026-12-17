@@ -10,7 +10,7 @@ import {
 } from "../services/subscription-management.service.js";
 
 export const getAllSubscriptionsController = asyncHandler(async (req, res) => {
-  const { search, status, planName, page = 1, limit = 10 } = req.query;
+  const { search, status, planName, page = 1, limit = 10 } = req.validatedQuery || req.query;
 
   const result = await getAllSubscriptionsService({
     search: search?.trim(),

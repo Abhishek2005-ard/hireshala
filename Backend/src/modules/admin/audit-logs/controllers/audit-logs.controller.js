@@ -8,7 +8,8 @@ import {
 } from "../services/audit-logs.service.js";
 
 export const getAuditLogsController = asyncHandler(async (req, res) => {
-  const { search, action, module, userId, startDate, endDate, page = 1, limit = 10 } = req.query;
+  const { search, action, module, userId, startDate, endDate, page = 1, limit = 10 } =
+    req.validatedQuery || req.query;
 
   const result = await getAuditLogsService({
     search: search?.trim(),

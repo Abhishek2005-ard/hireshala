@@ -10,7 +10,7 @@ const getAccountStats = async (req, res, next) => {
       period,
       startDate,
       endDate,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const stats =
       await candidateManagementService.getAccountStats({
@@ -60,7 +60,7 @@ const getStudents = async (req, res, next) => {
       lastLoginStartDate,
       lastLoginEndDate,
       recentLogin,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const result =
       await candidateManagementService.getStudents({
@@ -135,7 +135,7 @@ const getStudentsForExport = async (
       lastLoginStartDate,
       lastLoginEndDate,
       recentLogin,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const students =
       await candidateManagementService.getStudentsForExport({
@@ -384,7 +384,7 @@ const createStudent = async (req, res, next) => {
 
 const getStudentAnalytics = async (req, res, next) => {
   try {
-    const { period, startDate, endDate } = req.query;
+    const { period, startDate, endDate } = req.validatedQuery || req.query;
 
     const analytics =
       await candidateManagementService.getStudentAnalytics({

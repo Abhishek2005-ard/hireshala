@@ -319,6 +319,19 @@ export const getSubAdmins = async ({
   };
 };
 
+export const getSubAdminsForExport = async ({ search, role, status } = {}) => {
+  if (role) await ensureRole(role);
+
+  const { profiles } = await repository.findProfiles({
+    search,
+    role,
+    status,
+    page: 1,
+    limit: 10000,
+  });
+  return profiles.map(formatProfile);
+};
+
 export const getSubAdmin = async (id) => {
   const profile = await repository.findProfileById(id);
   if (!profile)

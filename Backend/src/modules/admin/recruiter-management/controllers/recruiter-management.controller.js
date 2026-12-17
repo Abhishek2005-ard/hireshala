@@ -12,6 +12,7 @@ import {
 import { recordRecruiterRejection } from "../services/recruiter-access.service.js";
 import { findFreeJobPricing } from "../repositories/recruiter-overview.repository.js";
 import { mapRecruiterToPlanDto } from "../repositories/recruiter-plan.repository.js";
+import { sanitizeCsvCell } from "../../reports/exporters/csv.exporter.js";
 
 export const updateRecruiterStatusController = asyncHandler(
   async (req, res) => {
@@ -176,7 +177,7 @@ export const exportRecruitersController = asyncHandler(
       search,
       status,
       dateRange,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const allowedStatuses = [
       "under_review",
@@ -251,9 +252,7 @@ export const exportRecruitersController = asyncHandler(
 
         const escapedRow = row.map(
           (value) => {
-            const stringValue = String(
-              value
-            );
+            const stringValue = sanitizeCsvCell(value);
 
             return `"${stringValue.replace(
               /"/g,

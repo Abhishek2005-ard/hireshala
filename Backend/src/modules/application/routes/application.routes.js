@@ -6,6 +6,7 @@ import {
   createApplicationSchema,
   validateCandidateApplicationsQuery,
   validateApplicationStatusBody,
+  validateRecruiterApplicationStatsQuery,
   validateRecruiterApplicationsQuery,
 } from "../validations/application.validation.js";
 import { requireCandidate, requireRecruiter } from "../permissions/application.permissions.js";
@@ -220,6 +221,7 @@ router.get(
   "/recruiter/stats",
   authMiddleware,
   requireRecruiter,
+  validateRecruiterApplicationStatsQuery,
   applicationController.getRecruiterApplicationStatsController,
 );
 
@@ -310,6 +312,7 @@ router.get(
   "/recruiter/selected",
   authMiddleware,
   requireRecruiter,
+  validateRecruiterApplicationsQuery,
   applicationController.getSelectedCandidatesController,
 );
 

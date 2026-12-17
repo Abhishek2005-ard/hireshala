@@ -6,6 +6,7 @@ import { Router } from "express";
 import { createRecruiterEnquiryController } from "../controllers/recruiterEnquiry.controller.js";
 
 import { validateCreateRecruiterEnquiry } from "../validations/recruiterEnquiry.validation.js";
+import { recruiterEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = Router();
 
@@ -64,6 +65,7 @@ const router = Router();
 
 router.post(
   "/",
+  recruiterEnquiryRateLimiter,
   // authMiddleware,
   // recruiterOnly,
   validateCreateRecruiterEnquiry,

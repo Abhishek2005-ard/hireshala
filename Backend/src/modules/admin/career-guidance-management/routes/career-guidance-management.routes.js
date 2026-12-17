@@ -170,6 +170,7 @@ router.post(
 router.get(
   "/export",
   requireExportCsvPermission,
+  validateGuidanceQuery,
   exportGuidanceRequestsController
 );
 

@@ -1,7 +1,5 @@
 import { Parser } from "json2csv";
-
-const escapeRegExp = (value) =>
-  String(value).replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+import { buildSafeRegex } from "../../../../utils/regex.util.js";
 
 export const buildGuidanceQuery = (query) => {
   const { status, search, startDate, endDate } = query;
@@ -14,8 +12,8 @@ export const buildGuidanceQuery = (query) => {
     queryObject.bookingStatus = status.trim().toUpperCase();
   }
 
-  if (search) {
-    const pattern = new RegExp(escapeRegExp(String(search).trim()), "i");
+  const pattern = buildSafeRegex(search);
+  if (pattern) {
     queryObject.$or = [
       { fullName: pattern },
       { emailAddress: pattern },

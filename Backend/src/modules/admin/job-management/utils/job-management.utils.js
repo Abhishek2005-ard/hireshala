@@ -1,9 +1,6 @@
 import { Parser } from "json2csv";
 import { buildExpiredStatusCondition } from "../../../../helpers/opportunityExpiry.helper.js";
-
-
-const escapeRegExp = (value) =>
- String(value).replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+import { buildSafeRegex } from "../../../../utils/regex.util.js";
 
 export const buildJobQuery = (query) => {
     const { status , workMode , jobType , search } = query;
@@ -27,8 +24,8 @@ export const buildJobQuery = (query) => {
         queryObject.jobType = jobType;
     }
 
-    if (search) {
-        const pattern = new RegExp(escapeRegExp(String(search).trim()), "i");
+    const pattern = buildSafeRegex(search);
+    if (pattern) {
         const searchCondition = [
             { title: pattern },
             { description: pattern }

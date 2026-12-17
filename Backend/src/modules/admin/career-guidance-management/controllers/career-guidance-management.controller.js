@@ -44,7 +44,7 @@ export const updateGuidanceStatusController = asyncHandler(async (req, res) => {
 });
 
 export const exportGuidanceRequestsController = asyncHandler(async (req, res) => {
-  const query = { ...req.query, page: 1, limit: 1000000 };
+  const query = { ...(req.validatedQuery || req.query), page: 1, limit: 1000000 };
   const { data } = await getAllGuidanceRequestsService(query);
   const csv = convertToCSV(data);
 

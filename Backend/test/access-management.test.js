@@ -320,6 +320,7 @@ test("access-management router contains the add, list, view, update, status and 
     "get,post /roles",
     "delete,patch /roles/:roleId",
     "get,post /sub-admins",
+    "get /sub-admins/export",
     "delete,get,patch /sub-admins/:subAdminId",
     "patch /sub-admins/:subAdminId/status",
   ]);

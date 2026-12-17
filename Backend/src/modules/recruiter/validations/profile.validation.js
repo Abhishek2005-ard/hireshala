@@ -94,7 +94,15 @@ export const updateRecruiterProfileSchema = z
 
     workLocation: z.preprocess(
       emptyStringToUndefined,
-      z.string().trim().max(200).optional(),
+      z
+        .string()
+        .trim()
+        .max(200)
+        .refine(
+          (val) => /[a-zA-Z]/.test(val) && !/^\d+$/.test(val),
+          "Work Location must contain valid alphabetic characters and cannot be numbers only",
+        )
+        .optional(),
     ),
 
     ...governmentIdZodFields,

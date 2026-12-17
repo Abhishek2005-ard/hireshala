@@ -1,9 +1,6 @@
 import Ticket from "../../../recruiter/models/ticket.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
-
-const escapeRegex = (string) => {
-  return string.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
-};
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 
 const RECRUITER_POPULATE = {
   path: "recruiterId",
@@ -14,8 +11,8 @@ const RECRUITER_POPULATE = {
 export const getTicketsService = async ({ search, status, category, page = 1, limit = 10 }) => {
   const query = {};
 
-  if (search) {
-    const escaped = escapeRegex(search.trim());
+  const escaped = escapeSearchTerm(search);
+  if (escaped) {
     query.$or = [
       { ticketNumber: { $regex: escaped, $options: "i" } },
       { subject: { $regex: escaped, $options: "i" } },

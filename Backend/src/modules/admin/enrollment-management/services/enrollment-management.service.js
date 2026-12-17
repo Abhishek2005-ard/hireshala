@@ -23,6 +23,7 @@ import Payment, {
 import PremiumApplication from "../../../premium/models/premiumApplication.model.js";
 import { ensureEnrollmentAtomic } from "../../../premium/services/internshipProgramPayment.service.js";
 import PricingModel, { PRICING_KEYS } from "../../content-management/models/pricing-model.model.js";
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 import logger from "../../../../config/logger.config.js";
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
@@ -1016,8 +1017,8 @@ export const getRefundsService = async ({
     query.status = status.toUpperCase();
   }
 
-  if (search) {
-    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     const candidates = await Candidate.find({
       $or: [
         { firstName: { $regex: escapedSearch, $options: "i" } },

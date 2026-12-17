@@ -2,6 +2,7 @@ import { z } from "zod";
 import mongoose from "mongoose";
 import ApiError from "../../../../utils/apiError.util.js";
 import { BOOKING_STATUSES } from "../../../career-guidance/models/career-guidance.model.js";
+import { strictIntQuery } from "../../../../utils/validation.util.js";
 
 const emptyStringToUndefined = (value) => {
   if (typeof value === "string" && value.trim() === "") return undefined;
@@ -26,13 +27,13 @@ const objectIdSchema = z.string().refine((value) => mongoose.Types.ObjectId.isVa
 });
 
 const guidanceQuerySchema = z.object({
-  page: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).default(1)),
-  limit: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).max(100).default(10)),
+  page: strictIntQuery("Page", { defaultValue: 1, min: 1, max: 100000 }),
+  limit: strictIntQuery("Limit", { defaultValue: 10, min: 1, max: 100 }),
   search: optionalText("Search", 100),
   status: z.preprocess(normalizeEnum, z.enum(Object.values(BOOKING_STATUSES)).optional()),
   startDate: optionalText("startDate", 30),
   endDate: optionalText("endDate", 30),
-});
+}).strict();
 
 const guidanceIdSchema = z.object({
   id: objectIdSchema,

@@ -1,6 +1,7 @@
 import express from "express";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import * as controller from "../controllers/access-management.controller.js";
 import { createRequire } from 'module';
 
@@ -175,6 +176,23 @@ router.route("/roles/:roleId").patch(controller.updateRole).delete(controller.de
  *       201: { description: Sub-admin created successfully }
  */
 router.route("/sub-admins").get(controller.listSubAdmins).post(controller.createSubAdmin);
+
+/**
+ * @swagger
+ * /api/v1/admin/access-management/sub-admins/export:
+ *   get:
+ *     summary: Export sub-admin accounts as CSV
+ *     tags: [Admin - Access Management]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: query, name: search, schema: { type: string } }
+ *       - { in: query, name: role, schema: { type: string } }
+ *       - { in: query, name: status, schema: { type: boolean } }
+ *     responses:
+ *       200: { description: CSV file generated successfully }
+ *       403: { description: Forbidden - CSV export permission required }
+ */
+router.get("/sub-admins/export", requireExportCsvPermission, controller.exportSubAdminsCsv);
 
 /**
  * @swagger
