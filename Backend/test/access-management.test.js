@@ -49,6 +49,77 @@ test("sub-admin create payload validates roles and module permissions", () => {
   assert.equal(mismatchedPasswords.success, false);
 });
 
+test("createSubAdminSchema accepts today and future expiryDate and rejects past or invalid dates", () => {
+  const pad = (n) => String(n).padStart(2, "0");
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const todayEndOfDayIso = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    23,
+    59,
+    59,
+    999
+  ).toISOString();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterdayStr = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+  const yesterdayEndOfDayIso = new Date(
+    yesterday.getFullYear(),
+    yesterday.getMonth(),
+    yesterday.getDate(),
+    23,
+    59,
+    59,
+    999
+  ).toISOString();
+  const future = new Date(now.getFullYear() + 1, 0, 15);
+  const futureStr = `${future.getFullYear()}-01-15`;
+
+  const basePayload = {
+    fullName: "Asha Sharma",
+    email: "asha@example.com",
+    password: "secure-password",
+    confirmPassword: "secure-password",
+    roleId: "507f1f77bcf86cd799439011",
+  };
+
+  assert.equal(
+    createSubAdminSchema.safeParse({ ...basePayload, expiryDate: todayStr }).success,
+    true
+  );
+  assert.equal(
+    createSubAdminSchema.safeParse({ ...basePayload, expiryDate: todayEndOfDayIso }).success,
+    true
+  );
+  assert.equal(
+    createSubAdminSchema.safeParse({ ...basePayload, expiryDate: futureStr }).success,
+    true
+  );
+
+  const pastDateOnly = createSubAdminSchema.safeParse({
+    ...basePayload,
+    expiryDate: yesterdayStr,
+  });
+  assert.equal(pastDateOnly.success, false);
+  assert.equal(
+    pastDateOnly.error.issues[0].message,
+    "Expiry date cannot be earlier than the current date."
+  );
+
+  const pastIso = createSubAdminSchema.safeParse({
+    ...basePayload,
+    expiryDate: yesterdayEndOfDayIso,
+  });
+  assert.equal(pastIso.success, false);
+
+  const invalidRollover = createSubAdminSchema.safeParse({
+    ...basePayload,
+    expiryDate: "2026-02-30",
+  });
+  assert.equal(invalidRollover.success, false);
+});
+
 test("sub-admin create and update payloads preserve the canExportCsv permission", () => {
   const created = createSubAdminSchema.safeParse({
     fullName: "Asha Sharma",

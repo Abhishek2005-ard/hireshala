@@ -17,13 +17,44 @@ export const createRoleSchema = z.object({
 
 export const updateRoleSchema = createRoleSchema.partial().refine((data) => Object.keys(data).length > 0, "At least one field is required");
 
+const getLocalTodayStart = () => {
+  const dt = new Date();
+  dt.setHours(0, 0, 0, 0);
+  return dt;
+};
+
+// Parse YYYY-MM-DD strings as local end-of-day so calendar-date comparisons
+// never shift backwards across UTC midnight.
+const coerceExpiryDate = (value) => {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (match) {
+      const y = Number(match[1]);
+      const m = Number(match[2]);
+      const d = Number(match[3]);
+      const dt = new Date(y, m - 1, d, 23, 59, 59, 999);
+      if (
+        Number.isNaN(dt.getTime()) ||
+        dt.getFullYear() !== y ||
+        dt.getMonth() !== m - 1 ||
+        dt.getDate() !== d
+      ) {
+        return new Date("invalid");
+      }
+      return dt;
+    }
+  }
+  return value;
+};
+
 const subAdminFields = {
   
   fullName: z.string().trim().min(2).max(120),
   email: z.string().trim().max(254).pipe(z.email()),
   roleId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid role ID"),
   permissions: permissionsSchema.optional(),
-  expiryDate: z.coerce.date().nullable().optional(),
+  expiryDate: z.preprocess(coerceExpiryDate, z.coerce.date().nullable().optional()),
   isActive: z.boolean().optional(),
   canExportCsv: z.boolean().optional(),
 };
@@ -33,7 +64,10 @@ export const createSubAdminSchema = z.object({
   password: z.string().min(8).max(128),
   confirmPassword: z.string(),
 }).refine((data) => data.password === data.confirmPassword, { 
-  message: "Passwords do not match", path: ["confirmPassword"] });
+  message: "Passwords do not match", path: ["confirmPassword"] }).refine(
+  (data) => !data.expiryDate || data.expiryDate.getTime() >= getLocalTodayStart().getTime(),
+  { message: "Expiry date cannot be earlier than the current date.", path: ["expiryDate"] }
+);
 
 export const updateSubAdminSchema = z.object({
   ...subAdminFields,
