@@ -1,6 +1,18 @@
 import PremiumEnquiry from "../../../premium/models/premiumEnquiry.model.js";
 import LaunchpadHelpEnquiry from "../../../premium/models/launchpadHelpEnquiry.model.js";
 import PremiumApplication from "../../../premium/models/premiumApplication.model.js";
+import User from "../../../auth/models/user.model.js";
+
+const findStudentIdsByEmails = async (emails = []) => {
+  const normalizedEmails = [...new Set(emails
+    .filter(Boolean)
+    .map((email) => String(email).trim().toLowerCase()))];
+  if (!normalizedEmails.length) return [];
+
+  return User.find({ email: { $in: normalizedEmails } })
+    .select("email studentId")
+    .lean();
+};
 
 const populatePremiumApplicationCandidate = (query) =>
   query.populate({
@@ -235,6 +247,7 @@ const updateLaunchpadHelpEnquiryStatus = async (id, status) =>
     .lean();
 
 export default {
+  findStudentIdsByEmails,
   findPremiumApplications,
   findPremiumApplicationById,
   updatePremiumApplicationReviewStatus,

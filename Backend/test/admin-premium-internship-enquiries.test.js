@@ -240,6 +240,7 @@ test("controller: getPremiumInternshipEnquiries forwards service errors to next"
 
 test("service: getPremiumInternshipEnquiries applies default arguments and calls repository with PREMIUM_INTERNSHIP", async () => {
   const originalFindEnquiries = premiumManagementRepository.findEnquiries;
+  const originalFindStudentIdsByEmails = premiumManagementRepository.findStudentIdsByEmails;
   let repoArgs = null;
 
   try {
@@ -250,13 +251,14 @@ test("service: getPremiumInternshipEnquiries applies default arguments and calls
         total: 1,
       };
     };
+    premiumManagementRepository.findStudentIdsByEmails = async () => [];
 
     const result = await premiumManagementService.getPremiumInternshipEnquiries();
 
     assert.equal(repoArgs.program, "PREMIUM_INTERNSHIP");
     assert.deepEqual(repoArgs.options, { page: 1, limit: 10 });
     assert.deepEqual(result, {
-      enquiries: [{ enquiryId: "ENQ001", fullName: "Jane Smith" }],
+      enquiries: [{ enquiryId: "ENQ001", fullName: "Jane Smith", studentId: "" }],
       pagination: {
         page: 1,
         limit: 10,
@@ -266,11 +268,13 @@ test("service: getPremiumInternshipEnquiries applies default arguments and calls
     });
   } finally {
     premiumManagementRepository.findEnquiries = originalFindEnquiries;
+    premiumManagementRepository.findStudentIdsByEmails = originalFindStudentIdsByEmails;
   }
 });
 
 test("service: getPremiumInternshipEnquiries forwards custom pagination and filters to repository", async () => {
   const originalFindEnquiries = premiumManagementRepository.findEnquiries;
+  const originalFindStudentIdsByEmails = premiumManagementRepository.findStudentIdsByEmails;
   let repoArgs = null;
 
   try {
@@ -284,6 +288,7 @@ test("service: getPremiumInternshipEnquiries forwards custom pagination and filt
         total: 25,
       };
     };
+    premiumManagementRepository.findStudentIdsByEmails = async () => [];
 
     const filters = {
       search: "engineering",
@@ -313,17 +318,20 @@ test("service: getPremiumInternshipEnquiries forwards custom pagination and filt
     assert.equal(result.enquiries.length, 2);
   } finally {
     premiumManagementRepository.findEnquiries = originalFindEnquiries;
+    premiumManagementRepository.findStudentIdsByEmails = originalFindStudentIdsByEmails;
   }
 });
 
 test("service: getPremiumInternshipEnquiries handles total 0 pagination calculation", async () => {
   const originalFindEnquiries = premiumManagementRepository.findEnquiries;
+  const originalFindStudentIdsByEmails = premiumManagementRepository.findStudentIdsByEmails;
 
   try {
     premiumManagementRepository.findEnquiries = async () => ({
       enquiries: [],
       total: 0,
     });
+    premiumManagementRepository.findStudentIdsByEmails = async () => [];
 
     const result = await premiumManagementService.getPremiumInternshipEnquiries(1, 10, {});
 
@@ -336,11 +344,13 @@ test("service: getPremiumInternshipEnquiries handles total 0 pagination calculat
     assert.deepEqual(result.enquiries, []);
   } finally {
     premiumManagementRepository.findEnquiries = originalFindEnquiries;
+    premiumManagementRepository.findStudentIdsByEmails = originalFindStudentIdsByEmails;
   }
 });
 
 test("service: getPremiumInternshipEnquiries propagates repository errors", async () => {
   const originalFindEnquiries = premiumManagementRepository.findEnquiries;
+  const originalFindStudentIdsByEmails = premiumManagementRepository.findStudentIdsByEmails;
 
   try {
     premiumManagementRepository.findEnquiries = async () => {
@@ -353,5 +363,28 @@ test("service: getPremiumInternshipEnquiries propagates repository errors", asyn
     );
   } finally {
     premiumManagementRepository.findEnquiries = originalFindEnquiries;
+    premiumManagementRepository.findStudentIdsByEmails = originalFindStudentIdsByEmails;
+  }
+});
+
+test("service: premium internship enquiry list attaches student IDs by matching email", async () => {
+  const originalFindEnquiries = premiumManagementRepository.findEnquiries;
+  const originalFindStudentIdsByEmails = premiumManagementRepository.findStudentIdsByEmails;
+
+  try {
+    premiumManagementRepository.findEnquiries = async () => ({
+      enquiries: [{ email: "jane@example.com", fullName: "Jane" }, { email: "unknown@example.com" }],
+      total: 2,
+    });
+    premiumManagementRepository.findStudentIdsByEmails = async (emails) => {
+      assert.deepEqual(emails, ["jane@example.com", "unknown@example.com"]);
+      return [{ email: "jane@example.com", studentId: "STU-1001" }];
+    };
+
+    const result = await premiumManagementService.getPremiumInternshipEnquiries();
+    assert.deepEqual(result.enquiries.map(({ studentId }) => studentId), ["STU-1001", ""]);
+  } finally {
+    premiumManagementRepository.findEnquiries = originalFindEnquiries;
+    premiumManagementRepository.findStudentIdsByEmails = originalFindStudentIdsByEmails;
   }
 });

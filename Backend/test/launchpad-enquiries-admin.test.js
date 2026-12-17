@@ -36,8 +36,9 @@ const legacyRecord = (over = {}) => ({
 });
 
 const withRepo = async (stubs, run) => {
-  const saved = Object.fromEntries(Object.keys(stubs).map((key) => [key, repository[key]]));
-  Object.assign(repository, stubs);
+  const overrides = { findStudentIdsByEmails: async () => [], ...stubs };
+  const saved = Object.fromEntries(Object.keys(overrides).map((key) => [key, repository[key]]));
+  Object.assign(repository, overrides);
   try {
     return await run();
   } finally {
