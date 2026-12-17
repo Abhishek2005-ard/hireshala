@@ -31,8 +31,6 @@ export default function RecruiterEmailVerification() {
     tokenStorage.getRecruiterSignupInfo?.()?.email ||
     "recruiter@company.com";
 
-  console.log("📧 [EMAIL VERIFICATION] Page loaded with email:", email);
-
   const {
     otp,
     inputRefs,
@@ -56,13 +54,10 @@ export default function RecruiterEmailVerification() {
     if (resendCountdown > 0 || isResending) return;
 
     setIsResending(true);
-    console.log("🔄 [EMAIL VERIFICATION] Resending OTP to:", email);
-    
     try {
       const result = await sendOtpHandler(email, "REGISTER");
 
       if (result.success) {
-        console.log("✅ [EMAIL VERIFICATION] OTP resent successfully");
         toast.success("Verification code sent successfully!");
         resetOtpUI(); // Reset the UI state (clear inputs, reset timers)
       } else {
@@ -93,10 +88,8 @@ export default function RecruiterEmailVerification() {
     if (!fromSignup) {
       // Only send OTP if not coming from signup (e.g., user refreshed page or came directly)
       const sendInitialOtp = async () => {
-        console.log("📤 [EMAIL VERIFICATION] Page accessed directly - sending OTP...");
         const result = await sendOtpHandler(email, "REGISTER");
         if (result.success) {
-          console.log("✅ [EMAIL VERIFICATION] Initial OTP sent successfully");
           toast.success("Verification code sent to your email");
         } else {
           console.error(
@@ -108,8 +101,6 @@ export default function RecruiterEmailVerification() {
       };
 
       void sendInitialOtp();
-    } else {
-      console.log("✅ [EMAIL VERIFICATION] Coming from signup - OTP already sent");
     }
   }, [email, location.state?.fromSignup]);
 
@@ -118,15 +109,12 @@ export default function RecruiterEmailVerification() {
     if (otp.join("").length < OTP_LENGTH) return;
 
     setIsVerifying(true);
-    console.log("🔐 [EMAIL VERIFICATION] Step 1: Verifying OTP...");
 
     try {
       const otpCode = otp.join("");
       const result = await verifyOtpHandler(email, otpCode, "REGISTER");
 
       if (result.success) {
-        console.log("✅ [EMAIL VERIFICATION] Step 2: OTP verified! Now creating account...");
-        
         // Get pending signup data from sessionStorage
         const pendingSignupData = sessionStorage.getItem('pendingRecruiterSignup');
         
@@ -137,13 +125,10 @@ export default function RecruiterEmailVerification() {
             localStorage.setItem("recruiter-company", signupData.companyName);
           }
           
-          console.log("📝 [EMAIL VERIFICATION] Step 3: Calling signup API...");
-          
           // Now call the actual signup API after OTP verification
           const signupResult = await recruiterSignup(signupData);
           
           if (signupResult.success) {
-            console.log("✅ [EMAIL VERIFICATION] Account created successfully!");
             if (signupData.companyName) {
               localStorage.setItem("recruiterSelectedCompany", signupData.companyName);
               localStorage.setItem("recruiter-company", signupData.companyName);
