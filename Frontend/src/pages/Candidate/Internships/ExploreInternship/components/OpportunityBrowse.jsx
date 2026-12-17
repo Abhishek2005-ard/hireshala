@@ -720,11 +720,16 @@ export default function OpportunityBrowse({
     currentActiveId &&
     detailedId === currentActiveId
   );
-  const itemToDisplay = isDetailedMatching ? detailedItem : (selected || detailedItem);
+  const isEmptyResults = !isLoading && displayItems.length === 0;
+  const itemToDisplay = isEmptyResults
+    ? null
+    : isDetailedMatching
+      ? detailedItem
+      : (selected || detailedItem);
 
   return (
     <main className="flex-1 bg-[#F8FAFC] w-full min-h-screen lg:min-h-0 lg:h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] lg:overflow-hidden px-3 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex flex-col gap-3 sm:gap-4 font-sans">
-      <div className="shrink-0 w-full">
+      <div className={`shrink-0 w-full ${mobileTab === "detail" ? "hidden lg:block" : "block"}`}>
         <SearchFilter
           type={type}
           search={search}
@@ -751,7 +756,8 @@ export default function OpportunityBrowse({
           <div className={`lg:h-full lg:min-h-0 ${mobileTab === "list" ? "hidden lg:block" : "block"}`}>
             <OpportunityDetailPanel
               item={itemToDisplay}
-              type={checkIsJob(itemToDisplay) ? "job" : "internship"}
+              isEmpty={isEmptyResults}
+              type={itemToDisplay ? (checkIsJob(itemToDisplay) ? "job" : "internship") : type}
               onBack={() => {
                 if (window.innerWidth >= 1024 && navigatePath) {
                   navigate(navigatePath);
