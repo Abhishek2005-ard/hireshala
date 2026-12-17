@@ -7,6 +7,8 @@ import {
   validateCandidateStatsQuery,
   validateCandidateStudentsQuery,
   validateCandidateStudentsExportQuery,
+  validateUpdateStudentParams,
+  validateUpdateStudentBody,
 } from "../validations/candidate-management.validation.js";
 
 
@@ -576,6 +578,8 @@ router.get(
 
 router.patch(
   "/students/:id",
+  validateUpdateStudentParams,
+  validateUpdateStudentBody,
   candidateManagementController.updateStudent,
 );
 

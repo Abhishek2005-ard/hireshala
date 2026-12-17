@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
+  objectIdSchema,
+  optionalText,
   parseRequestPart,
+  requiredText,
   strictQueryString,
   strictIntQuery,
   scalarDateQuery,
@@ -19,7 +22,33 @@ export const getAuditLogsQuerySchema = z
   })
   .strict();
 
+export const auditLogParamsSchema = z
+  .object({
+    id: objectIdSchema,
+  })
+  .strict();
+
+export const createAuditLogBodySchema = z
+  .object({
+    action: requiredText("Action", 120),
+    module: optionalText("Module", 120),
+    description: optionalText("Description", 1000),
+    targetId: optionalText("Target ID", 120).nullable(),
+    targetType: optionalText("Target type", 120).nullable(),
+    changes: z.record(z.string(), z.unknown()).nullable().optional(),
+    status: z.enum(["SUCCESS", "FAILED"]).optional(),
+  })
+  .strict();
+
 export const validateAuditLogsQuery = parseRequestPart(
   getAuditLogsQuerySchema,
   "query"
+);
+export const validateAuditLogParams = parseRequestPart(
+  auditLogParamsSchema,
+  "params"
+);
+export const validateCreateAuditLog = parseRequestPart(
+  createAuditLogBodySchema,
+  "body"
 );
