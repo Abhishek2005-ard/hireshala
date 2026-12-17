@@ -76,7 +76,7 @@ export const createNeedHelpSchema = z.object({
     .trim()
     .max(2000)
     .optional(),
-}).transform((data) => {
+}).strict().transform((data) => {
   const supportSubject = data.supportSubject || data.subject || "General Inquiry";
   const querySummary = data.querySummary || data.summary || "General Query";
   const messageDescription = data.messageDescription || data.message || data.interest || querySummary;
@@ -326,7 +326,7 @@ const skillProficiencySchema = z.object({
     .min(1, "Skill is required"),
 
   proficiency: z.enum(SKILL_PROFICIENCY_LEVELS),
-});
+}).strict();
 
 /* -------------------------------------------------------------------------- */
 /*                     INTERNSHIP PROGRAM SELECTION                           */
@@ -342,7 +342,7 @@ const internshipProgramSelectionSchema = z.object({
   joiningAvailability: z.enum(JOINING_AVAILABILITIES),
 
   preferredWorkMode: z.enum(WORK_MODES),
-});
+}).strict();
 
 /* -------------------------------------------------------------------------- */
 /*                           ROLE READINESS                                   */
@@ -391,7 +391,7 @@ const roleReadinessSchema = z.object({
     .trim()
     .max(150)
     .optional(),
-});
+}).strict();
 
 /* -------------------------------------------------------------------------- */
 /*                              DECLARATION                                   */
@@ -404,7 +404,7 @@ const declarationSchema = z.object({
 
   consentToPrivacyPolicy: z.boolean(),
 
-});
+}).strict();
 
 /* -------------------------------------------------------------------------- */
 /*                         PREMIUM APPLICATION                                */
@@ -424,4 +424,4 @@ export const premiumApplicationSchema = z.object({
 
   declaration:
     declarationSchema.optional(),
-});
+}).strict();

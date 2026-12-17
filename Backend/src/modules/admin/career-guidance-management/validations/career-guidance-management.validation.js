@@ -1,7 +1,10 @@
 import { z } from "zod";
 import mongoose from "mongoose";
 import ApiError from "../../../../utils/apiError.util.js";
-import { BOOKING_STATUSES } from "../../../career-guidance/models/career-guidance.model.js";
+import {
+  BOOKING_STATUSES,
+  PAYMENT_STATUSES,
+} from "../../../career-guidance/models/career-guidance.model.js";
 import { strictIntQuery } from "../../../../utils/validation.util.js";
 
 const emptyStringToUndefined = (value) => {
@@ -68,8 +71,34 @@ const parseRequestPart = (schema, key) => (req, res, next) => {
   next();
 };
 
+const createGuidanceRequestSchema = z
+  .object({
+    candidateId: objectIdSchema,
+    fullName: z.string().trim().min(1, "Full name is required").max(120),
+    mobileNumber: z.string().trim().min(1, "Mobile number is required").max(20),
+    emailAddress: z.string().trim().email("Valid email address is required").max(254),
+    goalsAndChallenges: z.string().trim().min(1, "Goals and challenges is required").max(500),
+    planName: optionalText("Plan name", 100),
+    planId: optionalText("Plan ID", 100).nullable(),
+    planPrice: z.coerce.number().min(0).optional(),
+    planDuration: optionalText("Plan duration", 100),
+    totalSessions: z.coerce.number().int().min(1).optional(),
+    bookingDate: optionalText("Booking date", 50).nullable(),
+    scheduledTime: optionalText("Scheduled time", 50).nullable(),
+    paymentStatus: z.preprocess(
+      normalizeEnum,
+      z.enum(Object.values(PAYMENT_STATUSES)).optional(),
+    ),
+    bookingStatus: z.preprocess(
+      normalizeEnum,
+      z.enum(Object.values(BOOKING_STATUSES)).optional(),
+    ),
+  })
+  .strict();
+
 export const validateGuidanceQuery = parseRequestPart(guidanceQuerySchema, "query");
 export const validateGuidanceParams = parseRequestPart(guidanceIdSchema, "params");
 export const validateGuidanceBody = parseRequestPart(updateGuidanceStatusSchema, "body");
+export const validateCreateGuidanceBody = parseRequestPart(createGuidanceRequestSchema, "body");
 export const validateTicketParams = parseRequestPart(ticketParamsSchema, "params");
 export const validateTicketStatusBody = parseRequestPart(ticketStatusBodySchema, "body");

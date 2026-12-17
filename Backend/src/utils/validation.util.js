@@ -191,3 +191,15 @@ export const parseRequestPart = (schema, key) => (req, res, next) => {
 
   next();
 };
+
+/** Pick only explicitly whitelisted, defined keys from an input object. */
+export const pickAllowedFields = (source = {}, allowedFields = []) => {
+  if (!source || typeof source !== "object") return {};
+  const sanitized = {};
+  for (const field of allowedFields) {
+    if (Object.prototype.hasOwnProperty.call(source, field) && source[field] !== undefined) {
+      sanitized[field] = source[field];
+    }
+  }
+  return sanitized;
+};

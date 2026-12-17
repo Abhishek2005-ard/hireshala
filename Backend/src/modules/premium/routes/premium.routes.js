@@ -241,6 +241,7 @@ router.post(
 router.post(
   "/application",
   authMiddleware,
+  validate(premiumApplicationSchema),
   premiumController.updatePremiumApplication
 );
 
