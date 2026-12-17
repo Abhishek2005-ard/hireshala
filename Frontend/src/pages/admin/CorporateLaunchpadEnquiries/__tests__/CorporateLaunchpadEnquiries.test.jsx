@@ -1,41 +1,8 @@
+import '../../../../test-utils/enquiryPageMocks';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import CorporateLaunchpad from '../CorporateLaunchpadEnquiries';
 import PrivateApi from '../../../../utils/privateApi';
-
-vi.mock('../../../../utils/privateApi', () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
-vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
-  default: (props) => (
-    <div data-testid="mock-enquiry-module">
-      <span data-testid="export-filename">{props.exportFilename}</span>
-      <span data-testid="category-column-key">{props.categoryColumn.key}</span>
-      <span data-testid="category-column-label">{props.categoryColumn.label}</span>
-      <span data-testid="search-placeholder">{props.searchPlaceholder}</span>
-      <div data-testid="enquiry-rows">
-        {props.initialData?.map((item) => (
-          <div key={item.id} data-testid={`row-${item.id}`}>
-            <span data-testid={`sNo-${item.id}`}>{item.sNo}</span>
-            <span data-testid={`studentId-${item.id}`}>{item.studentId}</span>
-            <span data-testid={`uniqueId-${item.id}`}>{item.uniqueId}</span>
-            <span data-testid={`name-${item.id}`}>{item.name}</span>
-            <span data-testid={`email-${item.id}`}>{item.email}</span>
-            <span data-testid={`mobile-${item.id}`}>{item.mobile}</span>
-            <span data-testid={`topic-${item.id}`}>{item.topic}</span>
-            <span data-testid={`status-${item.id}`}>{item.status}</span>
-            <span data-testid={`enquiryDate-${item.id}`}>{item.enquiryDate}</span>
-            <span data-testid={`rawDate-${item.id}`}>{item.rawDate}</span>
-            <span data-testid={`desc-${item.id}`}>{item.description}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  ),
-}));
 
 describe('CorporateLaunchpad Component (Admin Enquiries)', () => {
   beforeEach(() => {

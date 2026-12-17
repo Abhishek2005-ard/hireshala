@@ -1,44 +1,8 @@
+import '../../../../test-utils/enquiryPageMocks';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import InternshipProgramEnquiries from '../InternshipProgramEnquiries';
 import PrivateApi from '../../../../utils/privateApi';
-
-vi.mock('../../../../utils/privateApi', () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
-vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
-  default: (props) => (
-    <div data-testid="mock-enquiry-module">
-      <span data-testid="export-filename">{props.exportFilename}</span>
-      <span data-testid="category-column-key">{props.categoryColumn.key}</span>
-      <span data-testid="category-column-label">{props.categoryColumn.label}</span>
-      <span data-testid="search-placeholder">{props.searchPlaceholder}</span>
-      <div data-testid="enquiry-rows">
-        {props.initialData?.map((item, idx) => {
-          const testKey = item.id || `row-${idx}`;
-          return (
-            <div key={testKey} data-testid={`row-${testKey}`}>
-              <span data-testid={`sNo-${testKey}`}>{item.sNo}</span>
-              <span data-testid={`studentId-${testKey}`}>{item.studentId}</span>
-              <span data-testid={`uniqueId-${testKey}`}>{item.uniqueId}</span>
-              <span data-testid={`name-${testKey}`}>{item.name}</span>
-              <span data-testid={`email-${testKey}`}>{item.email}</span>
-              <span data-testid={`mobile-${testKey}`}>{item.mobile}</span>
-              <span data-testid={`profile-${testKey}`}>{item.internshipProfile}</span>
-              <span data-testid={`status-${testKey}`}>{item.status}</span>
-              <span data-testid={`enquiryDate-${testKey}`}>{item.enquiryDate}</span>
-              <span data-testid={`rawDate-${testKey}`}>{item.rawDate}</span>
-              <span data-testid={`desc-${testKey}`}>{item.description}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  ),
-}));
 
 describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
   beforeEach(() => {
