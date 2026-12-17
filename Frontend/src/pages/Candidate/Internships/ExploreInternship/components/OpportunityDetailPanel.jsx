@@ -185,7 +185,7 @@ const getBenefitsList = (item) => {
   return [];
 };
 
-export default function OpportunityDetailPanel({ item, type = "internship", onBack }) {
+export default function OpportunityDetailPanel({ item, type = "internship", onBack, isEmpty = false }) {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -209,6 +209,32 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   }, []);
 
   if (!item) {
+    if (isEmpty) {
+      return (
+        <div className="h-[calc(100vh-140px)] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="lg:hidden mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0046BD] py-1.5 px-3 rounded-lg bg-blue-50/80 hover:bg-blue-100 transition-colors cursor-pointer border border-blue-100"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to list</span>
+            </button>
+          )}
+          <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+            <Briefcase className="w-6 h-6 text-slate-400" />
+          </div>
+          <h3 className="text-base font-bold text-slate-800 mb-1">
+            No matching opportunities
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-xs leading-relaxed">
+            Try adjusting your filters or search keywords to view {type === "job" ? "job" : "internship"} details.
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="h-[calc(100vh-140px)] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
         <Loader2 className="w-8 h-8 text-[#0046BD] animate-spin mb-3 stroke-[2.2]" />
