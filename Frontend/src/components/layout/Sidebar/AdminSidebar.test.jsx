@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AdminSidebar from "./AdminSidebar";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 vi.mock("../../../utils/privateApi", () => ({
   default: { get: vi.fn() },
@@ -18,15 +19,12 @@ describe("AdminSidebar sub-admin visibility", () => {
   beforeEach(() => {
     cleanup();
     localStorage.clear();
+    tokenStorage.clearVerifiedUser();
     vi.clearAllMocks();
   });
 
   it("shows every section to an admin", () => {
-    localStorage.setItem("userRole", "admin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ email: "admin@example.com", role: "admin" })
-    );
+    tokenStorage.setVerifiedUser({ email: "admin@example.com", role: "admin" });
 
     renderSidebar();
 
@@ -37,18 +35,14 @@ describe("AdminSidebar sub-admin visibility", () => {
   });
 
   it("shows only granted sections to a sub-admin", () => {
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({
-        email: "sub@example.com",
-        role: "subadmin",
-        permissions: [
-          { module: "dashboard", actions: ["view"] },
-          { module: "payment-management", actions: ["view", "edit"] },
-        ],
-      })
-    );
+    tokenStorage.setVerifiedUser({
+      email: "sub@example.com",
+      role: "subadmin",
+      permissions: [
+        { module: "dashboard", actions: ["view"] },
+        { module: "payment-management", actions: ["view", "edit"] },
+      ],
+    });
 
     renderSidebar();
 
@@ -60,19 +54,50 @@ describe("AdminSidebar sub-admin visibility", () => {
   });
 
   it("hides everything for a sub-admin with no grants", () => {
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({
-        email: "sub@example.com",
-        role: "subadmin",
-        permissions: [],
-      })
-    );
+    tokenStorage.setVerifiedUser({
+      email: "sub@example.com",
+      role: "subadmin",
+      permissions: [],
+    });
 
     renderSidebar();
 
     expect(screen.queryByText("Dashboard")).not.toBeInTheDocument();
     expect(screen.queryByText("Payment Management")).not.toBeInTheDocument();
+  });
+
+  const setSubAdminPermissions = (permissions) => {
+    tokenStorage.setVerifiedUser({
+      email: "sub@example.com",
+      role: "subadmin",
+      permissions,
+    });
+  };
+
+  it("shows only Student Management and Career Support without leaking Premium Jobs Controls or Job Management", () => {
+    setSubAdminPermissions([
+      { module: "student-account-status", actions: ["view"] },
+      { module: "selected-students", actions: ["view"] },
+      { module: "career-guidance", actions: ["view", "edit"] },
+    ]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Student Management")).toBeInTheDocument();
+    expect(screen.getByText("Student Accounts")).toBeInTheDocument();
+    expect(screen.getByText("Selected Students")).toBeInTheDocument();
+    expect(screen.getByText("Career Support")).toBeInTheDocument();
+    expect(screen.queryByText("Premium Jobs Controls")).not.toBeInTheDocument();
+    expect(screen.queryByText("Job Management")).not.toBeInTheDocument();
+  });
+
+  it("still shows Job Management and Premium Jobs Controls when job-posted-list is explicitly granted", () => {
+    setSubAdminPermissions([{ module: "job-posted-list", actions: ["view"] }]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Job Management")).toBeInTheDocument();
+    expect(screen.getByText("Premium Jobs Controls")).toBeInTheDocument();
+    expect(screen.queryByText("Selected Students")).not.toBeInTheDocument();
   });
 });

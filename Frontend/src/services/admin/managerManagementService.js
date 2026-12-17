@@ -206,6 +206,92 @@ export async function getHrJobPosts(hrId) {
   }
 }
 
+/**
+ * Fetch notifications for the logged-in manager.
+ */
+export async function getManagerNotifications({ page = 1, limit = 20 } = {}) {
+  try {
+    const response = await PrivateApi.get("/notifications", {
+      params: { page, limit },
+      skipToast: true,
+    });
+    return response.data?.data ?? response.data ?? { notifications: [] };
+  } catch (err) {
+    console.error("Failed to fetch manager notifications:", err);
+    throw err;
+  }
+}
+
+/**
+ * Fetch unread notification count for the logged-in manager.
+ */
+export async function getManagerUnreadNotificationCount() {
+  try {
+    const response = await PrivateApi.get("/notifications/unread-count", {
+      skipToast: true,
+    });
+    const payload = response.data?.data ?? response.data ?? {};
+    return Number(payload.unreadCount ?? payload.count ?? 0);
+  } catch (err) {
+    console.error("Failed to fetch manager unread notification count:", err);
+    throw err;
+  }
+}
+
+/**
+ * Mark a single manager notification as read.
+ */
+export async function markManagerNotificationAsRead(notificationId) {
+  try {
+    const response = await PrivateApi.patch(
+      `/notifications/${notificationId}/read`,
+      {},
+      { skipToast: true }
+    );
+    return response.data?.data ?? response.data;
+  } catch (err) {
+    console.error("Failed to mark notification as read:", err);
+    throw err;
+  }
+}
+
+/**
+ * Mark all manager notifications as read.
+ */
+export async function markAllManagerNotificationsAsRead() {
+  try {
+    const response = await PrivateApi.patch(
+      "/notifications/read-all",
+      {},
+      { skipToast: true }
+    );
+    return response.data?.data ?? response.data;
+  } catch (err) {
+    console.error("Failed to mark all notifications as read:", err);
+    throw err;
+  }
+}
+
+/**
+ * Fetch read-only opportunity details for an assigned HR's job or internship.
+ */
+export async function getManagerOpportunityById(opportunityType, opportunityId) {
+  try {
+    const normalizedType =
+      String(opportunityType || "").toLowerCase() === "internship"
+        ? "internship"
+        : "job";
+    const response = await PrivateApi.get(
+      `/admin/managers/opportunities/${normalizedType}/${encodeURIComponent(String(opportunityId))}`,
+      { skipToast: true }
+    );
+    return response.data?.data ?? response.data;
+  } catch (err) {
+    console.error("Failed to fetch manager opportunity details:", err);
+    throw err;
+  }
+}
+
 export default {
   getManagers,
   getManagerStats,
@@ -220,4 +306,9 @@ export default {
   setHrTarget,
   getTargetHistory,
   getHrJobPosts,
+  getManagerNotifications,
+  getManagerUnreadNotificationCount,
+  markManagerNotificationAsRead,
+  markAllManagerNotificationsAsRead,
+  getManagerOpportunityById,
 };

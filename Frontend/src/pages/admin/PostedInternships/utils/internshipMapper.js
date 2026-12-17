@@ -76,6 +76,7 @@ export const mapBackendInternship = (internship) => {
     rawApplicationDeadline: internship.applicationDeadline || null,
     application: internship.applicationCount ?? 0,
     status: toUiInternshipStatus(internship.status),
+    recheckReason: internship.recheckReason || "",
     rejectionReason: internship.rejectionReason || "",
     deletionReason: internship.deletionReason || "",
     postType: internship.isPaid || String(internship.plan).toUpperCase() === "PREMIUM" ? "Paid" : "Free",

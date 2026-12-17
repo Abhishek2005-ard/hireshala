@@ -4,6 +4,7 @@ import {
   ADMIN_SETTINGS_NAV,
 } from "../../constants/adminNavigation";
 import { normalizeRole } from "./roleUtils";
+import { tokenStorage } from "./tokenStorage";
 
 /**
  * Single source of truth for which backend permission module unlocks each
@@ -19,7 +20,7 @@ import { normalizeRole } from "./roleUtils";
 export const FRONTEND_TO_BACKEND_MODULE_MAP = {
   dashboard: "dashboard",
   user_management: "student-account-status",
-  selected_students_tracker: "job-posted-list",
+  selected_students_tracker: "selected-students",
   career_support: "career-guidance",
   "Career Support Tickets": "career-guidance",
   student_contact_us_enquiry: "premium-internship-program",
@@ -76,34 +77,27 @@ export const ADMIN_MODULE_ITEMS = [
 ];
 
 /** Admin URL path (and its legacy aliases) -> frontend module id. */
-export const ADMIN_PATH_TO_FRONTEND_MODULE_ID = ADMIN_MODULE_ITEMS.reduce(
-  (acc, item) => {
+export const ADMIN_PATH_TO_FRONTEND_MODULE_ID = {
+  ...ADMIN_MODULE_ITEMS.reduce((acc, item) => {
     const paths = item.matchPaths || [item.path];
     paths.forEach((path) => {
       acc[path] = item.id;
     });
     return acc;
-  },
-  {}
-);
+  }, {}),
+  "/admin/recruiter-account-management": "managed_hiring_control",
+};
+
+const ALWAYS_ALLOWED_ADMIN_PATHS = new Set(["/admin/profile"]);
 
 export function getStoredAuthUser() {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") {
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(localStorage.getItem("user") || "null");
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
+  return tokenStorage.getVerifiedUser();
 }
 
 export function isStoredSubAdmin(user = getStoredAuthUser()) {
-  const storedRole =
-    (typeof localStorage !== "undefined" && localStorage.getItem("userRole")) ||
-    (typeof user?.role === "object" ? user?.role?.name : user?.role);
-  return normalizeRole(storedRole) === "subadmin";
+  if (!user || typeof user !== "object") return false;
+  const role = typeof user.role === "object" ? user.role?.name : user.role;
+  return normalizeRole(role) === "subadmin";
 }
 
 /** True when the stored user actually carries a permissions payload. */
@@ -161,8 +155,15 @@ export function getFrontendModuleIdForAdminPath(pathname) {
 }
 
 export function canSubAdminAccessAdminPath(grantedModuleIds, pathname) {
+  if (!pathname) return false;
+  if (
+    ALWAYS_ALLOWED_ADMIN_PATHS.has(pathname) ||
+    pathname.startsWith("/admin/profile/")
+  ) {
+    return true;
+  }
   const moduleId = getFrontendModuleIdForAdminPath(pathname);
-  if (!moduleId) return true;
+  if (!moduleId) return false;
   return grantedModuleIds?.has(moduleId) || false;
 }
 
@@ -179,7 +180,12 @@ export function getFirstAllowedAdminPath(grantedModuleIds) {
  * frontend module id (full admins always can; sub-admins require "edit").
  */
 export function canCurrentUserEditModule(moduleId, user = getStoredAuthUser()) {
-  if (!isStoredSubAdmin(user)) return true;
+  if (!user || typeof user !== "object") return false;
+  const rawRole = typeof user.role === "object" ? user.role?.name : user.role;
+  const normalizedRole = normalizeRole(rawRole);
+  if (!normalizedRole) return false;
+  if (normalizedRole === "admin" || normalizedRole === "superadmin") return true;
+  if (normalizedRole !== "subadmin") return false;
   if (!moduleId || !hasKnownPermissions(user)) return false;
 
   const permissions = user.permissions;

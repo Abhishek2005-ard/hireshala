@@ -5,6 +5,7 @@ import CandidateNotificationDrawer from "../../../Candidate/Notifications/compon
 import ListingsTable from "../../PostOpportunity/ListingsTable";
 import OpportunityCard from "../../Dashboard/component/OpportunityCard";
 import RejectedOpportunitiesBanner from "../../common/RejectedOpportunitiesBanner";
+import OpportunityModerationBanners from "../../common/OpportunityModerationBanners";
 import JobDetails from "../../Jobs/JobDetails/JobDetails";
 
 vi.mock("../../../../hooks/useCandidateProfile", () => ({
@@ -65,8 +66,21 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
                 deletionReason: "Duplicate listing",
               },
             },
+            {
+              _id: "507f1f77bcf86cd799439013",
+              type: "OPPORTUNITY_RECHECK",
+              title: "Job needs improvement",
+              message: "Admin asked for a few updates before approval.",
+              isRead: false,
+              createdAt: new Date().toISOString(),
+              metadata: {
+                opportunityId: "job-77",
+                opportunityType: "JOB",
+                recheckReason: "Clarify stipend and role responsibilities",
+              },
+            },
           ],
-          pagination: { total: 3 },
+          pagination: { total: 4 },
         },
       },
     });
@@ -105,97 +119,61 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
     expect(screen.getByText("Rejected")).toBeInTheDocument();
     expect(screen.getByText("Deleted")).toBeInTheDocument();
     expect(screen.getByText(/Duplicate listing/)).toBeInTheDocument();
+    expect(screen.getByTestId("notification-icon-recheck")).toBeInTheDocument();
+    expect(screen.getByText("Recheck")).toBeInTheDocument();
+    expect(screen.getByText(/Clarify stipend and role responsibilities/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Job post approved by Admin"));
+    const routeAssertions = [
+      ["Job post approved by Admin", "507f1f77bcf86cd799439010", "/recruiter/jobs/details?id=job-10", false],
+      ["Job needs improvement", "507f1f77bcf86cd799439013", "/recruiter/jobs/details?id=job-77", false],
+      ["Job Rejected", "507f1f77bcf86cd799439011", "/recruiter/jobs/details?id=job-42", true],
+      ["Internship Deleted", null, "/recruiter/internships/details?id=int-99", false],
+    ];
 
-    await waitFor(() => {
-      expect(markAsReadFn).toHaveBeenCalledWith("507f1f77bcf86cd799439010");
-      expect(screen.getByTestId("location-display").textContent).toBe(
-        "/recruiter/jobs/details?id=job-10"
-      );
-    });
-
-    fireEvent.click(screen.getByText("Job Rejected"));
-
-    await waitFor(() => {
-      expect(markAsReadFn).toHaveBeenCalledWith("507f1f77bcf86cd799439011");
-      expect(onClose).toHaveBeenCalled();
-      expect(screen.getByTestId("location-display").textContent).toBe(
-        "/recruiter/jobs/details?id=job-42"
-      );
-    });
-
-    fireEvent.click(screen.getByText("Internship Deleted"));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("location-display").textContent).toBe(
-        "/recruiter/internships/details?id=int-99"
-      );
-    });
+    for (const [title, readId, expectedPath, checkClose] of routeAssertions) {
+      fireEvent.click(screen.getByText(title));
+      await waitFor(() => {
+        if (readId) expect(markAsReadFn).toHaveBeenCalledWith(readId);
+        if (checkClose) expect(onClose).toHaveBeenCalled();
+        expect(screen.getByTestId("location-display").textContent).toBe(expectedPath);
+      });
+    }
   });
 
-  it("displays rejectionReason in ListingsTable, OpportunityCard, RejectedOpportunitiesBanner, and JobDetails", () => {
+  const renderModerationUi = ({ banner, listings, cardItem, detailsProps }) =>
     render(
       <MemoryRouter initialEntries={[{ pathname: "/recruiter/jobs/details" }]}>
-        <RejectedOpportunitiesBanner
-          rejectedItems={[
-            {
-              id: "job-rej-1",
-              jobTitle: "Backend Developer",
-              isInternship: false,
-              rejectionReason: "Compensation range missing",
-            },
-          ]}
-          onViewItem={vi.fn()}
-        />
-        <ListingsTable
-          listings={[
-            {
-              id: "job-rej-1",
-              _id: "job-rej-1",
-              jobTitle: "Backend Developer",
-              status: "Rejected",
-              rawStatus: "REJECTED",
-              rejectionReason: "Compensation range missing",
-              location: "Remote",
-              mode: "REMOTE",
-              openings: 2,
-              applicationsCount: 0,
-              rawJob: {
-                _id: "job-rej-1",
-                status: "REJECTED",
-                rejectionReason: "Compensation range missing",
-              },
-            },
-          ]}
-        />
-        <OpportunityCard
-          item={{
-            id: "int-rej-1",
-            title: "Design Intern",
-            type: "Internship",
-            isInternship: true,
-            status: "Rejected",
-            rawStatus: "REJECTED",
-            rejectionReason: "Portfolio link required in description",
-          }}
-        />
+        {banner}
+        <ListingsTable listings={listings} />
+        <OpportunityCard item={cardItem} />
         <Routes>
-          <Route
-            path="/recruiter/jobs/details"
-            element={
-              <JobDetails
-                jobDetails={{
-                  title: "Backend Developer",
-                  status: "REJECTED",
-                  rejectionReason: "Detailed compensation missing",
-                }}
-              />
-            }
-          />
+          <Route path="/recruiter/jobs/details" element={<JobDetails jobDetails={detailsProps} />} />
         </Routes>
       </MemoryRouter>
     );
+
+  const makeListing = (id, jobTitle, status, rawStatus, reasonKey, reason) => ({
+    id, _id: id, jobTitle, status, rawStatus, [reasonKey]: reason,
+    location: "Remote", mode: "REMOTE", openings: 2, applicationsCount: 0,
+    rawJob: { _id: id, status: rawStatus, [reasonKey]: reason },
+  });
+
+  const makeCard = (id, title, status, rawStatus, reasonKey, reason) => ({
+    id, title, type: "Internship", isInternship: true, status, rawStatus, [reasonKey]: reason,
+  });
+
+  it("displays rejectionReason in ListingsTable, OpportunityCard, RejectedOpportunitiesBanner, and JobDetails", () => {
+    renderModerationUi({
+      banner: (
+        <RejectedOpportunitiesBanner
+          rejectedItems={[{ id: "job-rej-1", jobTitle: "Backend Developer", isInternship: false, rejectionReason: "Compensation range missing" }]}
+          onViewItem={vi.fn()}
+        />
+      ),
+      listings: [makeListing("job-rej-1", "Backend Developer", "Rejected", "REJECTED", "rejectionReason", "Compensation range missing")],
+      cardItem: makeCard("int-rej-1", "Design Intern", "Rejected", "REJECTED", "rejectionReason", "Portfolio link required in description"),
+      detailsProps: { title: "Backend Developer", status: "REJECTED", rejectionReason: "Detailed compensation missing" },
+    });
 
     expect(screen.getByTestId("rejected-opportunities-banner")).toHaveTextContent(
       "Compensation range missing"
@@ -205,5 +183,27 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
     expect(screen.getByTestId("recruiter-rejection-reason-banner")).toHaveTextContent(
       "Detailed compensation missing"
     );
+  });
+
+  it("displays RECHECK status and yellow reason indicators in ListingsTable, OpportunityCard, and JobDetails without a top banner", () => {
+    renderModerationUi({
+      banner: (
+        <OpportunityModerationBanners
+          items={[{ id: "job-rec-1", jobTitle: "Platform Engineer", isInternship: false, status: "Recheck", rawStatus: "RECHECK", recheckReason: "Specify salary band and shift timings" }]}
+        />
+      ),
+      listings: [makeListing("job-rec-1", "Platform Engineer", "Recheck", "RECHECK", "recheckReason", "Specify salary band and shift timings")],
+      cardItem: makeCard("int-rec-1", "Data Intern", "Recheck", "RECHECK", "recheckReason", "Add project deliverables"),
+      detailsProps: { title: "Platform Engineer", status: "RECHECK", recheckReason: "Detailed salary band missing" },
+    });
+
+    expect(screen.queryByTestId("recheck-opportunities-banner")).not.toBeInTheDocument();
+    expect(screen.getByText(/Specify salary band and shift timings/)).toBeInTheDocument();
+    expect(screen.getAllByText("Recheck").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Add project deliverables/)).toBeInTheDocument();
+    expect(screen.getByTestId("recruiter-recheck-reason-banner")).toHaveTextContent(
+      "Detailed salary band missing"
+    );
+    expect(screen.getByTestId("recruiter-recheck-reason-banner").className).toContain("bg-amber-50");
   });
 });

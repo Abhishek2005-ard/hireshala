@@ -7,6 +7,8 @@ import JobHeader from "./Components/JobHeader";
 import CandidateStatCards from "./Components/CandidateStatCards";
 import JobSummary from "./Components/JobSummary";
 import { ConfirmationModal } from "../../common";
+import BannerCloseButton from "../../common/BannerCloseButton";
+import { useDismissedBanners } from "../../common/dismissedBanners";
 
 // Import API services
 import {
@@ -156,6 +158,7 @@ const JobDetails = ({ jobDetails }) => {
   const [liveJob, setLiveJob] = useState(null);
   const [jobApplications, setJobApplications] = useState([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const { dismissedKeys, dismiss } = useDismissedBanners();
 
   const searchParams = new URLSearchParams(location.search);
   const queryId = searchParams.get("id") || searchParams.get("jobId");
@@ -225,6 +228,42 @@ const JobDetails = ({ jobDetails }) => {
     job?.stipend || job?.internshipDuration || location.pathname.includes("internship")
   );
   const jobStatus = String(job?.status || job?.rawStatus || "ACTIVE").toUpperCase();
+  const isRecheck = jobStatus === "RECHECK";
+  const isNoticeStatus = jobStatus === "DELETED" || jobStatus === "REJECTED" || isRecheck;
+  const noticeTheme = isRecheck
+    ? {
+        testId: "recruiter-recheck-reason-banner",
+        boxCls: "border-amber-200 bg-amber-50 text-[#92400E]",
+        titleCls: "text-[#92400E]",
+        bodyCls: "text-amber-800",
+        closeCls: "text-amber-600 hover:bg-amber-100/80 hover:text-amber-900",
+        heading: `This ${isIntern ? "internship" : "job"} post needs improvement (Recheck by Admin)`,
+        label: "Improvement comment:",
+        reason:
+          job.recheckReason ||
+          data.recheckReason ||
+          job.rejectionReason ||
+          data.rejectionReason ||
+          "Needs improvement before approval.",
+      }
+    : {
+        testId: jobStatus === "REJECTED" ? "recruiter-rejection-reason-banner" : undefined,
+        boxCls: "border-rose-200 bg-rose-50 text-rose-900",
+        titleCls: "text-rose-800",
+        bodyCls: "text-rose-700",
+        closeCls: "text-rose-500 hover:bg-rose-100/80 hover:text-rose-800",
+        heading: `This ${isIntern ? "internship" : "job"} post was ${
+          jobStatus === "DELETED" ? "deleted" : "rejected"
+        } by Admin`,
+        label: jobStatus === "DELETED" ? "Reason:" : "Rejection comment:",
+        reason:
+          jobStatus === "DELETED"
+            ? job.deletionReason || data.deletionReason || "Removed by administrator."
+            : job.rejectionReason || data.rejectionReason || "Rejected by administrator.",
+      };
+  const detailNoticeKey = isNoticeStatus
+    ? `job-detail-notice:${jobStatus}:${String(targetJobId || data.id || data.title || "")}:${String(noticeTheme.reason)}`
+    : "";
 
   // Fetch applications for status stats
   useEffect(() => {
@@ -407,15 +446,19 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   // Applications navigation handlers
+  const applicationsPath = targetJobId
+    ? `${basePath}/applications?jobId=${encodeURIComponent(targetJobId)}`
+    : `${basePath}/applications`;
+
   const handleViewAll = () => {
-    navigate(`${basePath}/applications`, {
+    navigate(applicationsPath, {
       state: { jobId: targetJobId, role: data.title },
     });
   };
 
   const handleViewPending = () => {
-    navigate(`${basePath}/applications`, {
-      state: { filterStatus: "Pending", jobId: targetJobId, role: data.title },
+    navigate(applicationsPath, {
+      state: { filterStatus: "Pending Interview", jobId: targetJobId, role: data.title },
     });
   };
 
@@ -432,7 +475,7 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   const handleViewRejected = () => {
-    navigate(`${basePath}/applications`, {
+    navigate(applicationsPath, {
       state: { filterStatus: "Rejected", jobId: targetJobId, role: data.title },
     });
   };
@@ -462,26 +505,24 @@ const JobDetails = ({ jobDetails }) => {
           deleteLabel={isIntern ? "Delete Internship" : "Delete Job"}
         />
 
-        {(jobStatus === "DELETED" || jobStatus === "REJECTED") && (
+        {isNoticeStatus && !dismissedKeys.has(detailNoticeKey) && (
           <div
-            data-testid={
-              jobStatus === "REJECTED" ? "recruiter-rejection-reason-banner" : undefined
-            }
-            className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 shadow-2xs"
+            data-testid={noticeTheme.testId}
+            className={`rounded-xl border px-5 py-4 text-sm shadow-2xs flex items-start justify-between gap-3 ${noticeTheme.boxCls}`}
           >
-            <p className="font-semibold text-rose-800">
-              {`This ${isIntern ? "internship" : "job"} post was ${
-                jobStatus === "DELETED" ? "deleted" : "rejected"
-              } by Admin`}
-            </p>
-            <p className="mt-1 text-xs sm:text-sm text-rose-700">
-              <span className="font-semibold">
-                {jobStatus === "DELETED" ? "Reason:" : "Rejection comment:"}
-              </span>{" "}
-              {jobStatus === "DELETED"
-                ? job.deletionReason || data.deletionReason || "Removed by administrator."
-                : job.rejectionReason || data.rejectionReason || "Rejected by administrator."}
-            </p>
+            <div className="min-w-0 flex-1">
+              <p className={`font-semibold ${noticeTheme.titleCls}`}>
+                {noticeTheme.heading}
+              </p>
+              <p className={`mt-1 text-xs sm:text-sm ${noticeTheme.bodyCls}`}>
+                <span className="font-semibold">{noticeTheme.label}</span>{" "}
+                {noticeTheme.reason}
+              </p>
+            </div>
+            <BannerCloseButton
+              onClick={() => dismiss(detailNoticeKey)}
+              className={noticeTheme.closeCls}
+            />
           </div>
         )}
 

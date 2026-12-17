@@ -1,10 +1,18 @@
 import { useState } from 'react';
 import DeletePostModal from './DeletePostModal';
+import ReasonConfirmModal from './ReasonConfirmModal';
 import RejectPostModal from './RejectPostModal';
+
+const RECHECK_PRESET_REASONS = [
+  'Incomplete or unclear role description',
+  'Compensation, stipend, or openings need clarification',
+  'Location or work mode details need updating',
+  'Skills or eligibility criteria need improvement',
+];
 
 /**
  * Shared footer action bar for admin Job and Internship view modals.
- * Handles in-flight submission locking and Approve / Reject (with reason) / Recheck / Delete actions.
+ * Handles in-flight submission locking and Approve / Reject / Recheck (with reason) / Delete actions.
  */
 export default function OpportunityModalFooter({
   itemId,
@@ -14,6 +22,8 @@ export default function OpportunityModalFooter({
   expiredMessage = '',
   deleteConfirmMessage,
   rejectConfirmMessage,
+  recheckConfirmMessage = 'Are you sure you want to send this post for recheck / need improvement?',
+  allowRecheck = true,
   onStatusChange,
   onDeletePost,
   onClose,
@@ -21,6 +31,7 @@ export default function OpportunityModalFooter({
   const [isUpdating, setIsUpdating] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [isRecheckModalOpen, setIsRecheckModalOpen] = useState(false);
 
   const normalizedStatus = String(status || '').trim().toLowerCase();
   const isAlreadyLive =
@@ -31,7 +42,8 @@ export default function OpportunityModalFooter({
   const isDeleted = normalizedStatus === 'deleted';
   const isRejected = normalizedStatus === 'rejected';
   const isExpired = normalizedStatus === 'expired';
-  const canRecheck = !isDeleted && !isExpired && normalizedStatus !== 'draft';
+  const canRecheck =
+    Boolean(allowRecheck) && !isAlreadyLive && !isDeleted && !isExpired && normalizedStatus !== 'draft';
 
   const handleUpdateStatus = async (newStatus) => {
     if (isUpdating) return;
@@ -44,13 +56,13 @@ export default function OpportunityModalFooter({
     }
   };
 
-  const handleConfirmReject = async (reason) => {
+  const handleConfirmModeration = async (targetStatus, reason, closeModal) => {
     if (isUpdating) return;
     setIsUpdating(true);
     try {
-      const saved = await onStatusChange?.(itemId, 'Rejected', { reason });
+      const saved = await onStatusChange?.(itemId, targetStatus, { reason });
       if (saved) {
-        setIsRejectModalOpen(false);
+        closeModal(false);
         onClose?.();
       }
     } finally {
@@ -110,7 +122,7 @@ export default function OpportunityModalFooter({
             <button
               type="button"
               disabled={isUpdating}
-              onClick={() => handleUpdateStatus('Recheck')}
+              onClick={() => setIsRecheckModalOpen(true)}
               className="px-4 py-2 rounded-lg bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-amber-200 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Recheck / Need improvement
@@ -138,7 +150,27 @@ export default function OpportunityModalFooter({
           confirmMessage={rejectConfirmMessage}
           isSubmitting={isUpdating}
           onClose={() => setIsRejectModalOpen(false)}
-          onConfirm={handleConfirmReject}
+          onConfirm={(reason) => handleConfirmModeration('Rejected', reason, setIsRejectModalOpen)}
+        />
+      )}
+
+      {isRecheckModalOpen && (
+        <ReasonConfirmModal
+          isOpen
+          tone="warning"
+          titleId="recheck-post-modal-title"
+          inputId="admin-recheck-reason"
+          title="Confirm Recheck / Need Improvement"
+          confirmMessage={`${recheckConfirmMessage} The recruiter will be notified with your comment below so they can improve the listing.`}
+          presetReasons={RECHECK_PRESET_REASONS}
+          fieldLabel="Reason / improvement needed"
+          placeholder="Explain to the recruiter what needs improvement (min 5 characters)..."
+          submitLabel="Confirm Recheck"
+          submittingLabel="Sending..."
+          closeAriaLabel="Close recheck confirmation"
+          isSubmitting={isUpdating}
+          onClose={() => setIsRecheckModalOpen(false)}
+          onConfirm={(reason) => handleConfirmModeration('Recheck', reason, setIsRecheckModalOpen)}
         />
       )}
 

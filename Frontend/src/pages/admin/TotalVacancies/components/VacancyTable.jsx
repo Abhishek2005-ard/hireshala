@@ -2,6 +2,8 @@ import { memo } from "react";
 import { ExternalLink } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
+import { formatRecruiterId } from "../../../../utils/helper/adminMapperUtils";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 const VacancyTable = ({
   vacancies = [],
@@ -136,113 +138,89 @@ const VacancyTable = ({
                     onClick={() => onSelectVacancy(item)}
                     className="hover:bg-slate-50/70 transition-colors cursor-pointer"
                   >
-                    {/* S. No. */}
                     <td className="py-3.5 px-3.5 text-xs text-[#64748B] font-normal">
                       {sNoDisplay}
                     </td>
-
-                    {/* Job ID */}
                     <td className="py-3.5 px-3.5 text-xs font-semibold text-[#2563EB] whitespace-nowrap hover:underline">
                       {item.jobId}
                     </td>
-
-                    {/* Company Name */}
                     <td className="py-3.5 px-3.5 text-xs font-bold text-[#0F172A] whitespace-nowrap">
                       {item.companyName}
                     </td>
-
-                    {/* Company Type */}
                     <td className="py-3.5 px-3.5 text-xs text-[#475569] font-normal whitespace-nowrap">
                       {item.companyType}
                     </td>
-
-                    {/* Recruiter Name */}
                     <td className="py-3.5 px-3.5 text-xs font-medium text-[#0F172A] whitespace-nowrap">
                       {item.recruiterName}
                     </td>
-
-                    {/* Recruiter ID */}
                     <td className="py-3.5 px-3.5 text-xs text-[#64748B] font-normal whitespace-nowrap">
-                      {item.recruiterId}
+                      {formatRecruiterId(item.recruiterId, { managed: item.category === "Premium Opportunity" })}
                     </td>
-
-                    {/* Profile */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-medium whitespace-nowrap">
                       {item.profile}
                     </td>
-
-                    {/* Freshers / Experienced Badge */}
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-medium bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]/70">
                         {item.freshersOrExperienced}
                       </span>
                     </td>
-
-                    {/* Min Experience */}
                     <td className="py-3.5 px-3.5 text-xs text-[#475569] font-normal whitespace-nowrap">
                       {item.minExperience}
                     </td>
-
-                    {/* CTC (LPA) */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-medium whitespace-nowrap">
                       {item.ctc}
                     </td>
-
-                    {/* Category */}
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
                       {renderCategoryBadge(item.category)}
                     </td>
-
-                    {/* Number of Openings */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-semibold text-center whitespace-nowrap">
                       {item.numberOfOpenings}
                     </td>
-
-                    {/* Total Applications */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-normal text-center whitespace-nowrap">
                       {item.totalApplications}
                     </td>
-
-                    {/* Posted Date */}
                     <td className="py-3.5 px-3.5 text-xs text-[#64748B] font-normal whitespace-nowrap">
                       {item.postedDate}
                     </td>
-
-                    {/* Closing Date */}
                     <td className="py-3.5 px-3.5 text-xs text-[#64748B] font-normal whitespace-nowrap">
                       {item.closingDate}
                     </td>
-
-                    {/* Location */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-normal whitespace-nowrap">
                       {item.location}
                     </td>
-
-                    {/* Work Mode */}
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-normal whitespace-nowrap">
                       {item.workMode}
                     </td>
-
-                    {/* Job URL */}
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
-                      <a
-                        href={
-                          item.jobUrl ||
-                          (item.opportunityKind === "INTERNSHIP"
+                      {(() => {
+                        const fallbackJobUrl =
+                          item.opportunityKind === "INTERNSHIP"
                             ? `/internships/${item.id}`
-                            : `/jobs/${item.jobId || item.id}`)
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
-                      >
-                        <span>View Job</span>
-                        <ExternalLink className="w-3 h-3 stroke-[2.2]" />
-                      </a>
+                            : `/jobs/${item.jobId || item.id}`;
+                        const href = item.jobUrl
+                          ? safeExternalUrl(item.jobUrl)
+                          : fallbackJobUrl;
+                        return href ? (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
+                          >
+                            <span>View Job</span>
+                            <ExternalLink className="w-3 h-3 stroke-[2.2]" />
+                          </a>
+                        ) : (
+                          <span
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-400"
+                          >
+                            Invalid URL
+                          </span>
+                        );
+                      })()}
                     </td>
-
-                    {/* Action */}
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
                       <button
                         type="button"
@@ -263,7 +241,6 @@ const VacancyTable = ({
         </table>
       </div>
 
-      {/* Common Pagination */}
       <CommonPagination
         currentPage={currentPage}
         totalPages={totalPages}

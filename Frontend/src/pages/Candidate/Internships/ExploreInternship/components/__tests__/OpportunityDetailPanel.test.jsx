@@ -39,6 +39,7 @@ vi.mock("../../../../../../components/cards/OpportunityCard/PremiumOpportunityBa
 
 import OpportunityDetailPanel from "../OpportunityDetailPanel";
 import OpportunityBrowse from "../OpportunityBrowse";
+import InternshipCard from "../InternshipCard";
 
 const futureDeadline = new Date(Date.now() + 7 * 86400000).toISOString();
 
@@ -67,6 +68,7 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
             duration: "6 Months",
             salary: "₹50,000 - ₹60,000",
             openings: 10,
+            postedAt: new Date().toISOString(),
             opportunityType: "JOB",
             deadline: futureDeadline,
           }}
@@ -79,6 +81,25 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.queryByText("Duration")).not.toBeInTheDocument();
     expect(screen.getAllByText("Fresher").length).toBeGreaterThan(0);
     expect(screen.queryByText("6 Months")).not.toBeInTheDocument();
+    expect(screen.getByText("Today")).toBeInTheDocument();
+  });
+
+  it("shows posted time in the job card metadata row", () => {
+    render(
+      <InternshipCard
+        item={{
+          title: "Software developer",
+          company: "Wipro",
+          workMode: "Remote",
+          location: "Ahmednagar",
+          experience: "Fresher",
+          postedAt: new Date().toISOString(),
+          opportunityType: "JOB",
+        }}
+      />
+    );
+
+    expect(screen.getByText("Today")).toBeInTheDocument();
   });
 
   it("shows Experience instead of Duration for premium opportunity jobs", async () => {

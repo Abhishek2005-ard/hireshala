@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import ViewButton from '../../../../components/admin/common/ViewButton';
 import ExportButton from '../../../../components/admin/common/ExportButton';
+import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
 
 export default function RecruiterTable({
   rows = [],
@@ -40,7 +41,7 @@ export default function RecruiterTable({
                 Recruiter Name
               </th>
               <th className="px-3 py-3">
-                Unique ID
+                Recruiter ID
               </th>
               <th className="px-3 py-3">
                 Designation
@@ -131,19 +132,27 @@ export default function RecruiterTable({
 
                     {/* COMPANY WEBSITE */}
                     <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap font-normal">
-                      {r.website ? (
-                        <a
-                          href={r.website}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-blue-600 hover:underline"
-                        >
-                          Visit website
-                          <ExternalLink size={11} />
-                        </a>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
+                      {(() => {
+                        const safeWebsite = safeExternalUrl(r.website);
+                        if (safeWebsite) {
+                          return (
+                            <a
+                              href={safeWebsite}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                            >
+                              Visit website
+                              <ExternalLink size={11} />
+                            </a>
+                          );
+                        }
+                        return r.website ? (
+                          <span className="text-slate-500">{r.website}</span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        );
+                      })()}
                     </td>
 
                     {/* COMPANY SIZE */}

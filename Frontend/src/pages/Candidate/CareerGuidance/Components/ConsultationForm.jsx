@@ -386,7 +386,7 @@ const handlePayment = async () => {
               value={formData.goals}
               onChange={handleChange}
               maxLength={500}
-              placeholder="I am a 2nd-year student looking for guidance on skills, projects, internships, and career planning."
+              placeholder=""
               className={`
                 min-h-[145px]
                 w-full

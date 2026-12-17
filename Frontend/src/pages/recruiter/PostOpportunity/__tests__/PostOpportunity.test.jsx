@@ -140,6 +140,43 @@ describe("PostOpportunity (recruiter listings)", () => {
       expect(tableProps.listings[0].status).toBe("Rejected");
     });
 
+    it("maps the Recheck status and preserves recheckReason", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [job({ status: "RECHECK", recheckReason: "Need clearer skills list" })],
+          },
+        })
+      );
+      await renderPage({ listType: "jobs" });
+      expect(tableProps.listings[0].status).toBe("Recheck");
+      expect(tableProps.listings[0].recheckReason).toBe("Need clearer skills list");
+    });
+
+    it("maps DELETED records by recruiter vs admin without showing Active", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [
+              job({ _id: "del-rec", status: "DELETED", deletedBy: { role: "recruiter" } }),
+              job({
+                _id: "del-adm",
+                status: "DELETED",
+                deletedBy: { role: "admin" },
+                deletionReason: "Policy violation",
+              }),
+            ],
+          },
+        })
+      );
+      await renderPage({ listType: "jobs" });
+      expect(tableProps.listings[0].status).toBe("Deleted");
+      expect(tableProps.listings[0].isDeletedByAdmin).toBe(false);
+      expect(tableProps.listings[1].status).toBe("Deleted by Admin");
+      expect(tableProps.listings[1].isDeletedByAdmin).toBe(true);
+      expect(tableProps.listings[1].deletionReason).toBe("Policy violation");
+    });
+
     it("reads a plain array response", async () => {
       getRecruiterPostedJobs.mockResolvedValue(ok([job()]));
       await renderPage({ listType: "jobs" });
@@ -182,13 +219,37 @@ describe("PostOpportunity (recruiter listings)", () => {
       );
     });
 
-    it("does not send a status for client-side filters", async () => {
+    it("maps all 8 dropdown filters to the right backend API queries", async () => {
       await renderPage();
-      await act(async () => {
-        tableProps.onStatusChange("Active");
-      });
-      await waitFor(() => expect(getRecruiterPostedJobs).toHaveBeenCalledTimes(2));
-      expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 });
+
+      const statusFilterExpectations = [
+        ["Active", "PUBLISHED"],
+        ["Closed", "CLOSED"],
+        ["Draft", "DRAFT"],
+        ["Deleted", "DELETED_BY_RECRUITER"],
+        ["Deleted by Admin", "DELETED_BY_ADMIN"],
+      ];
+
+      for (const [filterLabel, expectedStatus] of statusFilterExpectations) {
+        await act(async () => { tableProps.onStatusChange(filterLabel); });
+        await waitFor(() =>
+          expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({
+            page: 1,
+            limit: 50,
+            status: expectedStatus,
+          })
+        );
+      }
+
+      const intCallsBeforeJobs = getRecruiterPostedInternships.mock.calls.length;
+      await act(async () => { tableProps.onStatusChange("Jobs"); });
+      await waitFor(() => expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 }));
+      expect(getRecruiterPostedInternships).toHaveBeenCalledTimes(intCallsBeforeJobs);
+
+      const jobCallsBeforeInts = getRecruiterPostedJobs.mock.calls.length;
+      await act(async () => { tableProps.onStatusChange("Internships"); });
+      await waitFor(() => expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({ page: 1, limit: 50 }));
+      expect(getRecruiterPostedJobs).toHaveBeenCalledTimes(jobCallsBeforeInts);
     });
 
     it("shows an error toast and an empty list when loading fails", async () => {
@@ -273,6 +334,39 @@ describe("PostOpportunity (recruiter listings)", () => {
         await tableProps.onDeleteJob("job1", false);
       });
       expect(toast.error).toHaveBeenCalledWith("Failed to delete item.");
+    });
+
+    it("labels recruiter self-deleted items as Deleted and admin-deleted items as Deleted by Admin", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [
+              job({ _id: "rec-del", status: "DELETED", deletedByRole: "RECRUITER" }),
+              job({
+                _id: "adm-del",
+                title: "Admin Removed Job",
+                status: "DELETED",
+                deletedByRole: "ADMIN",
+                deletionReason: "Invalid compensation",
+              }),
+            ],
+            pagination: { totalJobs: 2, totalPages: 1 },
+          },
+        })
+      );
+      getRecruiterPostedInternships.mockResolvedValue(
+        ok({ data: { internships: [], pagination: { totalInternships: 0, totalPages: 1 } } })
+      );
+
+      await renderPage();
+      const recRow = tableProps.listings.find((l) => l.id === "rec-del");
+      expect(recRow).toBeDefined();
+      expect(recRow.status).toBe("Deleted");
+      expect(recRow.isDeletedByAdmin).toBe(false);
+      const adminRow = tableProps.listings.find((l) => l.id === "adm-del");
+      expect(adminRow).toBeDefined();
+      expect(adminRow.status).toBe("Deleted by Admin");
+      expect(adminRow.isDeletedByAdmin).toBe(true);
     });
   });
 });

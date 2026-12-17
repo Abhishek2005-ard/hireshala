@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { X, Check, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import StatusConfirmationModal from './StatusConfirmationModal';
+import { maskAadhaarNumber } from '../../../../utils/helper/governmentIdValidator';
+import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
 
 export default function ViewRecruiterModal({
   recruiter,
@@ -74,17 +76,23 @@ export default function ViewRecruiterModal({
   ];
 
   // 2. Identity Verification (Matching Image 2)
+  const govIdType =
+    recruiter.governmentIdType ||
+    recruiter.idProofType ||
+    'Aadhaar Card';
+  const rawIdValue = recruiter.idNumber || '234565433456';
+  const displayIdValue = govIdType.toLowerCase().includes('aadhaar')
+    ? maskAadhaarNumber(rawIdValue)
+    : rawIdValue;
+
   const identityFields = [
     {
       label: 'Government ID Type',
-      value:
-        recruiter.governmentIdType ||
-        recruiter.idProofType ||
-        'Aadhaar Card',
+      value: govIdType,
     },
     {
       label: 'ID Number',
-      value: recruiter.idNumber || '234565433456',
+      value: displayIdValue,
       isMaskable: true,
     },
   ];
@@ -376,24 +384,29 @@ export default function ViewRecruiterModal({
                           </button>
                         </div>
                       ) : field.isLink && field.value && field.value !== '—' ? (
-                        /* Clickable Link */
-                        <a
-                          href={
-                            field.value.startsWith('http')
-                              ? field.value
-                              : `https://${field.value}`
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline mt-0.5 inline-flex items-center gap-1 truncate max-w-full"
-                          title={field.value}
-                        >
-                          <span className="truncate">{field.value}</span>
-                          <ExternalLink
-                            size={11}
-                            className="shrink-0 opacity-70"
-                          />
-                        </a>
+                        /* Clickable Link when safe http/https, otherwise non-clickable text */
+                        (() => {
+                          const safeLink = safeExternalUrl(field.value);
+                          return safeLink ? (
+                            <a
+                              href={safeLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline mt-0.5 inline-flex items-center gap-1 truncate max-w-full"
+                              title={field.value}
+                            >
+                              <span className="truncate">{field.value}</span>
+                              <ExternalLink
+                                size={11}
+                                className="shrink-0 opacity-70"
+                              />
+                            </a>
+                          ) : (
+                            <p className="text-xs font-semibold text-slate-900 mt-0.5 truncate" title={field.value}>
+                              {field.value}
+                            </p>
+                          );
+                        })()
                       ) : field.isStatusBadge ? (
                         /* Status Badge */
                         <div className="mt-1">

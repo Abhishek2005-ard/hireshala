@@ -6,6 +6,8 @@ import CandidateViewModal from './CandidateViewModal';
 import ViewButton from './ViewButton';
 import useAdminApplicants from '../../../hooks/useAdminApplicants';
 import ApplicantsStateRow from './ApplicantsStateRow';
+import { escapeCsvCell } from '../../../utils/helper/exportCsv';
+import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
 
 /**
  * Applications popup shared by the admin Posted Jobs and Posted Internships pages.
@@ -73,6 +75,7 @@ export default function ApplicantsModal({
   const { total: totalCount, selected: selectedCount, rejected: rejectedCount, pending: pendingCount } = counts;
 
   const handleExportCSV = () => {
+    if (!canCurrentUserExportCsv()) return;
     if (filteredApplicants.length === 0) {
       toast.error('No candidate applications to export');
       return;
@@ -90,15 +93,18 @@ export default function ApplicantsModal({
 
     const rows = filteredApplicants.map((a, i) => [
       i + 1,
-      `"${a.uniqueId || ''}"`,
-      `"${a.name}"`,
-      a.email,
-      `"${a.education}"`,
-      a.appStatus,
-      a.interviewStatus,
+      a.uniqueId || '',
+      a.name || '',
+      a.email || '',
+      a.education || '',
+      a.appStatus || '',
+      a.interviewStatus || '',
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent = [
+      headers.map(escapeCsvCell).join(','),
+      ...rows.map((r) => r.map(escapeCsvCell).join(',')),
+    ].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Users, BarChart3 } from "lucide-react";
+import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import UserManagementStats from "./components/UserManagementStats";
 import UserManagementFilters from "./components/UserManagementFilters";
 import UserManagementTable from "./components/UserManagementTable";
@@ -20,6 +21,7 @@ import {
   downloadCsvFile,
   downloadExcelFile,
   matchesRecentLogin,
+  matchesStudentStateFilters,
   RECENT_LOGIN_API_VALUE_MAP,
 } from "./utils/studentAccountUtils";
 import toast from "react-hot-toast";
@@ -199,9 +201,15 @@ const StudentAccountStatus = () => {
     }
     try {
       const hasRecentLoginFilter = Boolean(recentLogin);
-      const fetchLimit = hasRecentLoginFilter ? 100 : pageSize;
+      const hasStateFilter = Boolean(
+        sanitizeFilterVal(filters.currentState, "All States") ||
+        sanitizeFilterVal(filters.birthplaceState, "All States") ||
+        sanitizeFilterVal(filters.collegeState, "All States")
+      );
+      const needsClientRefinement = hasRecentLoginFilter || hasStateFilter;
+      const fetchLimit = needsClientRefinement ? 100 : pageSize;
       const params = buildCandidateQueryParams({
-        currentPage: hasRecentLoginFilter ? 1 : currentPage,
+        currentPage: needsClientRefinement ? 1 : currentPage,
         pageSize: fetchLimit,
         debouncedSearch,
         recentLogin,
@@ -228,7 +236,7 @@ const StudentAccountStatus = () => {
         fetchLimit
       );
 
-      if (hasRecentLoginFilter) {
+      if (needsClientRefinement) {
         const BATCH_SIZE = 5;
         for (let startPage = 2; startPage <= totalPages; startPage += BATCH_SIZE) {
           const endPage = Math.min(totalPages, startPage + BATCH_SIZE - 1);
@@ -252,14 +260,16 @@ const StudentAccountStatus = () => {
         }
 
         const uniqueStudents = deduplicateStudents(rawStudents);
-        const filteredRaw = uniqueStudents.filter((s) => matchesRecentLogin(s, recentLogin));
+        const filteredNormalized = uniqueStudents
+          .filter((s) => !hasRecentLoginFilter || matchesRecentLogin(s, recentLogin))
+          .map((s, idx) => normalizeCandidateRecord(s, idx, 1, uniqueStudents.length))
+          .filter((u) => !hasStateFilter || matchesStudentStateFilters(u, filters));
         const startIdx = (currentPage - 1) * pageSize;
-        const pageSlice = filteredRaw.slice(startIdx, startIdx + pageSize);
-        const normalized = pageSlice.map((s, idx) =>
-          normalizeCandidateRecord(s, idx, currentPage, pageSize)
-        );
-        setUsers(normalized);
-        setTotalCount(filteredRaw.length);
+        const pageSlice = filteredNormalized
+          .slice(startIdx, startIdx + pageSize)
+          .map((u, idx) => ({ ...u, sNo: startIdx + idx + 1 }));
+        setUsers(pageSlice);
+        setTotalCount(filteredNormalized.length);
       } else {
         const normalized = rawStudents.map((s, idx) =>
           normalizeCandidateRecord(s, idx, currentPage, pageSize)
@@ -407,18 +417,21 @@ const StudentAccountStatus = () => {
           return;
         }
         if (res?.data?.downloadUrl) {
-          window.open(res.data.downloadUrl, "_blank");
+          if (!openSafeExternalUrl(res.data.downloadUrl)) {
+            toast.error("Invalid or unsafe download URL");
+          }
           return;
         }
 
         const payload = res?.data?.data ?? res?.data;
         const rawExport = extractRawStudents(res, payload);
-        const filteredExport = recentLogin
+        const filteredRawExport = recentLogin
           ? rawExport.filter((s) => matchesRecentLogin(s, recentLogin))
           : rawExport;
-        const exportRows = recentLogin || rawExport.length
-          ? filteredExport.map((s, idx) => normalizeCandidateRecord(s, idx, 1, filteredExport.length))
+        const baseExportRows = recentLogin || rawExport.length
+          ? filteredRawExport.map((s, idx) => normalizeCandidateRecord(s, idx, 1, filteredRawExport.length))
           : users;
+        const exportRows = baseExportRows.filter((u) => matchesStudentStateFilters(u, filters));
 
         const headers = [
           "S.No", "Name", "Unique ID", "Email", "Mobile No", "Gender", "Passing Year",
@@ -470,6 +483,10 @@ const StudentAccountStatus = () => {
           startDate: fromDate || undefined,
           endDate: toDate || undefined,
         });
+        if (res?.success === false) {
+          toast.error(res?.message || "Failed to export candidates");
+          return;
+        }
         const payload = res?.data?.data ?? res?.data;
         const rawExport = extractRawStudents(res, payload);
         const exportData = rawExport.length

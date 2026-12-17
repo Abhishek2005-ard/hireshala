@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { formatRecruiterId } from "../../../utils/helper/adminMapperUtils";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { getAdminVacancies, getAdminVacanciesSummary } from "../../../services/admin/admin-vacancies";
 import VacancyStatsCards from "./components/VacancyStatsCards";
@@ -370,7 +371,7 @@ export default function TotalVacancies() {
       v.companyName,
       v.companyType,
       v.recruiterName,
-      v.recruiterId,
+      formatRecruiterId(v.recruiterId, { managed: v.category === "Premium Opportunity" }),
       v.profile,
       v.freshersOrExperienced,
       v.minExperience,

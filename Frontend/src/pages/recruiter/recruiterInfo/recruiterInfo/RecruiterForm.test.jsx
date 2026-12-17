@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { recruiterProfileInfo } from "../../../../services/recuriter/recruiter-profile";
 import "@testing-library/jest-dom/vitest";
 
 const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
@@ -49,5 +50,121 @@ describe("RecruiterForm autocomplete hints", () => {
       "autocomplete",
       "off"
     );
+  });
+});
+
+const renderRecruiterForm = async (profileOverrides = {}, props = {}) => {
+  mockGet.mockResolvedValue({
+    data: {
+      data: {
+        firstName: "Asha",
+        lastName: "Rao",
+        personalEmail: "asha@example.com",
+        contactNo: "9876543210",
+        whatsappNo: "9876543210",
+        designation: "HR Manager",
+        workLocation: "Bengaluru",
+        governmentIdType: "Aadhaar Card",
+        idNumber: "234567890124",
+        ...profileOverrides,
+      },
+    },
+  });
+  const onSubmitSuccess = vi.fn();
+  render(<RecruiterForm onSubmitSuccess={onSubmitSuccess} {...props} />);
+  await waitFor(() =>
+    expect(screen.getByLabelText(/first name/i)).toHaveValue("Asha")
+  );
+  return { onSubmitSuccess };
+};
+
+const changeIdAndSubmit = (idType, idNumber, buttonLabel = /save & finish/i) => {
+  fireEvent.change(screen.getByLabelText(/government id type/i), {
+    target: { value: idType },
+  });
+  if (idNumber !== undefined) {
+    fireEvent.change(document.getElementById("idNumber"), {
+      target: { value: idNumber },
+    });
+  }
+  fireEvent.click(screen.getByRole("button", { name: buttonLabel }));
+};
+
+describe("RecruiterForm government ID validation", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("blocks submission for invalid Aadhaar checksum and submits normalized Aadhaar masked in callback", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    const { onSubmitSuccess } = await renderRecruiterForm({}, { isManagedPortal: true });
+
+    changeIdAndSubmit("Aadhaar Card", "234567890125");
+    expect(
+      await screen.findByText("Enter valid Aadhaar number")
+    ).toBeInTheDocument();
+    expect(recruiterProfileInfo).not.toHaveBeenCalled();
+
+    changeIdAndSubmit("Aadhaar Card", "2345 6789 0124");
+    await waitFor(() =>
+      expect(recruiterProfileInfo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          governmentIdType: "Aadhaar Card",
+          idNumber: "234567890124",
+        })
+      )
+    );
+    expect(onSubmitSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({ idNumber: "XXXX XXXX 0124" })
+    );
+  });
+
+  it("auto-uppercases PAN input, allows masked Aadhaar prefill, and shows backend field errors inline", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    recruiterProfileInfo.mockResolvedValueOnce({ success: true });
+    await renderRecruiterForm({ idNumber: "XXXX XXXX 0124" }, { isManagedPortal: true });
+
+    changeIdAndSubmit("Aadhaar Card", undefined);
+    await waitFor(() => expect(recruiterProfileInfo).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /save & finish/i })).toBeEnabled()
+    );
+
+    recruiterProfileInfo.mockResolvedValueOnce({
+      success: false,
+      fieldErrors: [
+        { field: "idProofType", message: "Unsupported ID proof type" },
+        { field: "idNumber", message: "Server rejected ID" },
+      ],
+    });
+    changeIdAndSubmit("PAN Card", "abcde1234f");
+    expect(document.getElementById("idNumber")).toHaveValue("ABCDE1234F");
+    expect(await screen.findByText("Server rejected ID")).toHaveAttribute("role", "alert");
+    expect(screen.getByText("Unsupported ID proof type")).toHaveAttribute("role", "alert");
+    expect(document.getElementById("idNumber")).toHaveAttribute("aria-invalid", "true");
+    expect(alertSpy).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+});
+
+describe("RecruiterForm workLocation validation", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("rejects numeric-only values in Work Location", async () => {
+    mockGet.mockResolvedValue({ data: { data: {} } });
+
+    render(<RecruiterForm isManagedPortal />);
+
+    const workLocationInput = screen.getByLabelText(/work location/i);
+    fireEvent.change(workLocationInput, { target: { value: "123456" } });
+    fireEvent.blur(workLocationInput);
+
+    expect(
+      await screen.findByText(/work location must contain valid alphabetic characters/i)
+    ).toBeInTheDocument();
   });
 });

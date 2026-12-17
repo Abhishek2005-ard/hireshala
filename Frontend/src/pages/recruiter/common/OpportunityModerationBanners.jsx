@@ -25,11 +25,18 @@ const OpportunityModerationBanners = ({ items = [], basePath = "/recruiter" }) =
     });
   };
 
+  const isRecruiterSelfDeleted = (item) =>
+    String(item?.deletedByRole || item?.deletedBy || item?.rawJob?.deletedByRole || "")
+      .trim()
+      .toUpperCase() === "RECRUITER";
+
   return (
     <>
       <DeletedOpportunitiesBanner
         deletedItems={items.filter(
-          (item) => item.status === "Deleted by Admin" || item.rawStatus === "DELETED"
+          (item) =>
+            !isRecruiterSelfDeleted(item) &&
+            (item.status === "Deleted by Admin" || item.rawStatus === "DELETED")
         )}
         onViewItem={handleViewBannerItem}
       />

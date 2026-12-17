@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { tokenStorage } from "../utils/helper/tokenStorage";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -122,20 +123,26 @@ const renderAndSubmitConsultationForm = (selectedPlan = ONE_MONTH_PLAN) => {
     </MemoryRouter>
   );
 
-  fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
+  fireEvent.change(screen.getByLabelText(/full name/i), {
     target: { name: "fullName", value: "Asha Rao" },
   });
-  fireEvent.change(screen.getByPlaceholderText("9876543210"), {
+  fireEvent.change(screen.getByLabelText(/mobile number/i), {
     target: { name: "mobile", value: "9876543210" },
   });
-  fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
+  fireEvent.change(screen.getByLabelText(/email address/i), {
     target: { name: "email", value: "asha@example.com" },
   });
-  fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
+  fireEvent.change(screen.getByLabelText(/tell us about your goals/i), {
     target: { name: "goals", value: "Need structured guidance for placements." },
   });
 
   fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+};
+
+const createValidTestJwt = () => {
+  const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payload = btoa(JSON.stringify({ sub: "student-1", exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `${header}.${payload}.sig`;
 };
 
 describe("Student Profile Completion Gate Before Purchase", () => {
@@ -143,7 +150,8 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     cleanup();
     vi.clearAllMocks();
     localStorage.clear();
-    localStorage.setItem("token", "test.jwt.token");
+    tokenStorage.removeToken();
+    tokenStorage.setToken(createValidTestJwt());
     mocks.loadRazorpay.mockResolvedValue(true);
     mocks.shouldUseApprovalBypass.mockReturnValue(false);
     window.Razorpay = vi.fn(function () {
@@ -170,7 +178,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mocks.navigate).toHaveBeenCalledWith("/personal-info");
 
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     expect(onClose).toHaveBeenCalledTimes(2);
 
     fireEvent.keyDown(window, { key: "Escape" });
@@ -206,7 +214,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
       data: { data: { id: "order_1", amount: 34900, currency: "INR", keyId: "rzp_test" } },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
 
     await waitFor(() => expect(mocks.createPaymentOrder).toHaveBeenCalledTimes(1));
@@ -312,7 +320,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     expect(screen.queryByText("approval-modal-open")).not.toBeInTheDocument();
 
     // Alternate handleConfirmPaymentYes handler also enforces profile gate
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     mocks.shouldUseApprovalBypass.mockReturnValueOnce(true);
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
@@ -333,8 +341,9 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     expect(mocks.verifyCareerLaunchpadPayment).not.toHaveBeenCalled();
 
     // Public unauthenticated guest (no token) is not blocked by profile gate
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     localStorage.removeItem("token");
+    tokenStorage.removeToken();
     mocks.createCareerLaunchpadOrder.mockResolvedValueOnce({
       data: { success: true, data: { id: "order_guest", amount: 100000, keyId: "rzp_test" } },
     });
@@ -386,7 +395,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     expect(screen.queryByText("approval-modal-open")).not.toBeInTheDocument();
 
     // Alternate handleConfirmPaymentYes handler also enforces profile gate
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     mocks.shouldUseApprovalBypass.mockReturnValueOnce(true);
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
@@ -434,7 +443,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     expect(mocks.createManagedPaymentOrder).not.toHaveBeenCalled();
     expect(screen.queryByText("approval-modal-open")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
       data: { data: { firstName: "Asha", profileCompleted: true } },
@@ -450,7 +459,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     expect(screen.queryByText("approval-modal-open")).not.toBeInTheDocument();
 
     // Alternate handleApprovePayment handler also enforces profile gate
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     mocks.shouldUseApprovalBypass.mockReturnValueOnce(true);
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
@@ -498,7 +507,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     expect(await screen.findByText(EXPECTED_MSG)).toBeInTheDocument();
     expect(mocks.createPremiumOpportunityOrder).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
     mocks.getCandidateProfile.mockResolvedValueOnce({
       success: true,
       data: { data: { profileCompleted: true } },

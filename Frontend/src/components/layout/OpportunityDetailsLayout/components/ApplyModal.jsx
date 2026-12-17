@@ -4,6 +4,7 @@ import Input from "../../../Common_ui/Input/Input";
 import Button from "../../../Common_ui/Button/Button";
 import { createApplication } from "../../../../services/candidate/applicationServices";
 import { sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValidator";
+import { rememberSubmittedApplicationSnapshot } from "../../../../pages/Candidate/Applications/utils/applicationStatus";
 
 const isMongoId = (id) => Boolean(id && /^[0-9a-fA-F]{24}$/.test(String(id)));
 
@@ -69,6 +70,11 @@ export default function ApplyModal({ isOpen, onClose, title, company, opportunit
           setErrorMessage(res.message || res.error || "Failed to submit application.");
           return;
         }
+        rememberSubmittedApplicationSnapshot(res, {
+          title: title || "",
+          companyName: company || "",
+          opportunityId: String(opportunityId),
+        });
       }
 
       setIsSubmitted(true);

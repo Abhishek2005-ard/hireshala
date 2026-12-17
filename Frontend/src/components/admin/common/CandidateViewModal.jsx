@@ -10,6 +10,7 @@ import {
 } from "../../../services/admin/candidate-management";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
 import { normalizePercentage } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
+import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
 
 const formatInrAmount = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -243,21 +244,26 @@ function getInitials(name) {
 function InfoTile({ label, value, subtext = null, isLink = false, linkHref = "#" }) {
   const isAccountStatus = label === "Account Status";
   const isBlockedStatus = isAccountStatus && String(value || "").toLowerCase().includes("block");
+  const safeLinkHref = isLink ? safeExternalUrl(linkHref) : null;
 
   return (
     <div className="p-3.5 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex flex-col justify-center">
       <span className="text-[11px] font-medium text-slate-400 block mb-1">
         {label}
       </span>
-      {isLink ? (
+      {isLink && safeLinkHref ? (
         <a
-          href={linkHref}
+          href={safeLinkHref}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs font-semibold text-[#0A58D0] hover:underline truncate block"
         >
           {value || "N/A"}
         </a>
+      ) : isLink ? (
+        <span className="text-xs font-semibold text-slate-800 truncate block">
+          {value || "N/A"}
+        </span>
       ) : isAccountStatus ? (
         <div className="inline-flex items-center gap-1.5">
           <span
@@ -432,6 +438,11 @@ function validateSectionForm(sectionForm) {
   if (sectionForm.dob !== undefined && !isValidDobInput(sectionForm.dob)) {
     return "Please enter a valid Date of Birth (e.g. YYYY-MM-DD or DD/MM/YYYY)";
   }
+  if (sectionForm.mobileNo !== undefined && String(sectionForm.mobileNo).trim() !== "") {
+    if (!/^\d{10}$/.test(String(sectionForm.mobileNo).trim())) {
+      return "Mobile number must be exactly 10 digits.";
+    }
+  }
   if (sectionForm.passingYear !== undefined && String(sectionForm.passingYear).trim() !== "") {
     const year = Number(sectionForm.passingYear);
     if (!Number.isInteger(year) || year < 1950 || year > 2100) {
@@ -537,7 +548,7 @@ function SectionEditActions({ onCancel, onSave, saving }) {
   );
 }
 
-function EditableField({ id, label, type = "text", value, onChange, placeholder, options }) {
+function EditableField({ id, label, type = "text", value, onChange, placeholder, options, maxLength, inputMode }) {
   const inputClasses =
     "w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500";
 
@@ -561,6 +572,8 @@ function EditableField({ id, label, type = "text", value, onChange, placeholder,
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          maxLength={maxLength}
+          inputMode={inputMode}
           className={inputClasses}
         />
       )}
@@ -571,20 +584,28 @@ function EditableField({ id, label, type = "text", value, onChange, placeholder,
 function EditableFieldGrid({ sectionKey, fields, sectionForm, setSectionForm, gridClass }) {
   return (
     <div className={gridClass}>
-      {fields.map((field) => (
-        <EditableField
-          key={field.key}
-          id={`${sectionKey}-${field.key}`}
-          label={field.label}
-          type={field.type}
-          value={sectionForm[field.key] ?? field.defaultValue ?? ""}
-          placeholder={field.placeholder}
-          options={field.options}
-          onChange={(e) =>
-            setSectionForm((prev) => ({ ...prev, [field.key]: e.target.value }))
-          }
-        />
-      ))}
+      {fields.map((field) => {
+        const isMobileField = field.key === "mobileNo";
+        return (
+          <EditableField
+            key={field.key}
+            id={`${sectionKey}-${field.key}`}
+            label={field.label}
+            type={field.type}
+            value={sectionForm[field.key] ?? field.defaultValue ?? ""}
+            placeholder={field.placeholder}
+            options={field.options}
+            maxLength={isMobileField ? 10 : undefined}
+            inputMode={isMobileField ? "numeric" : undefined}
+            onChange={(e) => {
+              const nextValue = isMobileField
+                ? e.target.value.replace(/\D/g, "").slice(0, 10)
+                : e.target.value;
+              setSectionForm((prev) => ({ ...prev, [field.key]: nextValue }));
+            }}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -1618,36 +1639,38 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                   </div>
                 </div>
 
-                {/* Top Right Action Buttons: Print | Edit Profile | Block Account */}
-                <div className="flex items-center gap-2.5 flex-wrap self-start">
-                  <button
-                    type="button"
-                    onClick={() => onDelete?.(candidateData)}
-                    className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleEditActiveSection}
-                    disabled={!isCurrentTabEditable || !canEditStudent}
-                    title={getEditButtonTitle(canEditStudent, isCurrentTabEditable, activeTab)}
-                    className="px-4 py-2 bg-[#0A58D0] hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-all active:scale-95 cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <Pencil size={13} />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleBlockClick}
-                    className={`px-4 py-2 border text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5 ${isBlocked
-                      ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-700"
-                      : "bg-white hover:bg-rose-50 border-rose-200 text-rose-600"
-                      }`}
-                  >
-                    {isBlocked ? "Unblock Account" : "Block Account"}
-                  </button>
-                </div>
+                {/* Top Right Action Buttons: Delete | Edit Profile | Block Account */}
+                {canEditStudent && (
+                  <div className="flex items-center gap-2.5 flex-wrap self-start">
+                    <button
+                      type="button"
+                      onClick={() => onDelete?.(candidateData)}
+                      className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleEditActiveSection}
+                      disabled={!isCurrentTabEditable}
+                      title={getEditButtonTitle(canEditStudent, isCurrentTabEditable, activeTab)}
+                      className="px-4 py-2 bg-[#0A58D0] hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-all active:scale-95 cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Pencil size={13} />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBlockClick}
+                      className={`px-4 py-2 border text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5 ${isBlocked
+                        ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-700"
+                        : "bg-white hover:bg-rose-50 border-rose-200 text-rose-600"
+                        }`}
+                    >
+                      {isBlocked ? "Unblock Account" : "Block Account"}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* 4-Column Grid: Contact & Preferences */}

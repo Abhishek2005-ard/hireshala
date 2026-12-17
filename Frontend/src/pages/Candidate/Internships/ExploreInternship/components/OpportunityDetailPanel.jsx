@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   MapPin,
   Calendar,
+  Clock,
   ArrowRight,
   ArrowLeft,
   Share2,
@@ -23,6 +24,7 @@ import {
   Loader2,
 } from "lucide-react";
 import LogoAvatar from "./LogoAvatar";
+import { safeExternalUrl } from "../../../../../utils/security/safeExternalUrl";
 import ShareApplyModal from "../../../../../components/Common_ui/Modal/ShareApplyModal";
 import ConfirmManagedHiringModal from "../../../../../components/Common_ui/Modal/ConfirmManagedHiringModal";
 import PremiumOpportunityBanner from "../../../../../components/cards/OpportunityCard/PremiumOpportunityBanner";
@@ -35,6 +37,7 @@ import {
   isJobOpportunity,
   formatStipendOrSalary,
 } from "../../../../../utils/helper/opportunityFormatter";
+import { formatPostedTime } from "../../../../../utils/helper/formatPostedTime";
 
 const formatWorkModeDisplay = (mode) => {
   if (!mode) return "";
@@ -156,16 +159,6 @@ const cleanLocStr = (val) => {
   return formatted || "";
 };
 
-const safeExternalUrl = (value) => {
-  if (!value) return "";
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
-  } catch {
-    return "";
-  }
-};
-
 const perkNamesMap = {
   letterofrec: "Letter of Recommendation",
   fivedaysaweek: "5 Days a Week",
@@ -192,7 +185,7 @@ const getBenefitsList = (item) => {
   return [];
 };
 
-export default function OpportunityDetailPanel({ item, type = "internship", onBack }) {
+export default function OpportunityDetailPanel({ item, type = "internship", onBack, isEmpty = false }) {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -216,6 +209,32 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   }, []);
 
   if (!item) {
+    if (isEmpty) {
+      return (
+        <div className="h-[calc(100vh-140px)] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="lg:hidden mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0046BD] py-1.5 px-3 rounded-lg bg-blue-50/80 hover:bg-blue-100 transition-colors cursor-pointer border border-blue-100"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to list</span>
+            </button>
+          )}
+          <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+            <Briefcase className="w-6 h-6 text-slate-400" />
+          </div>
+          <h3 className="text-base font-bold text-slate-800 mb-1">
+            No matching opportunities
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-xs leading-relaxed">
+            Try adjusting your filters or search keywords to view {type === "job" ? "job" : "internship"} details.
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="h-[calc(100vh-140px)] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
         <Loader2 className="w-8 h-8 text-[#0046BD] animate-spin mb-3 stroke-[2.2]" />
@@ -290,6 +309,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const openingsDisplay = String(
     item.openings ?? item.numberOfOpenings ?? item.vacancies ?? "Not specified by company"
   );
+  const postedTime = isJob ? formatPostedTime(item.postedAt) : "";
 
   // Parsed sections
   const aboutText = item.about || item.aboutTheRole || item.description || "";
@@ -410,6 +430,13 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                         ? openingsDisplay
                         : Number(openingsDisplay).toLocaleString()}
                     </span>
+                  </span>
+                )}
+
+                {postedTime && (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
+                    <span>{postedTime}</span>
                   </span>
                 )}
               </div>
@@ -605,9 +632,14 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
             <p><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
             <p>
               <span className="font-semibold">Website: </span>
-              {companyWebsite ? (
-                <a href={companyWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline break-all">{companyWebsite}</a>
-              ) : "Not specified by company"}
+              {(() => {
+                const safeWebsite = safeExternalUrl(companyWebsite);
+                return safeWebsite ? (
+                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline break-all">{companyWebsite}</a>
+                ) : (
+                  companyWebsite || "Not specified by company"
+                );
+              })()}
             </p>
           </div>
         </div>

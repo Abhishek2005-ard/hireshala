@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import {
   Menu,
@@ -15,6 +15,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ManagedHiringSidebar from '../../components/layout/Sidebar/ManagedHiringSidebar';
+import {
+  getManagerNotifications,
+  getManagerUnreadNotificationCount,
+  markManagerNotificationAsRead,
+  markAllManagerNotificationsAsRead,
+} from '../../services/admin/managerManagementService';
 import UserAvatar from '../../components/Common_ui/Avatar/UserAvatar';
 import { clearAuthStorage } from '../../utils/helper/storageHelper';
 import { tokenStorage } from '../../utils/helper/tokenStorage';
@@ -22,29 +28,51 @@ import hireshalaLogo from '../../assets/icons/Company/hireshala_logo.svg';
 import bellIcon from '../../assets/icons/bell.svg';
 import profileImg from '../../assets/images/male avatar.svg';
 
-const DEFAULT_NOTIFICATIONS = [
-  {
-    id: 1,
-    title: 'New Job Opportunity Posted',
-    desc: 'Ananya Sharma (HS-HR-101) posted "Backend Developer Intern".',
-    time: '10m ago',
-    unread: true,
-  },
-  {
-    id: 2,
-    title: 'Interview Target Achieved',
-    desc: 'Rahul Verma (HS-HR-102) completed 38 candidate interviews this period.',
-    time: '1h ago',
-    unread: true,
-  },
-  {
-    id: 3,
-    title: 'Monthly Performance Review Ready',
-    desc: 'Review the latest KPI metrics for your assigned HR recruiters.',
-    time: '2h ago',
-    unread: false,
-  },
-];
+const formatNotificationTime = (timestamp) => {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (diffSeconds < 60) return 'Just now';
+  if (diffSeconds < 3600) return `${Math.floor(diffSeconds / 60)}m ago`;
+  if (diffSeconds < 86400) return `${Math.floor(diffSeconds / 3600)}h ago`;
+  if (diffSeconds < 604800) return `${Math.floor(diffSeconds / 86400)}d ago`;
+
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+
+const mapNotificationItem = (raw) => ({
+  id: raw?._id || raw?.id,
+  title: raw?.title || 'Notification',
+  desc: raw?.message || raw?.desc || '',
+  time: formatNotificationTime(raw?.createdAt),
+  unread: typeof raw?.isRead === 'boolean' ? !raw.isRead : Boolean(raw?.unread),
+  type: raw?.type || '',
+  metadata: raw?.metadata && typeof raw.metadata === 'object' ? raw.metadata : {},
+});
+
+const extractValidNotifications = (listData) => {
+  const rawItems = Array.isArray(listData?.notifications) ? listData.notifications : [];
+  return rawItems.map(mapNotificationItem).filter((item) => Boolean(item.id));
+};
+
+const resolveNotificationTargetPath = (item) => {
+  const metadata = item?.metadata || {};
+  const opportunityId =
+    metadata.opportunityId || metadata.jobId || metadata.internshipId;
+  if (!opportunityId) {
+    return null;
+  }
+
+  const normalizedType = String(metadata.opportunityType || '').toUpperCase();
+  const isInternship =
+    normalizedType === 'INTERNSHIP' ||
+    (!normalizedType && Boolean(metadata.internshipId));
+  const segment = isInternship ? 'internship' : 'job';
+
+  return `/premium-job-manager/opportunities/${segment}/${encodeURIComponent(String(opportunityId))}`;
+};
 
 const getStoredManager = () => {
   try {
@@ -67,7 +95,9 @@ export default function ManagedHiringPortalLayout() {
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('dashboard-overview');
-  const [notifications, setNotifications] = useState(DEFAULT_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
 
   const mainRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -81,7 +111,44 @@ export default function ManagedHiringPortalLayout() {
   const managerEmail = storedUser?.email || '';
   const managerId = storedUser?.managerID || storedUser?.id || '';
 
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const loadNotifications = useCallback(async () => {
+    setIsLoadingNotifications(true);
+    try {
+      const [listData, latestUnreadCount] = await Promise.all([
+        getManagerNotifications({ page: 1, limit: 20 }),
+        getManagerUnreadNotificationCount(),
+      ]);
+      setNotifications(extractValidNotifications(listData));
+      if (Number.isFinite(latestUnreadCount)) {
+        setUnreadCount(Math.max(0, latestUnreadCount));
+      }
+    } catch {
+      // Errors are logged by service helpers; keep existing UI state intact
+    } finally {
+      setIsLoadingNotifications(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      getManagerNotifications({ page: 1, limit: 20 }),
+      getManagerUnreadNotificationCount(),
+    ])
+      .then(([listData, latestUnreadCount]) => {
+        if (!active) return;
+        setNotifications(extractValidNotifications(listData));
+        if (Number.isFinite(latestUnreadCount)) {
+          setUnreadCount(Math.max(0, latestUnreadCount));
+        }
+      })
+      .catch(() => {
+        // Errors are logged by service helpers; keep existing UI state intact
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Close profile dropdown on outside click
   useEffect(() => {
@@ -155,9 +222,44 @@ export default function ManagedHiringPortalLayout() {
     }
   };
 
-  const handleMarkAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-    toast.success('All notifications marked as read');
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllManagerNotificationsAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+      setUnreadCount(0);
+      toast.success('All notifications marked as read');
+    } catch {
+      toast.error('Unable to mark all notifications as read.');
+    }
+  };
+
+  const handleNotificationClick = async (item) => {
+    if (item.unread && item.id) {
+      try {
+        await markManagerNotificationAsRead(item.id);
+        setNotifications((prev) =>
+          prev.map((notification) =>
+            notification.id === item.id
+              ? { ...notification, unread: false }
+              : notification
+          )
+        );
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      } catch {
+        toast.error('Unable to update notification status.');
+      }
+    }
+
+    const target = resolveNotificationTargetPath(item);
+    if (!target) {
+      if (item.type === 'OPPORTUNITY_POSTED') {
+        toast.error('Job page link is unavailable.');
+      }
+      return;
+    }
+
+    setIsNotificationOpen(false);
+    navigate(target);
   };
 
   const handleSignOutConfirm = () => {
@@ -200,7 +302,10 @@ export default function ManagedHiringPortalLayout() {
           {/* Notification Bell with Badge */}
           <button
             type="button"
-            onClick={() => setIsNotificationOpen(true)}
+            onClick={() => {
+              setIsNotificationOpen(true);
+              void loadNotifications();
+            }}
             aria-label="View notifications"
             className="relative transition-all duration-200 cursor-pointer flex items-center justify-center rounded-full hover:bg-white/10 p-2 active:scale-[0.98]"
           >
@@ -441,22 +546,34 @@ export default function ManagedHiringPortalLayout() {
 
             {/* Content List */}
             <div className="p-4 flex-1 overflow-y-auto space-y-3">
-              {notifications.map((item) => (
-                <div
-                  key={item.id}
-                  className={`p-3 rounded-xl border transition-colors ${
-                    item.unread
-                      ? 'bg-blue-50/40 border-blue-200/70'
-                      : 'bg-white border-slate-100'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-slate-900">{item.title}</p>
-                    <span className="text-[10px] text-slate-400">{item.time}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mt-1 leading-normal">{item.desc}</p>
-                </div>
-              ))}
+              {isLoadingNotifications && notifications.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-8">
+                  Loading notifications...
+                </p>
+              ) : notifications.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-8">
+                  No notifications yet.
+                </p>
+              ) : (
+                notifications.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNotificationClick(item)}
+                    className={`w-full text-left cursor-pointer p-3 rounded-xl border transition-colors ${
+                      item.unread
+                        ? 'bg-blue-50/40 border-blue-200/70'
+                        : 'bg-white border-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-slate-900">{item.title}</p>
+                      <span className="text-[10px] text-slate-400">{item.time}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-1 leading-normal">{item.desc}</p>
+                  </button>
+                ))
+              )}
             </div>
 
             {/* Footer */}
