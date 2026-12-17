@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Check, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import StatusConfirmationModal from './StatusConfirmationModal';
+import { maskAadhaarNumber } from '../../../../utils/helper/governmentIdValidator';
 
 export default function ViewRecruiterModal({
   recruiter,
@@ -74,17 +75,23 @@ export default function ViewRecruiterModal({
   ];
 
   // 2. Identity Verification (Matching Image 2)
+  const govIdType =
+    recruiter.governmentIdType ||
+    recruiter.idProofType ||
+    'Aadhaar Card';
+  const rawIdValue = recruiter.idNumber || '234565433456';
+  const displayIdValue = govIdType.toLowerCase().includes('aadhaar')
+    ? maskAadhaarNumber(rawIdValue)
+    : rawIdValue;
+
   const identityFields = [
     {
       label: 'Government ID Type',
-      value:
-        recruiter.governmentIdType ||
-        recruiter.idProofType ||
-        'Aadhaar Card',
+      value: govIdType,
     },
     {
       label: 'ID Number',
-      value: recruiter.idNumber || '234565433456',
+      value: displayIdValue,
       isMaskable: true,
     },
   ];

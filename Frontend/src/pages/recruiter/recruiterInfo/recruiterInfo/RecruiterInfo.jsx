@@ -8,6 +8,7 @@ import {
   getRecruiterBasePath,
   isManagedHiringPortalPath,
 } from "../../../../utils/helper/recruiterBasePath";
+import { maskAadhaarNumber } from "../../../../utils/helper/governmentIdValidator";
 
 /**
  * RecruiterInfo Page
@@ -23,16 +24,20 @@ const RecruiterInfo = () => {
   const formContainerRef = useRef(null);
 
   const handleSuccess = (data) => {
+    const safeData =
+      data && String(data.governmentIdType || "").toLowerCase().includes("aadhaar")
+        ? { ...data, idNumber: maskAadhaarNumber(data.idNumber) }
+        : data;
     try {
-      sessionStorage.setItem("recruiterFormData", JSON.stringify(data));
+      sessionStorage.setItem("recruiterFormData", JSON.stringify(safeData));
     } catch {
       // ignore storage errors
     }
     if (isManagedPortal) {
-      navigate(`${basePath}/profile`, { state: { recruiterData: data } });
+      navigate(`${basePath}/profile`, { state: { recruiterData: safeData } });
       return;
     }
-    navigate(`${basePath}/company-info`, { state: { recruiterData: data } });
+    navigate(`${basePath}/company-info`, { state: { recruiterData: safeData } });
   };
 
   const handleAsideWheel = (e) => {
