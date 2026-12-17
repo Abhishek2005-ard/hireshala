@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
 import { formatRecruiterId } from "../../../../utils/helper/adminMapperUtils";
-import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
+import { resolvePublicJobUrl } from "../utils/jobUrl";
 
 const VacancyTable = ({
   vacancies = [],
@@ -193,13 +193,7 @@ const VacancyTable = ({
                     </td>
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
                       {(() => {
-                        const fallbackJobUrl =
-                          item.opportunityKind === "INTERNSHIP"
-                            ? `/internships/${item.id}`
-                            : `/jobs/${item.jobId || item.id}`;
-                        const href = item.jobUrl
-                          ? safeExternalUrl(item.jobUrl)
-                          : fallbackJobUrl;
+                        const href = resolvePublicJobUrl(item);
                         return href ? (
                           <a
                             href={href}
