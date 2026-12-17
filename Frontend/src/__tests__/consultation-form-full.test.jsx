@@ -13,6 +13,10 @@ vi.mock("../services/candidate/careerGuidanceApi", () => ({
   verifyPayment: vi.fn(),
 }));
 
+vi.mock("../services/candidate/candidateServices", () => ({
+  getCandidateProfile: vi.fn(),
+}));
+
 vi.mock("../utils/helper/loadRazorpay", () => ({
   loadRazorpay: vi.fn(() => Promise.resolve(true)),
 }));
@@ -23,6 +27,7 @@ import {
   createPaymentOrder,
   verifyPayment,
 } from "../services/candidate/careerGuidanceApi";
+import { getCandidateProfile } from "../services/candidate/candidateServices";
 import { loadRazorpay } from "../utils/helper/loadRazorpay";
 
 const fillValidForm = () => {
@@ -45,6 +50,18 @@ describe("ConsultationForm full coverage", () => {
     cleanup();
     vi.clearAllMocks();
     window.Razorpay = undefined;
+    getCandidateProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          firstName: "John",
+          lastName: "Doe",
+          email: "john@example.com",
+          personal: { contactNumber: "9876543210" },
+          profileCompleted: true,
+        },
+      },
+    });
     HTMLDialogElement.prototype.showModal = vi.fn(function () {
       this.setAttribute("open", "");
     });
@@ -132,17 +149,57 @@ describe("ConsultationForm full coverage", () => {
     expect(onSuccess).toHaveBeenCalled();
   });
 
-  it("rejects invalid email and mobile input", () => {
+  it("accepts any digits in mobile input and shows validation error on submit", () => {
     render(<ConsultationForm />);
     const phoneInput = screen.getByPlaceholderText("9876543210");
     fireEvent.change(phoneInput, { target: { name: "mobile", value: "123" } });
-    expect(phoneInput.value).toBe("");
+    expect(phoneInput.value).toBe("123");
 
     fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
       target: { name: "email", value: "invalid-email" },
     });
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
     expect(screen.getByText(/valid email address/i)).toBeInTheDocument();
+  });
+
+  it("pre-fills full name, mobile, and email from candidate profile", async () => {
+    render(<ConsultationForm />);
+
+    // Allow async profile fetch to complete
+    await waitFor(() => expect(getCandidateProfile).toHaveBeenCalled());
+
+    expect(screen.getByPlaceholderText("Enter your full name")).toHaveValue(
+      "John Doe"
+    );
+    expect(screen.getByPlaceholderText("Enter your mobile number")).toHaveValue(
+      "9876543210"
+    );
+    expect(
+      screen.getByPlaceholderText("Enter your email address")
+    ).toHaveValue("john@example.com");
+  });
+
+  it("does not overwrite user-typed values when profile loads", async () => {
+    render(<ConsultationForm />);
+
+    // User types before profile resolves
+    const nameInput = screen.getByPlaceholderText("Enter your full name");
+    fireEvent.change(nameInput, {
+      target: { name: "fullName", value: "Custom Name" },
+    });
+
+    // Allow async profile fetch to complete
+    await waitFor(() => expect(getCandidateProfile).toHaveBeenCalled());
+
+    expect(nameInput).toHaveValue("Custom Name");
+  });
+
+  it("shows mobile validation error for too-short number", () => {
+    render(<ConsultationForm />);
+    const phoneInput = screen.getByPlaceholderText("9876543210");
+    fireEvent.change(phoneInput, { target: { name: "mobile", value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    expect(screen.getByText(/mobile number/i)).toBeInTheDocument();
   });
 
   it("requires a selected plan before starting payment", async () => {
