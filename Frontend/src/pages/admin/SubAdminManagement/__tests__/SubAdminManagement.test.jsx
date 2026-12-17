@@ -106,9 +106,11 @@ describe("CreateSubAdminModal validation & fields", () => {
       target: { value: "Password@123" },
     });
 
-    // Pick a date via ExpiryDatePicker
+    // Pick today's date via ExpiryDatePicker
     fireEvent.click(screen.getByText("dd/mm/yyyy"));
-    fireEvent.click(screen.getByRole("button", { name: "15" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: String(new Date().getDate()) })
+    );
 
     // Tick Dashboard permission
     fireEvent.click(screen.getByLabelText(/Dashboard/i));
@@ -303,7 +305,9 @@ describe("useSubAdmins clamping & saveSubAdmin error handling", () => {
       target: { value: "Password@123" },
     });
     fireEvent.click(screen.getByText("dd/mm/yyyy"));
-    fireEvent.click(screen.getByRole("button", { name: "15" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: String(new Date().getDate()) })
+    );
     fireEvent.click(screen.getByLabelText(/Dashboard/i));
 
     await act(async () => {
@@ -312,5 +316,154 @@ describe("useSubAdmins clamping & saveSubAdmin error handling", () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0][0].canExportCsv).toBe(true);
+  });
+
+  it("accepts today's date and future dates in ExpiryDatePicker and rejects past dates", async () => {
+    const pad = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const futureMonth = new Date(now.getFullYear(), now.getMonth() + 1, 15);
+    const futureIso = `${futureMonth.getFullYear()}-${pad(futureMonth.getMonth() + 1)}-15`;
+
+    const onSave = vi.fn().mockResolvedValue(true);
+    const { container } = render(
+      <CreateSubAdminModal
+        isOpen
+        mode="create"
+        roles={[{ id: "r1", name: "Manager" }]}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
+      target: { value: "Rohan Sharma" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
+      target: { value: "rohan@example.com" },
+    });
+    fireEvent.change(screen.getAllByRole("combobox")[0], {
+      target: { value: "r1" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.click(screen.getByLabelText(/Dashboard/i));
+
+    // Open calendar: previous month's dates must be disabled and not selectable
+    fireEvent.click(screen.getByText("dd/mm/yyyy"));
+    const calendarPopup = container.querySelector(".w-\\[280px\\]");
+    const navButtons = calendarPopup.querySelectorAll("button");
+    const prevMonthBtn = navButtons[0];
+    const nextMonthBtn = navButtons[1];
+
+    fireEvent.click(prevMonthBtn);
+    const pastDayBtn = screen.getByRole("button", { name: "15" });
+    expect(pastDayBtn).toBeDisabled();
+    fireEvent.click(pastDayBtn);
+    expect(screen.getByText("dd/mm/yyyy")).toBeInTheDocument();
+
+    // Return to current month and select today's date
+    fireEvent.click(nextMonthBtn);
+    const todayBtn = screen.getByRole("button", { name: String(now.getDate()) });
+    expect(todayBtn).toBeEnabled();
+    fireEvent.click(todayBtn);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].expiryDate).toBe(todayIso);
+
+    // Selecting a future date in the next month also works
+    fireEvent.click(screen.getByRole("button", { name: /\d{2}\/\d{2}\/\d{4}/ }));
+    const popupAgain = container.querySelector(".w-\\[280px\\]");
+    fireEvent.click(popupAgain.querySelectorAll("button")[1]);
+    fireEvent.click(screen.getByRole("button", { name: "15" }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
+    });
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave.mock.calls[1][0].expiryDate).toBe(futureIso);
+  });
+
+  it("displays validation error and prevents submission when a past or invalid expiry date is present on create", async () => {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayIso = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+
+    const onSave = vi.fn().mockResolvedValue(true);
+    const { rerender } = render(
+      <CreateSubAdminModal
+        key="past"
+        isOpen
+        mode="create"
+        initialData={{ date: yesterdayIso }}
+        roles={[{ id: "r1", name: "Manager" }]}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
+      target: { value: "Rohan Sharma" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
+      target: { value: "rohan@example.com" },
+    });
+    fireEvent.change(screen.getAllByRole("combobox")[0], {
+      target: { value: "r1" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.click(screen.getByLabelText(/Dashboard/i));
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
+    expect(
+      screen.getByText("Expiry date cannot be earlier than the current date.")
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    rerender(
+      <CreateSubAdminModal
+        key="invalid"
+        isOpen
+        mode="create"
+        initialData={{ date: "2026-02-30" }}
+        roles={[{ id: "r1", name: "Manager" }]}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
+      target: { value: "Rohan Sharma" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
+      target: { value: "rohan@example.com" },
+    });
+    fireEvent.change(screen.getAllByRole("combobox")[0], {
+      target: { value: "r1" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.click(screen.getByLabelText(/Dashboard/i));
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
+    expect(screen.getByText("Invalid expiry date.")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
