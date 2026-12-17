@@ -325,6 +325,19 @@ async function validateJobStatusUpdate(
   const currentStatus = job.status;
   if (
     newStatus === JOB_STATUS.UNDER_REVIEW &&
+    !job.isPaid &&
+    (currentStatus === JOB_STATUS.PENDING_PAYMENT ||
+      isPremiumPlanValue(updateData.postingPlan ?? job.postingPlan) ||
+      isPremiumPlanValue(updateData.plan ?? job.plan))
+  ) {
+    throw new ApiError(
+      403,
+      "Pending payment or unpaid premium jobs cannot transition to under review without verified payment.",
+    );
+  }
+
+  if (
+    newStatus === JOB_STATUS.UNDER_REVIEW &&
     !isExpiredForRecruiter &&
     !RECRUITER_EDITABLE_JOB_STATUSES.includes(currentStatus)
   ) {
@@ -354,8 +367,9 @@ async function validateJobStatusUpdate(
   }
 }
 
-export const updateJobService = async (jobId, updateData, user) => {
+export const updateJobService = async (jobId, rawUpdateData, user) => {
   try {
+    const updateData = pickAllowedJobFields(rawUpdateData);
     const recruiter = await Recruiter.findOne({
       userId: user.id,
     }).select(
