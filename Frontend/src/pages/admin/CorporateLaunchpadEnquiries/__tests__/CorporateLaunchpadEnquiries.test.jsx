@@ -20,6 +20,7 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
         {props.initialData?.map((item) => (
           <div key={item.id} data-testid={`row-${item.id}`}>
             <span data-testid={`sNo-${item.id}`}>{item.sNo}</span>
+            <span data-testid={`studentId-${item.id}`}>{item.studentId}</span>
             <span data-testid={`uniqueId-${item.id}`}>{item.uniqueId}</span>
             <span data-testid={`name-${item.id}`}>{item.name}</span>
             <span data-testid={`email-${item.id}`}>{item.email}</span>
@@ -99,6 +100,7 @@ describe('CorporateLaunchpad Component (Admin Enquiries)', () => {
           mobileNumber: '9123456780',
           topic: 'DEPLOYMENT_COMMITMENT',
           status: 'CLOSED',
+          studentId: 'STU-2026-002',
           question: 'How does deployment work?',
           createdAt: '2026-06-20T14:45:00.000Z',
         },
@@ -171,14 +173,13 @@ describe('CorporateLaunchpad Component (Admin Enquiries)', () => {
         'What is the fee structure?'
       );
 
-      // Record 2 (CLOSED status -> Resolved)
+      // Record 2 (CLOSED status stays distinct)
       expect(screen.getByTestId('sNo-6735a1b2c3d4e5f67890ef01').textContent).toBe('2');
       expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890ef01').textContent).toBe(
         'CLP-90EF01'
       );
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'Resolved'
-      );
+      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890ef01').textContent).toBe('Closed');
+      expect(screen.getByTestId('studentId-6735a1b2c3d4e5f67890ef01').textContent).toBe('STU-2026-002');
       expect(screen.getByTestId('topic-6735a1b2c3d4e5f67890ef01').textContent).toBe(
         'Deployment Commitment'
       );
