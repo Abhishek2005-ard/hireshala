@@ -4,6 +4,7 @@ import Internship, {
   INTERNSHIP_STATUS,
 } from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
+import { sanitizeIdNumberForDisplay } from "../../../recruiter/helper/governmentId.helper.js";
 
 const buildJobVacancyMatch = (now = new Date()) => ({
   status: JOB_STATUS.PUBLISHED,
@@ -227,9 +228,13 @@ const buildRecruiterCompanyFields = (doc, locationText) => {
     [recruiter.firstName, recruiter.lastName].filter(Boolean).join(" ").trim() ||
     recruiter.companyName ||
     "—";
+  const safeIdNumber = sanitizeIdNumberForDisplay(
+    recruiter.governmentIdType || recruiter.idProofType,
+    recruiter.idNumber,
+  );
   const recruiterId =
     recruiter.employeeId ||
-    recruiter.idNumber ||
+    safeIdNumber ||
     recruiter.managedHiringHrId ||
     (recruiter._id ? String(recruiter._id) : "—");
 
@@ -242,7 +247,7 @@ const buildRecruiterCompanyFields = (doc, locationText) => {
     recruiterMobile: recruiter.contactNumber || recruiter.contactNo || "—",
     recruiterWhatsApp: recruiter.whatsappNumber || recruiter.whatsappNo || "—",
     recruiterDesignation: recruiter.designation || "—",
-    employeeId: recruiter.employeeId || recruiter.idNumber || recruiter.managedHiringHrId || "—",
+    employeeId: recruiter.employeeId || safeIdNumber || recruiter.managedHiringHrId || "—",
     recruiterLocation: recruiter.workLocation || recruiter.location || locationText || "—",
     companyEmail: company.officialEmail || recruiter.companyEmail || "—",
     companyContact: company.contactNumber || recruiter.contactNo || "—",
