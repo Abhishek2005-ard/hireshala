@@ -34,9 +34,6 @@
    * POST /api/v1/recruiter/signup
    */
   export const signupRecruiter = asyncHandler(async (req, res) => {
-    console.log("Controller Hit");
-      console.log(req.body);
-
     const recruiter = await registerRecruiter(req.body);
 
     return res.status(201).json(
