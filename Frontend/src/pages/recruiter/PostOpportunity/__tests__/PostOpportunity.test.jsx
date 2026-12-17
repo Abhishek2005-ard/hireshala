@@ -222,30 +222,24 @@ describe("PostOpportunity (recruiter listings)", () => {
     it("maps all 8 dropdown filters to the right backend API queries", async () => {
       await renderPage();
 
-      await act(async () => { tableProps.onStatusChange("Active"); });
-      await waitFor(() =>
-        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50, status: "PUBLISHED" })
-      );
+      const statusFilterExpectations = [
+        ["Active", "PUBLISHED"],
+        ["Closed", "CLOSED"],
+        ["Draft", "DRAFT"],
+        ["Deleted", "DELETED_BY_RECRUITER"],
+        ["Deleted by Admin", "DELETED_BY_ADMIN"],
+      ];
 
-      await act(async () => { tableProps.onStatusChange("Closed"); });
-      await waitFor(() =>
-        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50, status: "CLOSED" })
-      );
-
-      await act(async () => { tableProps.onStatusChange("Draft"); });
-      await waitFor(() =>
-        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50, status: "DRAFT" })
-      );
-
-      await act(async () => { tableProps.onStatusChange("Deleted"); });
-      await waitFor(() =>
-        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50, status: "DELETED_BY_RECRUITER" })
-      );
-
-      await act(async () => { tableProps.onStatusChange("Deleted by Admin"); });
-      await waitFor(() =>
-        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50, status: "DELETED_BY_ADMIN" })
-      );
+      for (const [filterLabel, expectedStatus] of statusFilterExpectations) {
+        await act(async () => { tableProps.onStatusChange(filterLabel); });
+        await waitFor(() =>
+          expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({
+            page: 1,
+            limit: 50,
+            status: expectedStatus,
+          })
+        );
+      }
 
       const intCallsBeforeJobs = getRecruiterPostedInternships.mock.calls.length;
       await act(async () => { tableProps.onStatusChange("Jobs"); });
