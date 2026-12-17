@@ -275,9 +275,17 @@ const mapOpportunityToVacancy = (doc, isInternship, applicationCountMap) => {
     ? applicationCountMap.get(id)
     : Number(doc.applicationCount) || 0;
   const relFields = buildRecruiterCompanyFields(doc, location);
+  const publicIdentifier = doc.slug || id;
+  const publicJobPath = isPremium
+    ? `/premium-opportunities/${isInternship ? "internship" : "job"}/${publicIdentifier}`
+    : isInternship
+      ? `/internships/${publicIdentifier}`
+      : `/jobs/${publicIdentifier}`;
 
   return {
     id,
+    slug: doc.slug || undefined,
+    isManaged: isPremium,
     opportunityKind: isInternship ? "INTERNSHIP" : "JOB",
     jobId: isInternship
       ? doc.internshipId || `INT-${id.slice(-6).toUpperCase()}`
@@ -293,7 +301,7 @@ const mapOpportunityToVacancy = (doc, isInternship, applicationCountMap) => {
     closingDate: closingTimestamp ? formatDisplayDate(closingTimestamp) : "Open",
     location,
     workMode: formatWorkMode(doc.workMode),
-    jobUrl: relFields.companyWebsite,
+    jobUrl: publicJobPath,
     description: doc.aboutTheRole || doc.aboutRole || "—",
     qualification: isInternship
       ? firstNonEmptyText(doc.preferredQualification, doc.eligibility, doc.requirements)
