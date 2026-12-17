@@ -128,6 +128,7 @@ export default function CorporateLaunchpad() {
       <CorporateHelpModal
         isOpen={helpOpen}
         onClose={handleCloseHelp}
+        programData={corporateLaunchpad}
       />
 
       {/* Disabled Notification Modal */}
