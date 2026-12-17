@@ -127,6 +127,55 @@ export const objectIdSchema = z.string().refine((value) => mongoose.Types.Object
   message: "Invalid ObjectId",
 });
 
+export const strictQueryString = (fieldName, max = 100) =>
+  z.preprocess(
+    emptyStringToUndefined,
+    z
+      .string({ invalid_type_error: `${fieldName} must be a string` })
+      .trim()
+      .max(max, `${fieldName} cannot exceed ${max} characters`)
+      .optional()
+  );
+
+export const strictIntQuery = (
+  fieldName,
+  { defaultValue, min = 1, max = 100 } = {}
+) => {
+  const numericUnion = z.union([
+    z
+      .number({ invalid_type_error: `${fieldName} must be an integer` })
+      .int(`${fieldName} must be an integer`)
+      .min(min, `${fieldName} must be at least ${min}`)
+      .max(max, `${fieldName} cannot exceed ${max}`),
+    z
+      .string()
+      .trim()
+      .regex(/^\d+$/, `${fieldName} must be a positive integer`)
+      .transform(Number)
+      .refine((n) => n >= min && n <= max, {
+        message: `${fieldName} must be between ${min} and ${max}`,
+      }),
+  ]);
+
+  if (defaultValue !== undefined) {
+    return z.preprocess(emptyStringToUndefined, numericUnion.optional().default(defaultValue));
+  }
+  return z.preprocess(emptyStringToUndefined, numericUnion.optional());
+};
+
+export const scalarDateQuery = (fieldName, max = 40) =>
+  z.preprocess(
+    emptyStringToUndefined,
+    z
+      .string({ invalid_type_error: `${fieldName} must be a string` })
+      .trim()
+      .max(max, `${fieldName} cannot exceed ${max} characters`)
+      .refine((val) => !Number.isNaN(Date.parse(val)), {
+        message: `${fieldName} must be a valid date`,
+      })
+      .optional()
+  );
+
 export const parseRequestPart = (schema, key) => (req, res, next) => {
   const result = schema.safeParse(req[key]);
 

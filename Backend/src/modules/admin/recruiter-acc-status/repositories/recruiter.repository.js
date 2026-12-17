@@ -3,6 +3,7 @@ import User from "../../../auth/models/user.model.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
 import { findDeletedRecruiterIds } from "../../recruiter-management/repositories/recruiter-access.repository.js";
 import { KNOWN_MANAGED_HIRING_EMAILS } from "../../../recruiter/services/managedHiringLimits.service.js";
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 
 // Managed hiring HRs are listed under Premium Jobs Controls, not Recruiter Accounts.
 // Mirrors isManagedHiringRecruiter(): the DB flags plus the legacy emails.
@@ -120,23 +121,24 @@ export const findRecruiters = async ({
   };
 
   // Search recruiter name or company name
-  if (search) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     query.$or = [
       {
         firstName: {
-          $regex: search,
+          $regex: escapedSearch,
           $options: "i",
         },
       },
       {
         lastName: {
-          $regex: search,
+          $regex: escapedSearch,
           $options: "i",
         },
       },
       {
         companyName: {
-          $regex: search,
+          $regex: escapedSearch,
           $options: "i",
         },
       },

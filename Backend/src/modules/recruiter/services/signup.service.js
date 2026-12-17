@@ -6,6 +6,7 @@ import {
 } from "../repositories/recruiter.repository.js";
 
 import ApiError from "../../../utils/apiError.util.js";
+import { escapeRegExp } from "../../../utils/regex.util.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { getOtp, deleteOtp } from "../../../utils/otpRedis.util.js";
@@ -133,7 +134,7 @@ export const registerRecruiter = async(data)=>{
 
         const unlistedTrimmed = companyName.trim();
         const norm = normalizeCompanyName(unlistedTrimmed);
-        const escaped = (norm || unlistedTrimmed).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const escaped = escapeRegExp(String(norm || unlistedTrimmed).slice(0, 200));
         const nameRegex = new RegExp(`^${escaped}$`, "i");
 
         let existingComp = await Company.findOne({

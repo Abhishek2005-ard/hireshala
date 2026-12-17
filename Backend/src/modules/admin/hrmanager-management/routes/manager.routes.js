@@ -11,6 +11,9 @@ import {
   validateAssignHr,
   validateUnassignHr,
   validateSetTarget,
+  validateManagersQuery,
+  validateManagerPortalQuery,
+  validateTargetHistoryQuery,
 } from "../validations/manager.validation.js";
 
 import {
@@ -73,11 +76,11 @@ router.put("/unassign-hr", adminMiddleware, validateUnassignHr, unassignHr);
 router.post("/unassign-hr", adminMiddleware, validateUnassignHr, unassignHr);
 
 // HR Manager Portal Dashboard
-router.get("/portal-dashboard", allowAdminOrManager, getManagerPortalDashboard);
+router.get("/portal-dashboard", allowAdminOrManager, validateManagerPortalQuery, getManagerPortalDashboard);
 
 // Target Setting & Audit History
 router.post("/targets", allowAdminOrManager, validateSetTarget, setHrTarget);
-router.get("/targets/history", allowAdminOrManager, getTargetHistory);
+router.get("/targets/history", allowAdminOrManager, validateTargetHistoryQuery, getTargetHistory);
 
 // HR Posted Opportunities
 router.get("/hr-accounts/:hrId/jobs", allowAdminOrManager, getHrJobPosts);
@@ -88,9 +91,9 @@ router.get(
 );
 
 // Manager CRUD
-router.get("/", adminMiddleware, getAllManagers);
+router.get("/", adminMiddleware, validateManagersQuery, getAllManagers);
 router.post("/", adminMiddleware, validateCreateManager, createManager);
-router.get("/:id/portal-dashboard", allowAdminOrManager, getManagerPortalDashboard);
+router.get("/:id/portal-dashboard", allowAdminOrManager, validateManagerPortalQuery, getManagerPortalDashboard);
 router.get("/:id", adminMiddleware, getManagerById);
 router.put("/:id", adminMiddleware, validateUpdateManager, updateManager);
 router.patch("/:id/status", adminMiddleware, toggleManagerStatus);

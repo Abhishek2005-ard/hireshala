@@ -6,6 +6,7 @@ import { generateApplicationCode } from "../utils/applicationCode.util.js";
 import Candidate from "../../candidate/models/candidate.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import ApiError from "../../../utils/apiError.util.js";
+import { escapeSearchTerm } from "../../../utils/regex.util.js";
 
 /**
  * Determine whether a Job or Internship document is a HireShala-managed
@@ -373,7 +374,7 @@ const getRecruiterApplications = async ({
   jobId,
 }) => {
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
-  const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapeRegex = (value) => escapeSearchTerm(value);
 
   const ownership = [];
 

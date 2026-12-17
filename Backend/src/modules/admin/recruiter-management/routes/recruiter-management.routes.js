@@ -35,6 +35,11 @@ import {
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
 import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
+import { validateExportRecruitersQuery } from "../../recruiter-acc-status/validations/recruiter.validation.js";
+import {
+  validateManagedHrAccountsQuery,
+  validateRecruiterPlansQuery,
+} from "../validations/recruiter-management.validation.js";
 
 const router = express.Router();
 
@@ -49,7 +54,7 @@ router.use(authMiddleware, adminMiddleware);
 // they must never be reachable anonymously. adminMiddleware also lets
 // sub-admins holding recruiter-account-management through.
 
-router.get("/managed-hr/accounts", getManagedHrAccountsController);
+router.get("/managed-hr/accounts", validateManagedHrAccountsQuery, getManagedHrAccountsController);
 router.get("/managed-hr/activity", getManagedHrActivityController);
 router.get("/managed-hr/overview", getManagedHrOverviewController);
 router.get("/managed-hr/accounts/:recruiterId", getManagedHrAccountByIdController);
@@ -76,7 +81,7 @@ router.post("/managed-hr/accounts/:recruiterId/reset-password", resetManagedHrPa
    RECRUITER PLAN MANAGEMENT ENDPOINTS
    ========================================================================= */
 
-router.get("/plans", getRecruiterPlansController);
+router.get("/plans", validateRecruiterPlansQuery, getRecruiterPlansController);
 router.get("/plans/:recruiterId", getRecruiterPlanDetailsController);
 router.patch(
   "/plans/:recruiterId",
@@ -218,6 +223,7 @@ router.get(
 router.get(
   "/export",
   requireExportCsvPermission,
+  validateExportRecruitersQuery,
   exportRecruitersController
 );
 

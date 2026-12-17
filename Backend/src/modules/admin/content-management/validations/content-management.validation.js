@@ -1,6 +1,7 @@
 
 import { z } from "zod";
 import { MAX_PLAN_SESSIONS, normalizePlanSessions } from "../../../career-guidance/career-guidance-plans.util.js";
+import { PRICING_KEYS } from "../models/pricing-model.model.js";
 import { PORTALS, BANNER_TYPES, BANNER_STATUS } from "../models/banner.model.js";
 import {
   COMMUNICATION_TYPES,
@@ -190,7 +191,7 @@ const pricingParamsSchema = z.object({
   pricingId: objectIdSchema,
 });
 
-const updatePricingSchema = z.object({
+const pricingEditableFields = {
   name: optionalText("Program name", 150),
 
   description: optionalText("Description", 1000),
@@ -244,7 +245,7 @@ const updatePricingSchema = z.object({
 
   visibilityDuration: z.number().int("Visibility duration must be an integer").min(0).optional(),
 
-  applicationCapacity: z.string().trim().optional(),
+  applicationCapacity: z.string().trim().max(100, "Application capacity cannot exceed 100 characters").optional(),
 
   plans: z
     .record(z.any())
@@ -285,15 +286,39 @@ const updatePricingSchema = z.object({
           .max(1000, "Profile description cannot exceed 1000 characters")
           .optional()
           .default(""),
+        candidateType: z.enum(["FRESHER", "EXPERIENCED", "BOTH"]).optional(),
+        isActive: z.boolean().optional(),
       })
     )
     .max(30, "Maximum 30 profiles are allowed")
     .optional(),
-});
+};
+
+const createPricingSchema = z
+  .object({
+    ...pricingEditableFields,
+    key: z.preprocess(
+      normalizeEnum,
+      z.enum(Object.values(PRICING_KEYS), {
+        error: "Valid pricing model key is required",
+      })
+    ),
+    name: requiredText("Pricing model name", 150),
+    description: requiredText("Pricing model description", 1000),
+    price: z.number().min(0, "Price cannot be negative").nullable().optional(),
+  })
+  .strict();
+
+const updatePricingSchema = z.object(pricingEditableFields);
 
 export const validatePricingParams = parseRequestPart(
   pricingParamsSchema,
   "params"
+);
+
+export const validateCreatePricing = parseRequestPart(
+  createPricingSchema,
+  "body"
 );
 
 export const validateUpdatePricing = parseRequestPart(
