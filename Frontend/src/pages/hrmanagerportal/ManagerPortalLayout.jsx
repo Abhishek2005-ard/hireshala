@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Outlet, Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import SuspenseOutlet from '../../components/Common_ui/SuspenseOutlet';
 import {
   Menu,
   ChevronDown,
@@ -478,7 +479,7 @@ export default function ManagedHiringPortalLayout() {
           className="flex-1 w-full h-full p-4 sm:p-6 lg:p-7 overflow-y-auto overflow-x-hidden"
         >
           <div className="max-w-[1400px] w-full mx-auto">
-            <Outlet />
+            <SuspenseOutlet className="flex min-h-[350px] w-full items-center justify-center" />
           </div>
         </main>
       </div>

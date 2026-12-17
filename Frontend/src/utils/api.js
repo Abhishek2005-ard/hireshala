@@ -7,6 +7,7 @@ import { resolveApiBaseUrl } from "./apiBaseUrl";
 const API = axios.create({
   baseURL: resolveApiBaseUrl(),
   withCredentials: true,
+  timeout: 15000,
 });
 
 API.interceptors.request.use(

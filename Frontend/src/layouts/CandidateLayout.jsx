@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import PostLoginHeader from "../pages/Candidate/Dashboard/component/PostLoginHeader";
 import PostLoginSidebar from "../pages/Candidate/Dashboard/component/PostLoginSidebar";
+import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
 
 const STORAGE_KEY = "Hireshala_student_sidebar_open";
 
@@ -51,7 +52,10 @@ export default function CandidateLayout() {
       <div className="flex-1 flex flex-col min-w-0 w-full min-h-screen relative">
         <PostLoginHeader title={getHeaderTitle()} isOpen={isSidebarOpen} onToggle={toggleSidebar} />
         <main className="flex-1 w-full">
-          <Outlet context={{ isSidebarOpen, setIsSidebarOpen, toggleSidebar }} />
+          <SuspenseOutlet
+            className="flex min-h-[350px] w-full items-center justify-center"
+            context={{ isSidebarOpen, setIsSidebarOpen, toggleSidebar }}
+          />
         </main>
       </div>
     </div>
