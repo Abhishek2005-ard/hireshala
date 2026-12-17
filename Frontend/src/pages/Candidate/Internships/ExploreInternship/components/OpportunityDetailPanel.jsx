@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
 import {
   BadgeCheck,
   MapPin,
@@ -834,7 +835,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               {/<[a-z][^>]*>/i.test(String(item.additionalCompensation)) ? (
                 <div
                   className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: item.additionalCompensation }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalCompensation) }}
                 />
               ) : (
                 <p className="text-xs sm:text-sm text-slate-700">{item.additionalCompensation}</p>
@@ -851,7 +852,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               {/<[a-z][^>]*>/i.test(String(item.additionalEmployeeBenefits)) ? (
                 <div
                   className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: item.additionalEmployeeBenefits }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalEmployeeBenefits) }}
                 />
               ) : (
                 <p className="text-xs sm:text-sm text-slate-700">{item.additionalEmployeeBenefits}</p>
@@ -871,7 +872,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               {/<[a-z][^>]*>/i.test(String(item.additionalInfo)) ? (
                 <div
                   className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: item.additionalInfo }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalInfo) }}
                 />
               ) : (
                 <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line">{item.additionalInfo}</p>
