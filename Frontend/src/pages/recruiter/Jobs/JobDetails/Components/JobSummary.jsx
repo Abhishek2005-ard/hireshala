@@ -1,4 +1,5 @@
 import { formatPrettyDate } from "../../../../../utils/helper/detailsDataHelper";
+import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
 
 const renderFormattedText = (content) => {
   if (!content) return null;
@@ -6,7 +7,7 @@ const renderFormattedText = (content) => {
     return (
       <div
         className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_p]:mb-2 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-        dangerouslySetInnerHTML={{ __html: content }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
       />
     );
   }
@@ -23,7 +24,7 @@ const renderListItem = (item) => {
     return (
       <div
         className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
-        dangerouslySetInnerHTML={{ __html: item }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(item) }}
       />
     );
   }
