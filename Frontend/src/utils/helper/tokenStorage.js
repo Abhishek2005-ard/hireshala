@@ -1,10 +1,12 @@
 import { jwtDecode } from "jwt-decode";
 
 let memoryAccessToken = null;
+let memoryVerifiedUser = null;
 
 if (typeof window !== "undefined") {
   window.addEventListener("hireshala:auth-cleared", () => {
     memoryAccessToken = null;
+    memoryVerifiedUser = null;
   });
 }
 
@@ -152,9 +154,13 @@ const tokenStorage = {
   getPayload: (token) => {
     try {
       const payload = jwtDecode(token);
+      if (!payload || typeof payload !== "object") {
+        return { valid: false, expired: false, payload: null };
+      }
+      const hasExp = typeof payload.exp === "number" && Number.isFinite(payload.exp);
       return {
-        valid: true,
-        expired: Boolean(payload.exp && payload.exp * 1000 < Date.now()),
+        valid: hasExp,
+        expired: !hasExp || payload.exp * 1000 <= Date.now(),
         payload,
       };
     } catch {
@@ -170,8 +176,28 @@ const tokenStorage = {
     return memoryAccessToken;
   },
 
+  setVerifiedUser: (user) => {
+    if (user && typeof user === "object") {
+      memoryVerifiedUser = { ...user };
+    } else {
+      memoryVerifiedUser = null;
+    }
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new Event("hireshala:auth-verified"));
+    }
+  },
+
+  getVerifiedUser: () => {
+    return memoryVerifiedUser;
+  },
+
+  clearVerifiedUser: () => {
+    memoryVerifiedUser = null;
+  },
+
   removeToken: () => {
     memoryAccessToken = null;
+    memoryVerifiedUser = null;
     try {
       localStorage.removeItem("token");
       localStorage.removeItem("accessToken");

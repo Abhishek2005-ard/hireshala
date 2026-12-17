@@ -99,6 +99,25 @@ vi.mock("../hooks/useLogout", () => ({
   }),
 }));
 
+vi.mock("../services/admin/managerManagementService", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getManagerNotifications: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        notifications: [
+          { id: "n1", title: "New application", read: false, createdAt: new Date().toISOString() },
+        ],
+        unreadCount: 1,
+      },
+    }),
+    getManagerUnreadNotificationCount: vi.fn().mockResolvedValue(1),
+    markManagerNotificationAsRead: vi.fn().mockResolvedValue({ success: true }),
+    markAllManagerNotificationsAsRead: vi.fn().mockResolvedValue({ success: true, modifiedCount: 1 }),
+  };
+});
+
 import ManagedHiringSidebar from "../components/layout/Sidebar/ManagedHiringSidebar";
 import ManagerPortalLayout from "../pages/hrmanagerportal/ManagerPortalLayout";
 import AdminHeader from "../components/layout/TopHeader/AdminHeader";
@@ -222,7 +241,9 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
       fireEvent.click(screen.getByRole("button", { name: /view notifications/i }));
       expect(screen.getByText("Notifications")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /mark all as read/i }));
-      expect(mockToastSuccess).toHaveBeenCalledWith("All notifications marked as read");
+      await waitFor(() => {
+        expect(mockToastSuccess).toHaveBeenCalledWith("All notifications marked as read");
+      });
       fireEvent.click(screen.getByRole("button", { name: /^close$/i }));
 
       // Profile dropdown & Sign Out confirmation
@@ -263,12 +284,11 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
 
   describe("AdminHeader", () => {
     it("displays admin identity and menu items", () => {
-      localStorage.setItem("userRole", "admin");
-      // The header shows the name and email of the signed-in user.
-      localStorage.setItem(
-        "user",
-        JSON.stringify({ name: "Shekhar Malhotra", email: "shekharmalhotra21@gmail.com" })
-      );
+      tokenStorage.setVerifiedUser({
+        role: "admin",
+        name: "Shekhar Malhotra",
+        email: "shekharmalhotra21@gmail.com",
+      });
 
       render(
         <MemoryRouter initialEntries={["/admin/dashboard"]}>
@@ -339,7 +359,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
 
     it("redirects manager role to /premium-job-manager after login and handles errors", async () => {
       mockAdminLogin.mockImplementation(async () => {
-        localStorage.setItem("userRole", "manager");
+        tokenStorage.setVerifiedUser({ role: "manager" });
         return { success: true };
       });
 
@@ -404,7 +424,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
         exp: Math.floor(Date.now() / 1000) + 3600,
       });
       tokenStorage.setToken(managerToken);
-      localStorage.setItem("userRole", "manager");
+      tokenStorage.setVerifiedUser({ role: "manager" });
 
       const mgrView = render(
         <MemoryRouter initialEntries={["/premium-job-manager"]}>
@@ -419,6 +439,8 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
       mgrView.unmount();
 
       // Manager attempting strict admin route should redirect to /premium-job-manager
+      tokenStorage.setToken(managerToken);
+      tokenStorage.setVerifiedUser({ role: "manager" });
       render(
         <MemoryRouter initialEntries={["/admin/dashboard"]}>
           <Routes>
@@ -443,7 +465,7 @@ describe("Premium Job Manager portal, sidebar, login, and routing", () => {
           exp: Math.floor(Date.now() / 1000) + 3600,
         });
         tokenStorage.setToken(token);
-        localStorage.setItem("userRole", role);
+        tokenStorage.setVerifiedUser({ role });
 
         return render(
           <MemoryRouter initialEntries={[initialPath]}>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 export default function NotListedCompaniesTable({
   companies = [],
@@ -98,15 +99,24 @@ export default function NotListedCompaniesTable({
 
                   {/* WEBSITE */}
                   <td className="py-2.5 px-3 whitespace-nowrap font-normal">
-                    <a
-                      href={row.website}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 font-normal"
-                    >
-                      {row.website}
-                      <ExternalLink size={11} className="opacity-70" />
-                    </a>
+                    {(() => {
+                      const safeWebsiteUrl = safeExternalUrl(row.website);
+                      return safeWebsiteUrl ? (
+                        <a
+                          href={safeWebsiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 font-normal"
+                        >
+                          {row.website}
+                          <ExternalLink size={11} className="opacity-70" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-500">
+                          {row.website || "—"}
+                        </span>
+                      );
+                    })()}
                   </td>
 
                   {/* DELETE BUTTON */}

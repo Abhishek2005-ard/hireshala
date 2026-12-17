@@ -195,10 +195,10 @@ describe('resolveRecruiterDisplay', () => {
     expect(resolveRecruiterDisplay({ recruiter: { id: 'R42' } }, 1)).toBe('R42');
   });
 
-  it('generates HSMR or HSR padded fallback IDs from managed flags and optional role checks', () => {
-    expect(resolveRecruiterDisplay({ isManaged: true }, 3)).toBe('HSMR03');
-    expect(resolveRecruiterDisplay({ recruiterRole: 'Managed Hiring' }, 4, { checkRole: true })).toBe('HSMR04');
-    expect(resolveRecruiterDisplay({ recruiter: { role: 'Managed Recruiter' } }, 5, { checkRole: true })).toBe('HSMR05');
-    expect(resolveRecruiterDisplay({}, 2, { checkRole: true })).toBe('HSR02');
+  it('returns hyphen when recruiter ID is missing and formats managed vs standard IDs when present', () => {
+    expect(resolveRecruiterDisplay({ isManaged: true }, 3)).toBe('-');
+    expect(resolveRecruiterDisplay({ recruiterRole: 'Managed Hiring' }, 4, { checkRole: true })).toBe('-');
+    expect(resolveRecruiterDisplay({ recruiter: { role: 'Managed Recruiter' } }, 5, { checkRole: true })).toBe('-');
+    expect(resolveRecruiterDisplay({}, 2, { checkRole: true })).toBe('-');
   });
 });

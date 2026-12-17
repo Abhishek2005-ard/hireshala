@@ -32,6 +32,7 @@ import {
 } from "../services/admin/candidate-management";
 import CandidateViewModal from "../components/admin/common/CandidateViewModal";
 import { normalizeCandidateRecord } from "../pages/admin/StudentAccounts/utils/studentAccountUtils";
+import { tokenStorage } from "../utils/helper/tokenStorage";
 
 const baseStudent = {
   _id: "cand-1",
@@ -130,6 +131,7 @@ describe("candidate-management service", () => {
 describe("CandidateViewModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin" });
     apiMocks.get.mockImplementation(() => {
       return Promise.resolve({
         data: {
@@ -840,28 +842,21 @@ describe("CandidateViewModal", () => {
   });
 
   it("disables Edit and Replace for view-only sub-admins and allows sub-admins with edit permission", async () => {
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({
-        role: "subadmin",
-        permissions: [{ module: "student-account-status", actions: ["view"] }],
-      })
-    );
+    tokenStorage.setVerifiedUser({
+      role: "subadmin",
+      permissions: [{ module: "student-account-status", actions: ["view"] }],
+    });
 
     const { rerender } = render(<CandidateViewModal user={baseStudent} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /^edit$/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Work Experience & Resume" }));
     expect(screen.getByRole("button", { name: /replace/i })).toBeDisabled();
 
     // Update to edit permission and verify error fallback on API failure
-    localStorage.setItem(
-      "user",
-      JSON.stringify({
-        role: "subadmin",
-        permissions: [{ module: "student-account-status", actions: ["view", "edit"] }],
-      })
-    );
+    tokenStorage.setVerifiedUser({
+      role: "subadmin",
+      permissions: [{ module: "student-account-status", actions: ["view", "edit"] }],
+    });
     rerender(<CandidateViewModal user={{ ...baseStudent }} onClose={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));

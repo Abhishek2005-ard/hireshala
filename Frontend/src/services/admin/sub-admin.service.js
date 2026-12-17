@@ -136,3 +136,27 @@ export async function deleteSubAdmin(id) {
     return ApiResponseMessage.err(error);
   }
 }
+
+/**
+ * Export sub-admin accounts CSV via authenticated backend endpoint.
+ * Endpoint: GET /api/v1/admin/access-management/sub-admins/export
+ * @param {Object} params - { search, role, status }
+ */
+export async function exportSubAdminsCsv({ search, role, status } = {}) {
+  try {
+    const params = {};
+    if (search !== undefined && search !== "") params.search = search;
+    if (role !== undefined && role !== "") params.role = role;
+    if (typeof status === "boolean") params.status = status;
+
+    const response = await PrivateApi.get(`${BASE_URL}/sub-admins/export`, {
+      params,
+      responseType: "blob",
+      skipToast: true,
+    });
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    console.error("Failed to export sub-admins CSV:", error?.message || error);
+    return ApiResponseMessage.err(error);
+  }
+}

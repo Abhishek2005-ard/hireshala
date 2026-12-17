@@ -8,19 +8,25 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getCurrentUser, updateOwnProfile } from "../../../services/candidate/candidate-auth/candidate-change";
 import { safeSetItem } from "../../../utils/helper/storageHelper";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 const syncStoredUser = (profile) => {
+  const existing = tokenStorage.getVerifiedUser();
+  const merged =
+    existing && typeof existing === "object"
+      ? { ...existing, ...profile }
+      : profile;
+  if (merged && typeof merged === "object") {
+    tokenStorage.setVerifiedUser(merged);
+  }
   try {
-    const raw = localStorage.getItem("user");
-    const existing = raw ? JSON.parse(raw) : {};
-    const merged = existing && typeof existing === "object" ? { ...existing, ...profile } : profile;
     safeSetItem("user", JSON.stringify(merged));
-    const role = typeof profile?.role === "object" ? profile.role?.name : profile?.role;
+    const role = typeof merged?.role === "object" ? merged?.role?.name : merged?.role;
     if (role) safeSetItem("userRole", String(role));
   } catch {
     safeSetItem("user", JSON.stringify(profile));
   }
-  return profile;
+  return merged;
 };
 
 const applyApiResult = (result, setProfile, setError) => {

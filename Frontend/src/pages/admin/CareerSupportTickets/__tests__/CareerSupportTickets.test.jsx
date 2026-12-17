@@ -23,6 +23,7 @@ vi.mock("../../../../components/admin/common", async (importOriginal) => ({
 }));
 
 import CareerSupportTickets from "../CareerSupportTickets";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const ticket = (over = {}) => ({
   id: "t1",
@@ -82,6 +83,7 @@ const renderPage = async () => {
 describe("admin Career Support Tickets page", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     mocks.getTickets.mockResolvedValue(reply(two()));
   });
 
@@ -98,7 +100,7 @@ describe("admin Career Support Tickets page", () => {
     expect(screen.getByText("HS-2026-1111")).toBeInTheDocument();
     expect(screen.getByText("Need help with my resume")).toBeInTheDocument();
     expect(screen.getByText("STUDENT ID")).toBeInTheDocument();
-    expect(screen.getByText("Asha Rao").closest("tr").children[2]).toHaveTextContent("HS004011");
+    expect(screen.getByText("Asha Rao").closest("tr").children[3]).toHaveTextContent("HS004011");
     expect(screen.queryByText("6b02d76841d84df9563e91ac")).not.toBeInTheDocument();
     expect(mocks.getTickets).toHaveBeenCalledTimes(1);
   });
@@ -109,7 +111,7 @@ describe("admin Career Support Tickets page", () => {
     await renderPage();
 
     expect(screen.getByText("STUDENT ID")).toBeInTheDocument();
-    expect(screen.getByText("Asha Rao").closest("tr").children[2]).toHaveTextContent("—");
+    expect(screen.getByText("Asha Rao").closest("tr").children[3]).toHaveTextContent("—");
     expect(screen.queryByText("6b02d76841d84df9563e91ac")).not.toBeInTheDocument();
   });
 

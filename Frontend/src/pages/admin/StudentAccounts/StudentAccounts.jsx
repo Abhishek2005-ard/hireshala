@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Users, BarChart3 } from "lucide-react";
+import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import UserManagementStats from "./components/UserManagementStats";
 import UserManagementFilters from "./components/UserManagementFilters";
 import UserManagementTable from "./components/UserManagementTable";
@@ -416,7 +417,9 @@ const StudentAccountStatus = () => {
           return;
         }
         if (res?.data?.downloadUrl) {
-          window.open(res.data.downloadUrl, "_blank");
+          if (!openSafeExternalUrl(res.data.downloadUrl)) {
+            toast.error("Invalid or unsafe download URL");
+          }
           return;
         }
 
@@ -480,6 +483,10 @@ const StudentAccountStatus = () => {
           startDate: fromDate || undefined,
           endDate: toDate || undefined,
         });
+        if (res?.success === false) {
+          toast.error(res?.message || "Failed to export candidates");
+          return;
+        }
         const payload = res?.data?.data ?? res?.data;
         const rawExport = extractRawStudents(res, payload);
         const exportData = rawExport.length

@@ -28,7 +28,12 @@ describe("getGrantedFrontendModuleIds", () => {
     expect(granted.has("jobs_posted_list")).toBe(true);
     expect(granted.has("under_review")).toBe(true);
     expect(granted.has("premium_opportunity")).toBe(true);
-    expect(granted.has("selected_students_tracker")).toBe(true);
+    expect(granted.has("selected_students_tracker")).toBe(false);
+    expect(
+      getGrantedFrontendModuleIds({
+        permissions: [{ module: "selected-students", actions: ["view"] }],
+      }).has("selected_students_tracker")
+    ).toBe(true);
   });
 
   it("maps sections to the module that actually gates their APIs", () => {
@@ -97,9 +102,10 @@ describe("admin path access", () => {
 });
 
 describe("canCurrentUserEditModule", () => {
-  it("allows full admins and checks edit action for sub-admins", () => {
+  it("fails closed without a verified user, allows full admins, and checks edit action for sub-admins", () => {
     localStorage.clear();
-    expect(canCurrentUserEditModule("user_management")).toBe(true);
+    expect(canCurrentUserEditModule("user_management")).toBe(false);
+    expect(canCurrentUserEditModule("user_management", { role: "admin" })).toBe(true);
 
     localStorage.setItem("userRole", "subadmin");
     expect(

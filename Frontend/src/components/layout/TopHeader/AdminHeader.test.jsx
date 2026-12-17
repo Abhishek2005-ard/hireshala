@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PrivateApi from "../../../utils/privateApi";
 import AdminHeader from "./AdminHeader";
 import AdminLayout from "../../../layouts/AdminLayout";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 vi.mock("../../../utils/privateApi", () => ({
     default: { get: vi.fn() },
@@ -19,6 +20,7 @@ describe("AdminHeader role label", () => {
     beforeEach(() => {
         cleanup();
         localStorage.clear();
+        tokenStorage.clearVerifiedUser();
         vi.clearAllMocks();
     });
 
@@ -28,7 +30,7 @@ describe("AdminHeader role label", () => {
         ["admin", "Admin"],
         ["super-admin", "Super Admin"],
     ])("shows %s as %s", (role, expectedLabel) => {
-        localStorage.setItem("userRole", role);
+        tokenStorage.setVerifiedUser({ role });
 
         render(
             <MemoryRouter>
@@ -40,11 +42,7 @@ describe("AdminHeader role label", () => {
     });
 
     it("loads and stores the full name when the login response omitted it", async () => {
-        localStorage.setItem("userRole", "subadmin");
-        localStorage.setItem(
-            "user",
-            JSON.stringify({ email: "onkar@example.com", role: "subadmin" })
-        );
+        tokenStorage.setVerifiedUser({ email: "onkar@example.com", role: "subadmin" });
         PrivateApi.get.mockResolvedValue({
             data: { data: { fullName: "Onkar Pawar" } },
         });
@@ -65,7 +63,7 @@ describe("AdminHeader role label", () => {
     });
 
     it("does not render the notification button while keeping the profile trigger intact", () => {
-        localStorage.setItem("userRole", "admin");
+        tokenStorage.setVerifiedUser({ role: "admin" });
 
         render(
             <MemoryRouter>
@@ -80,7 +78,7 @@ describe("AdminHeader role label", () => {
     });
 
     it("hides hamburger triggers on lg+ desktop while keeping mobile/tablet toggles functional", () => {
-        localStorage.setItem("userRole", "admin");
+        tokenStorage.setVerifiedUser({ role: "admin" });
         const toggleSidebar = vi.fn();
 
         render(
@@ -101,7 +99,7 @@ describe("AdminHeader role label", () => {
     });
 
     it("opens and closes the mobile sidebar drawer in AdminLayout via the hamburger trigger", () => {
-        localStorage.setItem("userRole", "admin");
+        tokenStorage.setVerifiedUser({ role: "admin" });
 
         render(
             <MemoryRouter initialEntries={["/admin/dashboard"]}>

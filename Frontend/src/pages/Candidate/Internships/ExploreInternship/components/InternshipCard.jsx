@@ -1,6 +1,7 @@
-import { MapPin } from "lucide-react";
+import { Clock, MapPin } from "lucide-react";
 import LogoAvatar from "./LogoAvatar";
 import { isJobOpportunity, isManagedOpportunity } from "../../../../../utils/helper/opportunityFormatter";
+import { formatPostedTime } from "../../../../../utils/helper/formatPostedTime";
 
 export default function InternshipCard({ item, active = false, onClick }) {
   if (!item) {
@@ -11,6 +12,7 @@ export default function InternshipCard({ item, active = false, onClick }) {
   const termText = isJobOpportunity(item)
     ? item.experience || item.duration
     : item.duration || item.experience;
+  const postedTime = isJobOpportunity(item) ? formatPostedTime(item.postedAt) : "";
 
   return (
     <button
@@ -72,6 +74,12 @@ export default function InternshipCard({ item, active = false, onClick }) {
           {termText && (
             <span className="text-[10px] text-gray-500 font-medium">
               {termText}
+            </span>
+          )}
+          {postedTime && (
+            <span className="inline-flex items-center gap-1 text-[10px] text-gray-500 font-medium">
+              <Clock className="w-3 h-3 text-gray-400 shrink-0" />
+              {postedTime}
             </span>
           )}
         </div>

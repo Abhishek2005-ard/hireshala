@@ -10,6 +10,7 @@ import {
 } from "../../../services/admin/candidate-management";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
 import { normalizePercentage } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
+import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
 
 const formatInrAmount = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -243,21 +244,26 @@ function getInitials(name) {
 function InfoTile({ label, value, subtext = null, isLink = false, linkHref = "#" }) {
   const isAccountStatus = label === "Account Status";
   const isBlockedStatus = isAccountStatus && String(value || "").toLowerCase().includes("block");
+  const safeLinkHref = isLink ? safeExternalUrl(linkHref) : null;
 
   return (
     <div className="p-3.5 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex flex-col justify-center">
       <span className="text-[11px] font-medium text-slate-400 block mb-1">
         {label}
       </span>
-      {isLink ? (
+      {isLink && safeLinkHref ? (
         <a
-          href={linkHref}
+          href={safeLinkHref}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs font-semibold text-[#0A58D0] hover:underline truncate block"
         >
           {value || "N/A"}
         </a>
+      ) : isLink ? (
+        <span className="text-xs font-semibold text-slate-800 truncate block">
+          {value || "N/A"}
+        </span>
       ) : isAccountStatus ? (
         <div className="inline-flex items-center gap-1.5">
           <span
@@ -432,6 +438,11 @@ function validateSectionForm(sectionForm) {
   if (sectionForm.dob !== undefined && !isValidDobInput(sectionForm.dob)) {
     return "Please enter a valid Date of Birth (e.g. YYYY-MM-DD or DD/MM/YYYY)";
   }
+  if (sectionForm.mobileNo !== undefined && String(sectionForm.mobileNo).trim() !== "") {
+    if (!/^\d{10}$/.test(String(sectionForm.mobileNo).trim())) {
+      return "Mobile number must be exactly 10 digits.";
+    }
+  }
   if (sectionForm.passingYear !== undefined && String(sectionForm.passingYear).trim() !== "") {
     const year = Number(sectionForm.passingYear);
     if (!Number.isInteger(year) || year < 1950 || year > 2100) {
@@ -537,7 +548,7 @@ function SectionEditActions({ onCancel, onSave, saving }) {
   );
 }
 
-function EditableField({ id, label, type = "text", value, onChange, placeholder, options }) {
+function EditableField({ id, label, type = "text", value, onChange, placeholder, options, maxLength, inputMode }) {
   const inputClasses =
     "w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500";
 
@@ -561,6 +572,8 @@ function EditableField({ id, label, type = "text", value, onChange, placeholder,
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          maxLength={maxLength}
+          inputMode={inputMode}
           className={inputClasses}
         />
       )}
@@ -571,20 +584,28 @@ function EditableField({ id, label, type = "text", value, onChange, placeholder,
 function EditableFieldGrid({ sectionKey, fields, sectionForm, setSectionForm, gridClass }) {
   return (
     <div className={gridClass}>
-      {fields.map((field) => (
-        <EditableField
-          key={field.key}
-          id={`${sectionKey}-${field.key}`}
-          label={field.label}
-          type={field.type}
-          value={sectionForm[field.key] ?? field.defaultValue ?? ""}
-          placeholder={field.placeholder}
-          options={field.options}
-          onChange={(e) =>
-            setSectionForm((prev) => ({ ...prev, [field.key]: e.target.value }))
-          }
-        />
-      ))}
+      {fields.map((field) => {
+        const isMobileField = field.key === "mobileNo";
+        return (
+          <EditableField
+            key={field.key}
+            id={`${sectionKey}-${field.key}`}
+            label={field.label}
+            type={field.type}
+            value={sectionForm[field.key] ?? field.defaultValue ?? ""}
+            placeholder={field.placeholder}
+            options={field.options}
+            maxLength={isMobileField ? 10 : undefined}
+            inputMode={isMobileField ? "numeric" : undefined}
+            onChange={(e) => {
+              const nextValue = isMobileField
+                ? e.target.value.replace(/\D/g, "").slice(0, 10)
+                : e.target.value;
+              setSectionForm((prev) => ({ ...prev, [field.key]: nextValue }));
+            }}
+          />
+        );
+      })}
     </div>
   );
 }

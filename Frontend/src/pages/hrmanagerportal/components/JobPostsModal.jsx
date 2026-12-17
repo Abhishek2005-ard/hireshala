@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, ExternalLink, Building2, Loader2 } from 'lucide-react';
 import companyLogo from '../../../assets/images/company_logo.svg';
 import { getHrJobPosts } from '../../../services/admin/managerManagementService';
+import { safeExternalUrl } from '../../../utils/security/safeExternalUrl';
 
 const toDisplayText = (value, fallback = '—') => {
   if (value === null || value === undefined || value === '') return fallback;
@@ -40,7 +41,7 @@ const normalizeJobPost = (job = {}, index = 0) => {
       : company?.organizationName || company?.name || company?.companyName || job?.companyName || '—';
 
   const rawLink = job?.link ?? job?.url ?? job?.jobUrl ?? job?.applyLink;
-  const link = typeof rawLink === 'string' && rawLink.trim() ? rawLink : '#';
+  const link = safeExternalUrl(rawLink);
 
   return {
     id: job?.id || job?._id || job?.jobId || `job-post-${index}`,
@@ -188,15 +189,21 @@ export default function JobPostsModal({ isOpen = true, onClose, hr }) {
           </span>
         </td>
         <td className="py-3 px-4 whitespace-nowrap">
-          <a
-            href={job.link || '#'}
-            target={job.link && job.link !== '#' ? '_blank' : undefined}
-            rel={job.link && job.link !== '#' ? 'noreferrer' : undefined}
-            className="inline-flex items-center gap-1 font-semibold text-[#003996] hover:text-blue-700 hover:underline"
-          >
-            View post
-            <ExternalLink size={12} />
-          </a>
+          {job.link ? (
+            <a
+              href={job.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-[#003996] hover:text-blue-700 hover:underline"
+            >
+              View post
+              <ExternalLink size={12} />
+            </a>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-slate-400">
+              Unavailable
+            </span>
+          )}
         </td>
       </tr>
     ));

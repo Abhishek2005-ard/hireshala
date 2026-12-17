@@ -84,7 +84,8 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
           const recruiter = profileResponse.data.data;
           recruiter.role = recruiter.role || detectedRole || "recruiter";
 
-          // Store user data
+          // Store verified user data in memory and legacy storage
+          tokenStorage.setVerifiedUser(recruiter);
           safeSetItem("user", JSON.stringify(recruiter));
 
           // Store recruiter info
@@ -127,6 +128,11 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
           }
 
           if (isManagedAccount) {
+            tokenStorage.setVerifiedUser({
+              ...recruiter,
+              isManagedHiring: true,
+              portalMode: "managed_hiring",
+            });
             safeSetItem("recruiterPortalMode", "managed_hiring");
             return ApiResponseMessage.success({
               ...response.data,

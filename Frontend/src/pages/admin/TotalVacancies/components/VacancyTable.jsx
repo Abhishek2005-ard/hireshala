@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
 import { formatRecruiterId } from "../../../../utils/helper/adminMapperUtils";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 const VacancyTable = ({
   vacancies = [],
@@ -191,21 +192,34 @@ const VacancyTable = ({
                       {item.workMode}
                     </td>
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
-                      <a
-                        href={
-                          item.jobUrl ||
-                          (item.opportunityKind === "INTERNSHIP"
+                      {(() => {
+                        const fallbackJobUrl =
+                          item.opportunityKind === "INTERNSHIP"
                             ? `/internships/${item.id}`
-                            : `/jobs/${item.jobId || item.id}`)
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
-                      >
-                        <span>View Job</span>
-                        <ExternalLink className="w-3 h-3 stroke-[2.2]" />
-                      </a>
+                            : `/jobs/${item.jobId || item.id}`;
+                        const href = item.jobUrl
+                          ? safeExternalUrl(item.jobUrl)
+                          : fallbackJobUrl;
+                        return href ? (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
+                          >
+                            <span>View Job</span>
+                            <ExternalLink className="w-3 h-3 stroke-[2.2]" />
+                          </a>
+                        ) : (
+                          <span
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-400"
+                          >
+                            Invalid URL
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
                       <button

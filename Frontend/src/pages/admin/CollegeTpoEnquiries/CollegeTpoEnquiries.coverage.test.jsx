@@ -59,6 +59,7 @@ vi.mock("./components/CollegeDetailModal", () => ({
 // }));
 
 import CollegeEnquiries from "./CollegeTpoEnquiries";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 const now = new Date();
 const otherDay = now.getDate() === 1 ? 2 : 1;
@@ -137,6 +138,7 @@ describe("CollegeTpoEnquiries (coverage)", () => {
   let errSpy;
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     h.table = {};
     h.detail = {};
     h.stats = [];
@@ -302,7 +304,9 @@ describe("CollegeTpoEnquiries (coverage)", () => {
     });
 
     it("derives state and requirement options from loaded enquiries", () => {
-      expect(h.table.states).toEqual(["Madhya Pradesh", "Maharashtra"]);
+      expect(h.table.states).toContain("Madhya Pradesh");
+      expect(h.table.states).toContain("Maharashtra");
+      expect(h.table.states).toHaveLength(36);
       expect(h.table.requirements).toEqual(["Hiring", "Internship", "Training"]);
     });
   });

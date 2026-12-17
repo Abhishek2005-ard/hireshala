@@ -16,6 +16,7 @@ vi.mock("../../../../components/admin/common", async (importOriginal) => ({
 }));
 
 import CareerSupportEnrollments from "../CareerSupportEnrollments";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const row = (over = {}) => ({
   id: "b1",
@@ -58,6 +59,7 @@ const names = () => Array.from(document.querySelectorAll("tbody tr td:nth-child(
 describe("admin Career Support Enrollments page", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
     mocks.getEnrollments.mockResolvedValue(reply(four()));
   });
 

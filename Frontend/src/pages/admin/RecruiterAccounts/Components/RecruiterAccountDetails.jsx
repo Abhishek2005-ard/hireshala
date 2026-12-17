@@ -13,6 +13,7 @@ import EditRecruiterProfileModal from './modals/EditRecruiterProfileModal';
 import EditCompanyDetailsModal from './modals/EditCompanyDetailsModal';
 import CustomCreditPlanModal from './modals/CustomCreditPlanModal';
 import { updateAdminRecruiterPlan } from '../../../../services/admin/admin-recruiter-plans';
+import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
 
 const NOT_PROVIDED = 'Not provided';
 const NOT_LOADED = '—';
@@ -67,13 +68,18 @@ const parseEndOfDayUtc = (dateStr) => {
   return date;
 };
 
-/** A link to the real address, or "Not provided" when there is none. */
+/** A link to the real address, or plain text / "Not provided" when invalid or absent. */
 function LinkValue({ href, label, className }) {
-  if (!href) {
-    return <p className="font-medium text-slate-700 mt-0.5">{NOT_PROVIDED}</p>;
+  const safeHref = safeExternalUrl(href);
+  if (!safeHref) {
+    return (
+      <p className="font-medium text-slate-700 mt-0.5 break-all">
+        {typeof href === 'string' && href.trim() ? href : NOT_PROVIDED}
+      </p>
+    );
   }
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={className}>
+    <a href={safeHref} target="_blank" rel="noopener noreferrer" className={className}>
       {label}
       <ExternalLink size={11} />
     </a>

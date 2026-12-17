@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import SelectionTrackerFilters from "../SelectionTrackerFilters";
+import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 
 describe("SelectionTrackerFilters", () => {
   const props = () => ({
@@ -29,7 +30,10 @@ describe("SelectionTrackerFilters", () => {
     onExportFiltered: vi.fn(),
   });
 
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin", canExportCsv: true });
+  });
 
   it("renders Reset Filters immediately before Export filtered and calls onResetFilters", () => {
     const p = props();

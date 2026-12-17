@@ -27,9 +27,6 @@ const CLIENT_SIDE_FILTERS = new Set([
   "All",
   "Jobs",
   "Internships",
-  "Active",
-  "Closed",
-  "Expired",
 ]);
 
 const STATUS_FILTER_MAP = {
@@ -37,10 +34,13 @@ const STATUS_FILTER_MAP = {
   Onhold: "ON_HOLD",
   Accepted: "PUBLISHED",
   Published: "PUBLISHED",
+  Active: "PUBLISHED",
   Draft: "DRAFT",
   Closed: "CLOSED",
   Expired: "EXPIRED",
   Rejected: "REJECTED",
+  Deleted: "DELETED_BY_RECRUITER",
+  "Deleted by Admin": "DELETED_BY_ADMIN",
 };
 
 const DISPLAY_STATUS_MAP = {
@@ -87,9 +87,15 @@ const formatListingItem = (item, isInternship) => {
   const isRejectedStatus =
     rawStatusUpper.includes("REJECT") ||
     rawStatusUpper === "REJECTED";
+  const isDeletedStatus = rawStatusUpper === "DELETED";
+  const deleterRole = String(item.deletedBy?.role || "").toLowerCase();
+  const isDeletedByAdmin =
+    isDeletedStatus && ["admin", "subadmin", "manager"].includes(deleterRole);
 
   let displayStatus = "Active";
-  if (isClosedStatus) displayStatus = "Closed";
+  if (isDeletedByAdmin) displayStatus = "Deleted by Admin";
+  else if (isDeletedStatus) displayStatus = "Deleted";
+  else if (isClosedStatus) displayStatus = "Closed";
   else if (isUnderReviewStatus) displayStatus = "Under Review";
   else if (isDraftStatus) displayStatus = "Draft";
   else if (isRejectedStatus) displayStatus = "Rejected";
@@ -121,6 +127,9 @@ const formatListingItem = (item, isInternship) => {
     jobTitle: item.title || item.jobTitle || item.internshipTitle || "Untitled Opportunity",
     openings: item.numberOfOpenings || item.openings || 1,
     isInternship: Boolean(isInternship),
+    isDeletedByAdmin,
+    deletedAt: item.deletedAt || null,
+    deletionReason: item.deletionReason || "",
     location,
     mode,
     applicationsCount: applicantsCount,
@@ -128,8 +137,6 @@ const formatListingItem = (item, isInternship) => {
     rawStatus: item.status,
     datePosted: item.createdAt || item.publishedAt || item.datePosted || null,
     applicationDeadline: rawDeadline || null,
-    deletionReason: item.deletionReason || "",
-    deletedAt: item.deletedAt || null,
     rejectionReason: item.rejectionReason || "",
     rejectedAt: item.rejectedAt || null,
     rawJob: item,
@@ -170,9 +177,12 @@ const PostOpportunity = ({ listType = "all" }) => {
 
       const deletedSet = new Set(getStoredDeletedIds().map(String));
 
+      const includeJobs = listType !== "internships" && statusFilter !== "Internships";
+      const includeInternships = listType !== "jobs" && statusFilter !== "Jobs";
+
       const [jobsRes, internRes] = await Promise.allSettled([
-        listType === "internships" ? Promise.resolve(null) : getRecruiterPostedJobs(params),
-        listType === "jobs" ? Promise.resolve(null) : getRecruiterPostedInternships(params),
+        includeJobs ? getRecruiterPostedJobs(params) : Promise.resolve(null),
+        includeInternships ? getRecruiterPostedInternships(params) : Promise.resolve(null),
       ]);
 
       const combined = [];

@@ -147,3 +147,24 @@ describe("RecruiterForm government ID validation", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("RecruiterForm workLocation validation", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("rejects numeric-only values in Work Location", async () => {
+    mockGet.mockResolvedValue({ data: { data: {} } });
+
+    render(<RecruiterForm isManagedPortal />);
+
+    const workLocationInput = screen.getByLabelText(/work location/i);
+    fireEvent.change(workLocationInput, { target: { value: "123456" } });
+    fireEvent.blur(workLocationInput);
+
+    expect(
+      await screen.findByText(/work location must contain valid alphabetic characters/i)
+    ).toBeInTheDocument();
+  });
+});

@@ -40,7 +40,9 @@ const filterOptions = [
   { value: "Internships", label: "Internships" },
   { value: "Active", label: "Active" },
   { value: "Closed", label: "Closed" },
-  { value: "Deleted", label: "Deleted by Admin" },
+  { value: "Draft", label: "Draft" },
+  { value: "Deleted", label: "Deleted" },
+  { value: "Deleted by Admin", label: "Deleted by Admin" },
 ];
 
 const LISTING_BADGE_MAP = {
@@ -48,7 +50,8 @@ const LISTING_BADGE_MAP = {
   underReview: { label: "Under Review", pill: "bg-amber-50 text-amber-700 border-amber-200/60", dot: "bg-amber-500" },
   pendingPayment: { label: "Pending Payment", pill: "bg-orange-50 text-orange-700 border-orange-200/60", dot: "bg-orange-500" },
   draft: { label: "Draft", pill: "bg-slate-100 text-slate-700 border-slate-200/60", dot: "bg-slate-400" },
-  deleted: { label: "Deleted by Admin", pill: "bg-rose-50 text-rose-700 border-rose-200/60", dot: "bg-rose-600" },
+  deletedByAdmin: { label: "Deleted by Admin", pill: "bg-rose-50 text-rose-700 border-rose-200/60", dot: "bg-rose-600" },
+  deleted: { label: "Deleted", pill: "bg-slate-100 text-rose-700 border-rose-200/60", dot: "bg-rose-500" },
   rejected: { label: "Rejected", pill: "bg-rose-50 text-rose-700 border-rose-200/60", dot: "bg-rose-500" },
   active: { label: "Active", pill: "bg-emerald-50 text-emerald-700 border-emerald-200/60", dot: "bg-emerald-500" },
   closed: { label: "Closed", pill: "bg-slate-100 text-slate-700 border-slate-200/60", dot: "bg-slate-400" },
@@ -59,11 +62,13 @@ const resolveListingStatusBadge = ({
   isUnderReview,
   isPendingPayment,
   isDraft,
+  isDeletedByAdmin,
   isDeleted,
   isRejected,
   isActiveStatus,
   recheckReason,
   rejectionReason,
+  deletionReason,
 }) => {
   if (isRecheck) {
     return {
@@ -74,7 +79,18 @@ const resolveListingStatusBadge = ({
   if (isUnderReview) return LISTING_BADGE_MAP.underReview;
   if (isPendingPayment) return LISTING_BADGE_MAP.pendingPayment;
   if (isDraft) return LISTING_BADGE_MAP.draft;
-  if (isDeleted) return LISTING_BADGE_MAP.deleted;
+  if (isDeletedByAdmin) {
+    return {
+      ...LISTING_BADGE_MAP.deletedByAdmin,
+      title: deletionReason || "Deleted by Admin",
+    };
+  }
+  if (isDeleted) {
+    return {
+      ...LISTING_BADGE_MAP.deleted,
+      title: deletionReason || "Deleted",
+    };
+  }
   if (isRejected) {
     return {
       ...LISTING_BADGE_MAP.rejected,
@@ -114,6 +130,8 @@ const ListingsTable = ({
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const [isPostDropdownOpen, setIsPostDropdownOpen] = useState(false);
   const [localPage, setLocalPage] = useState(1);
+
+  const activeFilter = propSelectedStatus !== undefined ? propSelectedStatus : selectedFilter;
 
   const position = propPosition !== undefined ? propPosition : localPosition;
 
@@ -194,11 +212,13 @@ const ListingsTable = ({
       }
 
       // 2. Dropdown Filter
-      if (selectedFilter === "Jobs" && item.isInternship) return false;
-      if (selectedFilter === "Internships" && !item.isInternship) return false;
-      if (selectedFilter === "Active" && item.status !== "Active") return false;
-      if (selectedFilter === "Closed" && item.status !== "Closed") return false;
-      if (selectedFilter === "Deleted" && item.status !== "Deleted by Admin") return false;
+      if (activeFilter === "Jobs" && item.isInternship) return false;
+      if (activeFilter === "Internships" && !item.isInternship) return false;
+      if (activeFilter === "Active" && item.status !== "Active") return false;
+      if (activeFilter === "Closed" && item.status !== "Closed") return false;
+      if (activeFilter === "Draft" && item.status !== "Draft") return false;
+      if (activeFilter === "Deleted" && item.status !== "Deleted") return false;
+      if (activeFilter === "Deleted by Admin" && item.status !== "Deleted by Admin") return false;
 
       // 3. Position filter
       if (position && position !== "All") {
@@ -208,7 +228,7 @@ const ListingsTable = ({
 
       return true;
     });
-  }, [listings, searchTerm, selectedFilter, position]);
+  }, [listings, searchTerm, activeFilter, position]);
 
   // Pagination logic
   const currentPage = propCurrentPage !== undefined ? propCurrentPage : localPage;
@@ -471,7 +491,7 @@ const ListingsTable = ({
             className="w-full sm:w-auto min-w-[180px] h-8.5 px-3 bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 rounded-md text-xs font-medium text-slate-700 flex items-center justify-between gap-2.5 cursor-pointer transition-all focus:outline-none"
           >
             <span>
-              {filterOptions.find((opt) => opt.value === selectedFilter)?.label || "All Opportunities"}
+              {filterOptions.find((opt) => opt.value === activeFilter)?.label || "All Opportunities"}
             </span>
             <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isFilterDropdownOpen ? 'rotate-180' : ''}`} />
           </button>
@@ -479,7 +499,7 @@ const ListingsTable = ({
           {isFilterDropdownOpen && (
             <div className="absolute right-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 overflow-hidden">
               {filterOptions.map((opt) => {
-                const isSelected = selectedFilter === opt.value;
+                const isSelected = activeFilter === opt.value;
                 return (
                   <button
                     key={opt.value}
@@ -567,26 +587,46 @@ const ListingsTable = ({
                   const isDraft = rawStatusNormalized === "DRAFT";
                   const isPendingPayment = rawStatusNormalized === "PENDING PAYMENT";
                   const isRejected = ["REJECT", "REJECTED"].includes(rawStatusNormalized);
-                  const isDeleted = rawStatusNormalized === "DELETED" || item.status === "Deleted by Admin";
+                  const isDeletedByAdmin =
+                    item.status === "Deleted by Admin" ||
+                    (rawStatusNormalized === "DELETED" && Boolean(item.isDeletedByAdmin));
+                  const isDeleted =
+                    item.status === "Deleted" ||
+                    (rawStatusNormalized === "DELETED" && !isDeletedByAdmin);
                   const deletionReason = item.deletionReason || item.rawJob?.deletionReason || "";
                   const rejectionReason = item.rejectionReason || item.rawJob?.rejectionReason || "";
                   const recheckReason = item.recheckReason || item.rawJob?.recheckReason || rejectionReason;
                   let moderationReason = "";
-                  if (isDeleted) moderationReason = deletionReason;
+                  if (isDeleted || isDeletedByAdmin) moderationReason = deletionReason;
                   else if (isRejected) moderationReason = rejectionReason;
                   else if (isRecheck) moderationReason = recheckReason;
-                  const isActiveStatus = !isDeleted && !isUnderReview && !isRecheck && !isDraft && !isPendingPayment && !isRejected && (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
-                  const isEditable = !isDeleted && ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT", "RECHECK", "RECHECK / NEED IMPROVEMENT"].includes(rawStatusNormalized);
+                  const isActiveStatus =
+                    !isDeleted &&
+                    !isDeletedByAdmin &&
+                    !isUnderReview &&
+                    !isRecheck &&
+                    !isDraft &&
+                    !isPendingPayment &&
+                    !isRejected &&
+                    (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
+                  const isEditable =
+                    !isDeleted &&
+                    !isDeletedByAdmin &&
+                    ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT", "RECHECK", "RECHECK / NEED IMPROVEMENT"].includes(rawStatusNormalized);
+                  const canDelete = !isDeleted && !isDeletedByAdmin;
+                  const hasMoreActions = isEditable || isActiveStatus || canDelete;
                   const statusBadge = resolveListingStatusBadge({
                     isRecheck,
                     isUnderReview,
                     isPendingPayment,
                     isDraft,
+                    isDeletedByAdmin,
                     isDeleted,
                     isRejected,
                     isActiveStatus,
                     recheckReason,
                     rejectionReason,
+                    deletionReason,
                   });
 
                   return (
@@ -720,6 +760,7 @@ const ListingsTable = ({
                             <Eye className="size-3" />
                             <span>View</span>
                           </button>
+                          {hasMoreActions && (
                           <div className="relative inline-block">
                             <button
                               type="button"
@@ -788,6 +829,7 @@ const ListingsTable = ({
                                   </button>
                                 )}
 
+                                {canDelete && (
                                 <button
                                   type="button"
                                   onMouseDown={(e) => e.stopPropagation()}
@@ -801,9 +843,11 @@ const ListingsTable = ({
                                   <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                                   <span>Delete</span>
                                 </button>
+                                )}
                               </div>
                             )}
                           </div>
+                          )}
                         </div>
                       </td>
                     </tr>

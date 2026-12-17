@@ -1,4 +1,5 @@
 import { Pencil, ArrowUpRight } from "lucide-react";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 export const DetailItem = ({
   label,
@@ -9,15 +10,16 @@ export const DetailItem = ({
   fallback = "Not provided",
 }) => {
   const displayValue = value && value !== "—" ? value : null;
+  const safeHref = isLink ? safeExternalUrl(href ?? displayValue) : null;
 
   return (
     <div className="min-w-0">
       <p className="text-[11px] sm:text-xs font-medium text-slate-400 mb-1 uppercase tracking-wider">
         {label}
       </p>
-      {isLink && displayValue ? (
+      {isLink && displayValue && safeHref ? (
         <a
-          href={href || (displayValue.startsWith("http") ? displayValue : `https://${displayValue}`)}
+          href={safeHref}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-sm font-medium leading-5 text-blue-600 hover:text-blue-700 hover:underline break-all"

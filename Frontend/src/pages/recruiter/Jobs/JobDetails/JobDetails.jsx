@@ -446,15 +446,19 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   // Applications navigation handlers
+  const applicationsPath = targetJobId
+    ? `${basePath}/applications?jobId=${encodeURIComponent(targetJobId)}`
+    : `${basePath}/applications`;
+
   const handleViewAll = () => {
-    navigate(`${basePath}/applications`, {
+    navigate(applicationsPath, {
       state: { jobId: targetJobId, role: data.title },
     });
   };
 
   const handleViewPending = () => {
-    navigate(`${basePath}/applications`, {
-      state: { filterStatus: "Pending", jobId: targetJobId, role: data.title },
+    navigate(applicationsPath, {
+      state: { filterStatus: "Pending Interview", jobId: targetJobId, role: data.title },
     });
   };
 
@@ -471,7 +475,7 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   const handleViewRejected = () => {
-    navigate(`${basePath}/applications`, {
+    navigate(applicationsPath, {
       state: { filterStatus: "Rejected", jobId: targetJobId, role: data.title },
     });
   };

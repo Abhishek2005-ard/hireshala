@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import StudentAccounts from "../StudentAccounts";
 import * as candidateApi from "../../../../services/admin/candidate-management";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 vi.mock("../../../../services/admin/candidate-management", () => ({
   getCandidateAccountStats: vi.fn(),
@@ -79,6 +80,7 @@ describe("StudentAccounts - Recent Login filter", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin" });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(FIXED_NOW);
     candidateApi.getCandidateAccountStats.mockResolvedValue({
@@ -654,7 +656,13 @@ describe("StudentAccounts - Recent Login filter", () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     fireEvent.click(screen.getByRole("button", { name: /^Export$/i }));
     fireEvent.click(screen.getByRole("button", { name: /Export Table \(Excel\)/i }));
-    await waitFor(() => expect(openSpy).toHaveBeenCalledWith("https://example.com/export.xlsx", "_blank"));
+    await waitFor(() =>
+      expect(openSpy).toHaveBeenCalledWith(
+        "https://example.com/export.xlsx",
+        "_blank",
+        "noopener,noreferrer",
+      ),
+    );
     openSpy.mockRestore();
   });
 
@@ -780,14 +788,10 @@ describe("StudentAccounts - Recent Login filter", () => {
   });
 
   const openCandidateModalAsSubAdmin = async (actions) => {
-    localStorage.setItem("userRole", "subadmin");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({
-        role: "subadmin",
-        permissions: [{ module: "student-account-status", actions }],
-      })
-    );
+    tokenStorage.setVerifiedUser({
+      role: "subadmin",
+      permissions: [{ module: "student-account-status", actions }],
+    });
 
     render(<StudentAccounts />);
     await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
@@ -810,5 +814,35 @@ describe("StudentAccounts - Recent Login filter", () => {
     expect(screen.getByRole("button", { name: /^Edit$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Delete$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Block Account/i })).toBeInTheDocument();
+  });
+
+  it("enforces 10-digit numeric mobile number input and validation in CandidateViewModal", async () => {
+    await openCandidateModalAsSubAdmin(["view", "edit"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Personal Details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/i }));
+
+    const mobileInput = screen.getByLabelText(/Mobile Number/i);
+    expect(mobileInput).toHaveAttribute("maxLength", "10");
+    expect(mobileInput).toHaveAttribute("inputMode", "numeric");
+
+    fireEvent.change(mobileInput, { target: { value: "98ab7654321099" } });
+    expect(mobileInput).toHaveValue("9876543210");
+
+    fireEvent.change(mobileInput, { target: { value: "12345" } });
+    expect(mobileInput).toHaveValue("12345");
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    expect(candidateApi.updateStudentProfile).not.toHaveBeenCalled();
+
+    fireEvent.change(mobileInput, { target: { value: "9123456789" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    await waitFor(() => {
+      expect(candidateApi.updateStudentProfile).toHaveBeenCalledWith(
+        "s1",
+        expect.objectContaining({ mobileNo: "9123456789" })
+      );
+    });
   });
 });

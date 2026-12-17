@@ -9,6 +9,7 @@ import {
   Camera,
   CheckCircle2,
 } from "lucide-react";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 export default function CompanyDetailsViewModal({
   isOpen,
@@ -342,14 +343,24 @@ export default function CompanyDetailsViewModal({
                 <span className="text-[11px] font-semibold text-slate-400 block uppercase">
                   Website
                 </span>
-                <a
-                  href={formData.website || formData.companyWebsite}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-blue-600 hover:underline font-medium break-all"
-                >
-                  {formData.website || formData.companyWebsite || "N/A"}
-                </a>
+                {(() => {
+                  const rawWebsite = formData.website || formData.companyWebsite;
+                  const safeWebsiteUrl = safeExternalUrl(rawWebsite);
+                  return safeWebsiteUrl ? (
+                    <a
+                      href={safeWebsiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-blue-600 hover:underline font-medium break-all"
+                    >
+                      {rawWebsite}
+                    </a>
+                  ) : (
+                    <span className="text-xs font-medium text-slate-700 break-all">
+                      {rawWebsite || "N/A"}
+                    </span>
+                  );
+                })()}
               </div>
 
               <div>
