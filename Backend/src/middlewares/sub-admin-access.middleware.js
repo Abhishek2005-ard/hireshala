@@ -33,6 +33,31 @@ export const requireAccessPermission = (module, action) => asyncHandler(async (r
   next();
 });
 
+export const requireAnyAccessPermission = (modules = [], action) => asyncHandler(async (req, _res, next) => {
+  if (!req.user) throw new ApiError(401, "Authentication required");
+
+  const normalizedRole = String(req.user.role || "").toLowerCase().replace(/[-_]/g, "");
+  if (normalizedRole === "admin" || normalizedRole === "superadmin") return next();
+  if (normalizedRole !== "subadmin") {
+    throw new ApiError(403, "Admin or sub-admin access required. Please log in with an administrator account.");
+  }
+
+  if (!req.subAdminProfile) {
+    req.subAdminProfile = await getSubAdminAuthState(req.user.id);
+  }
+
+  let lastError = null;
+  for (const mod of modules) {
+    try {
+      assertSubAdminPermission(req.subAdminProfile, mod, action);
+      return next();
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new ApiError(403, "You do not have permission to perform this action");
+});
+
 /**
  * Enforce existing per-sub-admin CSV export permission (canExportCsv).
  * - Admin/Super Admin: unchanged (allowed).
