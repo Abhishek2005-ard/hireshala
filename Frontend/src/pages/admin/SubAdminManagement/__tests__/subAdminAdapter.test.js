@@ -299,6 +299,16 @@ describe('adaptSubAdminToApi', () => {
     expect(payload.confirmPassword).toBe('NewPassword@123');
   });
 
+  const buildCreateInput = (overrides = {}) => ({
+    fullName: 'Test User',
+    email: 'test@example.com',
+    roleId: 'role-1',
+    expiryDate: '2030-05-20',
+    accountStatus: 'Active',
+    permissions: { dashboard: { page: true, view: true, edit: false } },
+    ...overrides,
+  });
+
   it('accepts today local date and rejects past local date in create mode', () => {
     const pad = (n) => String(n).padStart(2, '0');
     const now = new Date();
@@ -306,77 +316,27 @@ describe('adaptSubAdminToApi', () => {
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     const yesterdayStr = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
 
-    const todayPayload = adaptSubAdminToApi(
-      {
-        fullName: 'Test User',
-        email: 'test@example.com',
-        roleId: 'role-1',
-        expiryDate: todayStr,
-        accountStatus: 'Active',
-        permissions: { dashboard: { page: true, view: true, edit: false } },
-      },
-      'create'
-    );
+    const todayPayload = adaptSubAdminToApi(buildCreateInput({ expiryDate: todayStr }), 'create');
     expect(todayPayload.expiryDate).toBe(
       new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString()
     );
 
     expect(() =>
-      adaptSubAdminToApi(
-        {
-          fullName: 'Test User',
-          email: 'test@example.com',
-          roleId: 'role-1',
-          expiryDate: yesterdayStr,
-          accountStatus: 'Active',
-          permissions: { dashboard: { page: true, view: true, edit: false } },
-        },
-        'create'
-      )
+      adaptSubAdminToApi(buildCreateInput({ expiryDate: yesterdayStr }), 'create')
     ).toThrow('Expiry date cannot be earlier than the current date.');
   });
 
   it('throws validation Error on invalid expiryDate, rollover calendar date, and empty create permissions', () => {
     expect(() =>
-      adaptSubAdminToApi(
-        {
-          fullName: 'Test User',
-          email: 'test@example.com',
-          roleId: 'role-1',
-          expiryDate: 'not-a-date',
-          accountStatus: 'Active',
-          permissions: { dashboard: { page: true, view: true, edit: false } },
-        },
-        'create'
-      )
+      adaptSubAdminToApi(buildCreateInput({ expiryDate: 'not-a-date' }), 'create')
     ).toThrow('Invalid expiry date.');
 
     expect(() =>
-      adaptSubAdminToApi(
-        {
-          fullName: 'Test User',
-          email: 'test@example.com',
-          roleId: 'role-1',
-          expiryDate: '2026-02-30',
-          accountStatus: 'Active',
-          permissions: { dashboard: { page: true, view: true, edit: false } },
-        },
-        'create'
-      )
+      adaptSubAdminToApi(buildCreateInput({ expiryDate: '2026-02-30' }), 'create')
     ).toThrow('Invalid expiry date.');
 
     expect(() =>
-      adaptSubAdminToApi(
-        {
-          fullName: 'Test User',
-          email: 'test@example.com',
-          roleId: 'role-1',
-          expiryDate: '2030-05-20',
-          accountStatus: 'Active',
-          permissions: createEmptyPermissions(),
-        },
-        'create'
-      )
+      adaptSubAdminToApi(buildCreateInput({ permissions: createEmptyPermissions() }), 'create')
     ).toThrow('At least one module permission is required.');
   });
 

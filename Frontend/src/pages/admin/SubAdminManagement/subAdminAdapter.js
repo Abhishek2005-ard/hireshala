@@ -79,20 +79,20 @@ export function convertExpiryDate(value) {
   }
 
   let dt;
-  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
-  if (dateOnlyMatch) {
-    const y = Number(dateOnlyMatch[1]);
-    const m = Number(dateOnlyMatch[2]);
-    const d = Number(dateOnlyMatch[3]);
-    dt = new Date(y, m - 1, d, 23, 59, 59, 999);
-    if (
-      Number.isNaN(dt.getTime()) ||
-      dt.getFullYear() !== y ||
-      dt.getMonth() !== m - 1 ||
-      dt.getDate() !== d
-    ) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const parsed = parseLocalDateOnly(str);
+    if (!parsed) {
       return { iso: null, dateOnly: "", isExpired: false, valid: false };
     }
+    dt = new Date(
+      parsed.getFullYear(),
+      parsed.getMonth(),
+      parsed.getDate(),
+      23,
+      59,
+      59,
+      999
+    );
   } else {
     dt = new Date(str);
     if (Number.isNaN(dt.getTime())) {

@@ -213,6 +213,17 @@ describe("CompanyForm - headquartersLocation validation", () => {
     });
   };
 
+  const renderAndFillHq = async (hqValue) => {
+    const onSubmitSuccess = vi.fn();
+    render(<CompanyForm onSubmitSuccess={onSubmitSuccess} onCancel={vi.fn()} />);
+    await fillRequiredFieldsExceptHq();
+
+    const hqInput = screen.getByLabelText(/headquarters location/i);
+    fireEvent.change(hqInput, { target: { value: hqValue } });
+    fireEvent.blur(hqInput);
+    return { onSubmitSuccess };
+  };
+
   it.each([
     "Bangalore",
     "Bengaluru",
@@ -224,14 +235,8 @@ describe("CompanyForm - headquartersLocation validation", () => {
   ])("accepts valid headquarters location '%s' and saves company info", async (validLocation) => {
     h.get.mockRejectedValue(new Error("not found"));
     h.save.mockResolvedValue({ success: true, data: {} });
-    const onSubmitSuccess = vi.fn();
 
-    render(<CompanyForm onSubmitSuccess={onSubmitSuccess} onCancel={vi.fn()} />);
-    await fillRequiredFieldsExceptHq();
-
-    const hqInput = screen.getByLabelText(/headquarters location/i);
-    fireEvent.change(hqInput, { target: { value: validLocation } });
-    fireEvent.blur(hqInput);
+    const { onSubmitSuccess } = await renderAndFillHq(validLocation);
     fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
 
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
@@ -240,43 +245,19 @@ describe("CompanyForm - headquartersLocation validation", () => {
     expect(onSubmitSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["123456", "000000", "123-456"])(
-    "rejects numbers-only/non-alphabetic value '%s' and prevents saving",
-    async (invalidLocation) => {
+  it.each([
+    ["123456", INVALID_HQ_MSG],
+    ["000000", INVALID_HQ_MSG],
+    ["123-456", INVALID_HQ_MSG],
+    ["", "Headquarters Location is required"],
+    ["   ", "Headquarters Location is required"],
+  ])(
+    "rejects invalid headquarters location '%s' and prevents saving",
+    async (invalidLocation, expectedMessage) => {
       h.get.mockRejectedValue(new Error("not found"));
-      const onSubmitSuccess = vi.fn();
 
-      render(<CompanyForm onSubmitSuccess={onSubmitSuccess} onCancel={vi.fn()} />);
-      await fillRequiredFieldsExceptHq();
-
-      const hqInput = screen.getByLabelText(/headquarters location/i);
-      fireEvent.change(hqInput, { target: { value: invalidLocation } });
-      fireEvent.blur(hqInput);
-
-      expect(await screen.findByText(INVALID_HQ_MSG)).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
-      await waitFor(() => expect(h.save).not.toHaveBeenCalled());
-      expect(onSubmitSuccess).not.toHaveBeenCalled();
-    }
-  );
-
-  it.each(["", "   "])(
-    "rejects empty or whitespace-only input '%s' and prevents saving",
-    async (blankLocation) => {
-      h.get.mockRejectedValue(new Error("not found"));
-      const onSubmitSuccess = vi.fn();
-
-      render(<CompanyForm onSubmitSuccess={onSubmitSuccess} onCancel={vi.fn()} />);
-      await fillRequiredFieldsExceptHq();
-
-      const hqInput = screen.getByLabelText(/headquarters location/i);
-      fireEvent.change(hqInput, { target: { value: blankLocation } });
-      fireEvent.blur(hqInput);
-
-      expect(
-        await screen.findByText("Headquarters Location is required")
-      ).toBeInTheDocument();
+      const { onSubmitSuccess } = await renderAndFillHq(invalidLocation);
+      expect(await screen.findByText(expectedMessage)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
       await waitFor(() => expect(h.save).not.toHaveBeenCalled());

@@ -69,51 +69,74 @@ describe("SubAdminManagement Component", () => {
   });
 });
 
+const DEFAULT_ROLES = [{ id: "r1", name: "Manager" }];
+
+const formatLocalDateIso = (dt) => {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+};
+
+const renderCreateSubAdminModal = (props = {}) => {
+  const onSave = props.onSave ?? vi.fn().mockResolvedValue(true);
+  const onClose = props.onClose ?? vi.fn();
+  const utils = render(
+    <CreateSubAdminModal
+      isOpen
+      mode="create"
+      roles={DEFAULT_ROLES}
+      onClose={onClose}
+      onSave={onSave}
+      {...props}
+    />
+  );
+  return { ...utils, onSave, onClose };
+};
+
+const fillValidSubAdminForm = ({
+  fullName = "Rohan Sharma",
+  email = "rohan@example.com",
+  roleId = "r1",
+  password = "Password@123",
+  confirmPassword = "Password@123",
+  grantDashboard = true,
+} = {}) => {
+  fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
+    target: { value: fullName },
+  });
+  fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
+    target: { value: email },
+  });
+  fireEvent.change(screen.getAllByRole("combobox")[0], {
+    target: { value: roleId },
+  });
+  fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
+    target: { value: password },
+  });
+  fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
+    target: { value: confirmPassword },
+  });
+  if (grantDashboard) {
+    fireEvent.click(screen.getByLabelText(/Dashboard/i));
+  }
+};
+
+const selectExpiryDate = (day = String(new Date().getDate())) => {
+  fireEvent.click(screen.getByText("dd/mm/yyyy"));
+  fireEvent.click(screen.getByRole("button", { name: day }));
+};
+
 describe("CreateSubAdminModal validation & fields", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("hides Mobile Number input and does not pass mobile on save", async () => {
-    const onSave = vi.fn().mockResolvedValue(true);
-    const onClose = vi.fn();
-
-    render(
-      <CreateSubAdminModal
-        isOpen
-        mode="create"
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={onClose}
-        onSave={onSave}
-      />
-    );
+    const { onSave, onClose } = renderCreateSubAdminModal();
 
     expect(screen.queryByPlaceholderText(/Enter mobile number/i)).toBeNull();
 
-    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
-      target: { value: "Rohan Sharma" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
-      target: { value: "rohan@example.com" },
-    });
-    fireEvent.change(screen.getAllByRole("combobox")[0], {
-      target: { value: "r1" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
-      target: { value: "Password@123" },
-    });
-
-    // Pick today's date via ExpiryDatePicker
-    fireEvent.click(screen.getByText("dd/mm/yyyy"));
-    fireEvent.click(
-      screen.getByRole("button", { name: String(new Date().getDate()) })
-    );
-
-    // Tick Dashboard permission
-    fireEvent.click(screen.getByLabelText(/Dashboard/i));
+    fillValidSubAdminForm();
+    selectExpiryDate();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
@@ -125,16 +148,7 @@ describe("CreateSubAdminModal validation & fields", () => {
   });
 
   it("enforces fullName 2..120, password 8..128, and >=1 supported permission on create", () => {
-    const onSave = vi.fn();
-    render(
-      <CreateSubAdminModal
-        isOpen
-        mode="create"
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={vi.fn()}
-        onSave={onSave}
-      />
-    );
+    const { onSave } = renderCreateSubAdminModal({ onSave: vi.fn() });
 
     fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
       target: { value: "A" },
@@ -169,28 +183,21 @@ describe("CreateSubAdminModal validation & fields", () => {
   });
 
   it("enforces password <= 128 on edit only when a new password is entered", async () => {
-    const onSave = vi.fn().mockResolvedValue(true);
-    render(
-      <CreateSubAdminModal
-        isOpen
-        mode="edit"
-        initialData={{
-          id: "sub-1",
-          name: "Rohan Sharma",
-          email: "rohan@example.com",
-          roleId: "r1",
-          role: "Manager",
-          date: "2030-05-20",
-          isActive: true,
-          status: "Active",
-          permissions: {},
-          rawPermissions: [],
-        }}
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={vi.fn()}
-        onSave={onSave}
-      />
-    );
+    const { onSave } = renderCreateSubAdminModal({
+      mode: "edit",
+      initialData: {
+        id: "sub-1",
+        name: "Rohan Sharma",
+        email: "rohan@example.com",
+        roleId: "r1",
+        role: "Manager",
+        date: "2030-05-20",
+        isActive: true,
+        status: "Active",
+        permissions: {},
+        rawPermissions: [],
+      },
+    });
 
     fireEvent.change(screen.getByPlaceholderText("Leave blank to keep current"), {
       target: { value: "a".repeat(129) },
@@ -240,16 +247,7 @@ describe("useSubAdmins clamping & saveSubAdmin error handling", () => {
   });
 
   it("validates required empty fields, invalid email format, and mismatched passwords", () => {
-    const onSave = vi.fn();
-    render(
-      <CreateSubAdminModal
-        isOpen
-        mode="create"
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={vi.fn()}
-        onSave={onSave}
-      />
-    );
+    const { onSave } = renderCreateSubAdminModal({ onSave: vi.fn() });
 
     fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
     expect(screen.getByText("Full name is required")).toBeInTheDocument();
@@ -273,42 +271,15 @@ describe("useSubAdmins clamping & saveSubAdmin error handling", () => {
   });
 
   it("toggles Export CSV Access switch and passes canExportCsv on save", async () => {
-    const onSave = vi.fn().mockResolvedValue(true);
-    render(
-      <CreateSubAdminModal
-        isOpen
-        mode="create"
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={vi.fn()}
-        onSave={onSave}
-      />
-    );
+    const { onSave } = renderCreateSubAdminModal();
 
     const toggle = screen.getByRole("switch", { name: "Allow Export CSV" });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-checked", "true");
 
-    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
-      target: { value: "Rohan Sharma" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
-      target: { value: "rohan@example.com" },
-    });
-    fireEvent.change(screen.getAllByRole("combobox")[0], {
-      target: { value: "r1" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.click(screen.getByText("dd/mm/yyyy"));
-    fireEvent.click(
-      screen.getByRole("button", { name: String(new Date().getDate()) })
-    );
-    fireEvent.click(screen.getByLabelText(/Dashboard/i));
+    fillValidSubAdminForm();
+    selectExpiryDate();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
@@ -319,46 +290,19 @@ describe("useSubAdmins clamping & saveSubAdmin error handling", () => {
   });
 
   it("accepts today's date and future dates in ExpiryDatePicker and rejects past dates", async () => {
-    const pad = (n) => String(n).padStart(2, "0");
     const now = new Date();
-    const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    const futureMonth = new Date(now.getFullYear(), now.getMonth() + 1, 15);
-    const futureIso = `${futureMonth.getFullYear()}-${pad(futureMonth.getMonth() + 1)}-15`;
-
-    const onSave = vi.fn().mockResolvedValue(true);
-    const { container } = render(
-      <CreateSubAdminModal
-        isOpen
-        mode="create"
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={vi.fn()}
-        onSave={onSave}
-      />
+    const todayIso = formatLocalDateIso(now);
+    const futureIso = formatLocalDateIso(
+      new Date(now.getFullYear(), now.getMonth() + 1, 15)
     );
 
-    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
-      target: { value: "Rohan Sharma" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
-      target: { value: "rohan@example.com" },
-    });
-    fireEvent.change(screen.getAllByRole("combobox")[0], {
-      target: { value: "r1" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.click(screen.getByLabelText(/Dashboard/i));
+    const { container, onSave } = renderCreateSubAdminModal();
+    fillValidSubAdminForm();
 
     // Open calendar: previous month's dates must be disabled and not selectable
     fireEvent.click(screen.getByText("dd/mm/yyyy"));
     const calendarPopup = container.querySelector(".w-\\[280px\\]");
-    const navButtons = calendarPopup.querySelectorAll("button");
-    const prevMonthBtn = navButtons[0];
-    const nextMonthBtn = navButtons[1];
+    const [prevMonthBtn, nextMonthBtn] = calendarPopup.querySelectorAll("button");
 
     fireEvent.click(prevMonthBtn);
     const pastDayBtn = screen.getByRole("button", { name: "15" });
@@ -391,79 +335,31 @@ describe("useSubAdmins clamping & saveSubAdmin error handling", () => {
     expect(onSave.mock.calls[1][0].expiryDate).toBe(futureIso);
   });
 
-  it("displays validation error and prevents submission when a past or invalid expiry date is present on create", async () => {
-    const now = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    const yesterdayIso = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+  it.each([
+    [
+      "past",
+      () => {
+        const now = new Date();
+        return formatLocalDateIso(
+          new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+        );
+      },
+      "Expiry date cannot be earlier than the current date.",
+    ],
+    ["invalid", () => "2026-02-30", "Invalid expiry date."],
+  ])(
+    "displays validation error and prevents submission for %s expiry date on create",
+    (_label, getDateValue, expectedMessage) => {
+      const { onSave } = renderCreateSubAdminModal({
+        initialData: { date: getDateValue() },
+        onSave: vi.fn(),
+      });
 
-    const onSave = vi.fn().mockResolvedValue(true);
-    const { rerender } = render(
-      <CreateSubAdminModal
-        key="past"
-        isOpen
-        mode="create"
-        initialData={{ date: yesterdayIso }}
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={vi.fn()}
-        onSave={onSave}
-      />
-    );
+      fillValidSubAdminForm();
+      fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
 
-    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
-      target: { value: "Rohan Sharma" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
-      target: { value: "rohan@example.com" },
-    });
-    fireEvent.change(screen.getAllByRole("combobox")[0], {
-      target: { value: "r1" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.click(screen.getByLabelText(/Dashboard/i));
-
-    fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
-    expect(
-      screen.getByText("Expiry date cannot be earlier than the current date.")
-    ).toBeInTheDocument();
-    expect(onSave).not.toHaveBeenCalled();
-
-    rerender(
-      <CreateSubAdminModal
-        key="invalid"
-        isOpen
-        mode="create"
-        initialData={{ date: "2026-02-30" }}
-        roles={[{ id: "r1", name: "Manager" }]}
-        onClose={vi.fn()}
-        onSave={onSave}
-      />
-    );
-
-    fireEvent.change(screen.getByPlaceholderText("Enter full name"), {
-      target: { value: "Rohan Sharma" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Enter email address"), {
-      target: { value: "rohan@example.com" },
-    });
-    fireEvent.change(screen.getAllByRole("combobox")[0], {
-      target: { value: "r1" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Minimum 8 characters"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
-      target: { value: "Password@123" },
-    });
-    fireEvent.click(screen.getByLabelText(/Dashboard/i));
-
-    fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
-    expect(screen.getByText("Invalid expiry date.")).toBeInTheDocument();
-    expect(onSave).not.toHaveBeenCalled();
-  });
+      expect(screen.getByText(expectedMessage)).toBeInTheDocument();
+      expect(onSave).not.toHaveBeenCalled();
+    }
+  );
 });
