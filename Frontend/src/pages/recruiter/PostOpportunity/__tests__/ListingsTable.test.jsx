@@ -318,6 +318,38 @@ describe("ListingsTable", () => {
       expect(inTable().queryByText("Backend Developer")).toBeNull();
     });
 
+    it("renders all 8 dropdown options and filters Draft, Deleted, and Deleted by Admin", () => {
+      const extraRows = [
+        jobRow,
+        internshipRow,
+        { ...jobRow, id: "d1", jobTitle: "Draft Role", status: "Draft", rawStatus: "DRAFT" },
+        { ...jobRow, id: "del1", jobTitle: "Recruiter Deleted Role", status: "Deleted", rawStatus: "DELETED", isDeletedByAdmin: false },
+        { ...jobRow, id: "del2", jobTitle: "Admin Deleted Role", status: "Deleted by Admin", rawStatus: "DELETED", isDeletedByAdmin: true },
+      ];
+      renderTable({ listings: extraRows });
+
+      fireEvent.click(screen.getByText("All Opportunities"));
+      for (const label of ["All Opportunities", "Jobs", "Internships", "Active", "Closed", "Draft", "Deleted", "Deleted by Admin"]) {
+        expect(screen.getAllByText(label, { selector: "button" }).length).toBeGreaterThanOrEqual(1);
+      }
+
+      fireEvent.click(screen.getByText("Deleted by Admin", { selector: "button" }));
+      expect(inTable().getByText("Admin Deleted Role")).toBeDefined();
+      expect(inTable().queryByText("Recruiter Deleted Role")).toBeNull();
+      expect(inTable().queryByText("Backend Developer")).toBeNull();
+    });
+
+    it("hides Delete action for Deleted and Deleted by Admin opportunities", () => {
+      renderTable({
+        listings: [
+          { ...jobRow, id: "del1", jobTitle: "Recruiter Deleted Role", status: "Deleted", rawStatus: "DELETED", isDeletedByAdmin: false },
+          { ...jobRow, id: "del2", jobTitle: "Admin Deleted Role", status: "Deleted by Admin", rawStatus: "DELETED", isDeletedByAdmin: true },
+        ],
+      });
+      expect(screen.queryByLabelText("More options")).toBeNull();
+      expect(screen.queryByText("Delete")).toBeNull();
+    });
+
     it("filters by position", () => {
       renderTable();
       fireEvent.change(screen.getByDisplayValue("All Positions"), {
