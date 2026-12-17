@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import API from "../../../../utils/api";
+import { getPublicProgramPricing } from "../../../../services/programPricing.service";
 
 const PROGRAM_CONFIG = [
   {
@@ -52,16 +52,6 @@ const formatPrice = (price, currency = "INR") => {
   }
 };
 
-// API can return the list directly or nested under programs / pricingModels.
-const extractRecords = (responseData) => {
-  if (Array.isArray(responseData)) return responseData;
-  if (Array.isArray(responseData?.programs)) return responseData.programs;
-  if (Array.isArray(responseData?.pricingModels)) {
-    return responseData.pricingModels;
-  }
-  return [];
-};
-
 const CareerProgram = () => {
   const navigate = useNavigate();
   const [programs, setPrograms] = useState({});
@@ -73,9 +63,7 @@ const CareerProgram = () => {
 
     const fetchProgramPricing = async () => {
       try {
-        const response = await API.get("/premium/program-pricing");
-
-        const records = extractRecords(response?.data?.data);
+        const records = await getPublicProgramPricing();
 
         const programMap = {};
 

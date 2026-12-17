@@ -1,9 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
 import { Route, Routes, Navigate } from "react-router-dom";
 
 import RecruiterManageHiringLayout from "../layouts/RecruiterManageHiringLayout";
 import ProtectedRoute from "./ProtectedRoute";
-import Loader from "../components/Common_ui/Loader/Loader";
+import { FullscreenSuspenseOutlet } from "../components/Common_ui/SuspenseOutlet";
 import { ADMIN_LOGIN_ROUTE } from "../utils/helper/recruiterBasePath";
 
 // Lazy-loaded pages
@@ -49,31 +49,29 @@ const JobDetails = lazy(
 
 const RecruiterManageHiringRoute = () => {
   return (
-    <Suspense fallback={<Loader fullscreen />}>
-      <Routes>
-        <Route
-          element={
-            <ProtectedRoute
-              redirectTo={ADMIN_LOGIN_ROUTE}
-              allowedRoles={[
-                "recruiter",
-                "employer",
-                "company",
-                "managed_hiring_recruiter",
-                "managed_recruiter",
-              ]}
-            />
-          }
-        >
-          {/* Recruiter Details Routes */}
+    <Routes>
+      <Route
+        element={
+          <ProtectedRoute
+            redirectTo={ADMIN_LOGIN_ROUTE}
+            allowedRoles={[
+              "recruiter",
+              "employer",
+              "company",
+              "managed_hiring_recruiter",
+              "managed_recruiter",
+            ]}
+          />
+        }
+      >
+        <Route element={<FullscreenSuspenseOutlet />}>
           <Route path="info" element={<RecruiterInfo />} />
-          <Route path="company-info" element={<Navigate to="../profile" replace />} />
-
-          {/* Post-opportunity pages - Outside Main Layout */}
           <Route path="post-job" element={<PostJob />} />
           <Route path="post-internship" element={<PostInternship />} />
-          <Route path="job-post" element={<Navigate to="../post-job" replace />} />
-          <Route path="internship-post" element={<Navigate to="../post-internship" replace />} />
+        </Route>
+        <Route path="company-info" element={<Navigate to="../profile" replace />} />
+        <Route path="job-post" element={<Navigate to="../post-job" replace />} />
+        <Route path="internship-post" element={<Navigate to="../post-internship" replace />} />
 
           {/* Protected Recruiter Manage Hiring Layout Routes */}
           <Route element={<RecruiterManageHiringLayout />}>
@@ -102,8 +100,7 @@ const RecruiterManageHiringRoute = () => {
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
-      </Routes>
-    </Suspense>
+    </Routes>
   );
 };
 
