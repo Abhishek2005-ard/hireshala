@@ -167,9 +167,9 @@ test("admin middleware maps sidebar section routers to their permission modules"
     // Path-scoped router.use keeps the scoped segment in req.baseUrl.
     ["/api/v1/admin/recruiter-management/managed-hr", "recruiter-account-management"],
     ["/api/v1/college-enquiries", "premium-internship-program"],
-    ["/api/v1/admin/internship-profiles", "content-management"],
-    ["/api/v1/admin/launchpad-profiles", "content-management"],
-    ["/api/v1/admin/premium-opportunities", "job-posted-list"],
+    ["/api/v1/admin/internship-profiles", "internship-profiles"],
+    ["/api/v1/admin/launchpad-profiles", "launchpad-profiles"],
+    ["/api/v1/admin/premium-opportunities", "premium-opportunities"],
     ["/api/v1/admin/student-accounts", "student-account-status"],
     ["/api/v1/admin/student-management", "student-account-status"],
     ["/api/v1/admin/user-management", "student-account-status"],
