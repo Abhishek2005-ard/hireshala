@@ -2,6 +2,8 @@
 
 
 
+import { sanitizeHtml } from "../../../../utils/helper/sanitizeHtml";
+
 const renderHtmlOrList = (content) => {
   if (!content) return null;
 
@@ -11,7 +13,7 @@ const renderHtmlOrList = (content) => {
       return (
         <div
           className="text-[#334155] font-medium leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-2 [&_li]:mb-1 [&_p]:mb-2"
-          dangerouslySetInnerHTML={{ __html: joined }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(joined) }}
         />
       );
     }
@@ -30,7 +32,7 @@ const renderHtmlOrList = (content) => {
     return (
       <div
         className="text-[#334155] font-medium leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-2 [&_li]:mb-1 [&_p]:mb-2"
-        dangerouslySetInnerHTML={{ __html: str }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(str) }}
       />
     );
   }
