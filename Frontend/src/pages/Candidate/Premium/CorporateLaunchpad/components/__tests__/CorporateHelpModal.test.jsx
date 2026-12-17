@@ -23,8 +23,8 @@ const candidateProfileHookMock = vi.hoisted(() => ({
 vi.mock("../../../../../../hooks/useCandidateProfile", () => candidateProfileHookMock);
 
 vi.mock("../../../../../../components/Common_ui/Select/Select", () => ({
-  default: ({ value, onChange, placeholder, error }) => (
-    <div data-testid="mock-select-wrapper">
+  default: ({ value, onChange, placeholder, error, options }) => (
+    <div data-testid="mock-select-wrapper" data-options={JSON.stringify(options || [])}>
       <input
         data-testid="mock-topic-select"
         value={value}
@@ -179,9 +179,9 @@ describe("CorporateHelpModal Component", () => {
 
   describe("D. Topic Mapping and API Payloads", () => {
     const expectedMappings = [
-      { label: "₹1,000 registration fee", apiVal: "REGISTRATION_FEE" },
+      { label: "Registration fee", apiVal: "REGISTRATION_FEE" },
       { label: "Total program fee and payment schedule", apiVal: "PROGRAM_FEE_AND_PAYMENT" },
-      { label: "60-day deployment commitment", apiVal: "DEPLOYMENT_COMMITMENT" },
+      { label: "Deployment commitment", apiVal: "DEPLOYMENT_COMMITMENT" },
       { label: "Refund policy", apiVal: "REFUND_POLICY" },
       { label: "Eligibility and preferred domain", apiVal: "ELIGIBILITY_AND_PREFERRED_DOMAIN" },
       { label: "Program details", apiVal: "PROGRAM_DETAILS" },
@@ -403,6 +403,27 @@ describe("CorporateHelpModal Component", () => {
     });
   });
 
+  const fillAndSubmitHelpForm = (topicLabel, questionText) => {
+    fireEvent.change(screen.getByPlaceholderText("Your name"), {
+      target: { name: "fullName", value: "User" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
+      target: { name: "mobileNumber", value: "9876543210" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
+      target: { name: "email", value: "user@example.com" },
+    });
+    fireEvent.change(screen.getByTestId("mock-topic-select"), {
+      target: { value: topicLabel },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
+      target: { name: "question", value: questionText },
+    });
+    fireEvent.submit(
+      screen.getByRole("button", { name: /submit enquiry/i }).closest("form")
+    );
+  };
+
   describe("G. Loading and Disabled States", () => {
     it("disables buttons and shows spinner while submitting", async () => {
       let resolvePromise;
@@ -414,27 +435,9 @@ describe("CorporateHelpModal Component", () => {
 
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
 
-      fireEvent.change(screen.getByPlaceholderText("Your name"), {
-        target: { name: "fullName", value: "User" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-        target: { name: "mobileNumber", value: "9876543210" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-        target: { name: "email", value: "user@example.com" },
-      });
-      fireEvent.change(screen.getByTestId("mock-topic-select"), {
-        target: { value: "Program details" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-        target: { name: "question", value: "Details query" },
-      });
-
       const submitBtn = screen.getByRole("button", { name: /submit enquiry/i });
       const cancelBtn = screen.getByRole("button", { name: /cancel/i });
-      const form = submitBtn.closest("form");
-
-      fireEvent.submit(form);
+      fillAndSubmitHelpForm("Program details", "Details query");
 
       expect(screen.getByText("Loading...")).toBeDefined();
       expect(submitBtn.disabled).toBe(true);
@@ -443,6 +446,37 @@ describe("CorporateHelpModal Component", () => {
       resolvePromise({ data: { success: true } });
       await waitFor(() => {
         expect(submitBtn.disabled).toBe(false);
+      });
+    });
+
+    it("uses current plan registration fee and deployment commitment when programData is provided", async () => {
+      PrivateApi.post.mockResolvedValue({ data: { success: true } });
+
+      render(
+        <CorporateHelpModal
+          isOpen={true}
+          onClose={mockOnClose}
+          programData={{
+            price: 120000,
+            registrationCharge: 2500,
+            deploymentCommitment: 45,
+          }}
+        />
+      );
+
+      const options = JSON.parse(
+        screen.getByTestId("mock-select-wrapper").getAttribute("data-options")
+      );
+      expect(options).toContain("₹2,500 registration fee");
+      expect(options).toContain("45-day deployment commitment");
+
+      fillAndSubmitHelpForm("₹2,500 registration fee", "Fee query");
+
+      await waitFor(() => {
+        expect(PrivateApi.post).toHaveBeenCalledWith(
+          "/premium/corporate-launchpad/help-enquiries",
+          expect.objectContaining({ topic: "REGISTRATION_FEE" })
+        );
       });
     });
   });
