@@ -1,40 +1,9 @@
+import '../../../../test-utils/enquiryPageMocks';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import CorporateLaunchpad from '../CorporateLaunchpadEnquiries';
 import PrivateApi from '../../../../utils/privateApi';
-
-vi.mock('../../../../utils/privateApi', () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
-vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
-  default: (props) => (
-    <div data-testid="mock-enquiry-module">
-      <span data-testid="export-filename">{props.exportFilename}</span>
-      <span data-testid="category-column-key">{props.categoryColumn.key}</span>
-      <span data-testid="category-column-label">{props.categoryColumn.label}</span>
-      <span data-testid="search-placeholder">{props.searchPlaceholder}</span>
-      <div data-testid="enquiry-rows">
-        {props.initialData?.map((item) => (
-          <div key={item.id} data-testid={`row-${item.id}`}>
-            <span data-testid={`sNo-${item.id}`}>{item.sNo}</span>
-            <span data-testid={`uniqueId-${item.id}`}>{item.uniqueId}</span>
-            <span data-testid={`name-${item.id}`}>{item.name}</span>
-            <span data-testid={`email-${item.id}`}>{item.email}</span>
-            <span data-testid={`mobile-${item.id}`}>{item.mobile}</span>
-            <span data-testid={`topic-${item.id}`}>{item.topic}</span>
-            <span data-testid={`status-${item.id}`}>{item.status}</span>
-            <span data-testid={`enquiryDate-${item.id}`}>{item.enquiryDate}</span>
-            <span data-testid={`rawDate-${item.id}`}>{item.rawDate}</span>
-            <span data-testid={`desc-${item.id}`}>{item.description}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  ),
-}));
+import { expectEnquiryTextValues } from '../../../../test-utils/enquiryTextAssertions';
 
 describe('CorporateLaunchpad Component (Admin Enquiries)', () => {
   beforeEach(() => {
@@ -99,6 +68,7 @@ describe('CorporateLaunchpad Component (Admin Enquiries)', () => {
           mobileNumber: '9123456780',
           topic: 'DEPLOYMENT_COMMITMENT',
           status: 'CLOSED',
+          studentId: 'STU-2026-002',
           question: 'How does deployment work?',
           createdAt: '2026-06-20T14:45:00.000Z',
         },
@@ -134,72 +104,32 @@ describe('CorporateLaunchpad Component (Admin Enquiries)', () => {
         expect(screen.getByTestId('mock-enquiry-module')).toBeDefined();
       });
 
-      // Module level props
-      expect(screen.getByTestId('export-filename').textContent).toBe(
-        'corporate_launchpad_enquiries'
-      );
-      expect(screen.getByTestId('category-column-key').textContent).toBe('topic');
-      expect(screen.getByTestId('category-column-label').textContent).toBe('Topic');
-      expect(screen.getByTestId('search-placeholder').textContent).toBe(
-        'Search by name, ID, email or mobile...'
-      );
-
-      // Record 1 (RESOLVED status, CLP id, Title Case topic, valid date)
-      expect(screen.getByTestId('sNo-6735a1b2c3d4e5f67890abcd').textContent).toBe('1');
-      expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'CLP-90ABCD'
-      );
-      expect(screen.getByTestId('name-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'Alice Smith'
-      );
-      expect(screen.getByTestId('email-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'alice@example.com'
-      );
-      expect(screen.getByTestId('mobile-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        '9876543210'
-      );
-      expect(screen.getByTestId('topic-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'Registration Fee'
-      );
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'Resolved'
-      );
-      expect(screen.getByTestId('rawDate-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        '2026-05-15'
-      );
-      expect(screen.getByTestId('desc-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'What is the fee structure?'
-      );
-
-      // Record 2 (CLOSED status -> Resolved)
-      expect(screen.getByTestId('sNo-6735a1b2c3d4e5f67890ef01').textContent).toBe('2');
-      expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'CLP-90EF01'
-      );
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'Resolved'
-      );
-      expect(screen.getByTestId('topic-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'Deployment Commitment'
-      );
-
-      // Record 3 (PENDING status -> Pending, null createdAt -> "—" and "")
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f678902233').textContent).toBe(
-        'Pending'
-      );
-      expect(screen.getByTestId('enquiryDate-6735a1b2c3d4e5f678902233').textContent).toBe(
-        '—'
-      );
-      expect(screen.getByTestId('rawDate-6735a1b2c3d4e5f678902233').textContent).toBe('');
-      expect(screen.getByTestId('topic-6735a1b2c3d4e5f678902233').textContent).toBe(
-        'Program Fee And Payment'
-      );
-
-      // Record 4 (UNKNOWN_STATUS -> Pending, null topic -> "")
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f678904455').textContent).toBe(
-        'Pending'
-      );
-      expect(screen.getByTestId('topic-6735a1b2c3d4e5f678904455').textContent).toBe('');
+      expectEnquiryTextValues([
+        ['export-filename', 'corporate_launchpad_enquiries'],
+        ['category-column-key', 'topic'],
+        ['category-column-label', 'Topic'],
+        ['search-placeholder', 'Search by name, ID, email or mobile...'],
+        ['sNo-6735a1b2c3d4e5f67890abcd', '1'],
+        ['uniqueId-6735a1b2c3d4e5f67890abcd', 'CLP-90ABCD'],
+        ['name-6735a1b2c3d4e5f67890abcd', 'Alice Smith'],
+        ['email-6735a1b2c3d4e5f67890abcd', 'alice@example.com'],
+        ['mobile-6735a1b2c3d4e5f67890abcd', '9876543210'],
+        ['topic-6735a1b2c3d4e5f67890abcd', 'Registration Fee'],
+        ['status-6735a1b2c3d4e5f67890abcd', 'Resolved'],
+        ['rawDate-6735a1b2c3d4e5f67890abcd', '2026-05-15'],
+        ['desc-6735a1b2c3d4e5f67890abcd', 'What is the fee structure?'],
+        ['sNo-6735a1b2c3d4e5f67890ef01', '2'],
+        ['uniqueId-6735a1b2c3d4e5f67890ef01', 'CLP-90EF01'],
+        ['status-6735a1b2c3d4e5f67890ef01', 'Closed'],
+        ['studentId-6735a1b2c3d4e5f67890ef01', 'STU-2026-002'],
+        ['topic-6735a1b2c3d4e5f67890ef01', 'Deployment Commitment'],
+        ['status-6735a1b2c3d4e5f678902233', 'Pending'],
+        ['enquiryDate-6735a1b2c3d4e5f678902233', '—'],
+        ['rawDate-6735a1b2c3d4e5f678902233', ''],
+        ['topic-6735a1b2c3d4e5f678902233', 'Program Fee And Payment'],
+        ['status-6735a1b2c3d4e5f678904455', 'Pending'],
+        ['topic-6735a1b2c3d4e5f678904455', ''],
+      ]);
     });
 
     it('handles empty response gracefully', async () => {

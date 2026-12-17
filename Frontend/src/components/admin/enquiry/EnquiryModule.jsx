@@ -29,8 +29,8 @@ export default function EnquiryModule({
   // Dynamic live stats calculation
   const stats = useMemo(() => {
     const total = enquiries.length;
-    const pending = enquiries.filter((e) => e.status === 'Pending').length;
-    const resolved = enquiries.filter((e) => e.status === 'Resolved').length;
+    const pending = enquiries.filter((e) => ['Pending', 'In Progress'].includes(e.status)).length;
+    const resolved = enquiries.filter((e) => ['Resolved', 'Closed'].includes(e.status)).length;
     return { total, pending, resolved };
   }, [enquiries]);
 
@@ -38,6 +38,7 @@ export default function EnquiryModule({
   const columns = useMemo(() => {
     return [
       { key: 'sNo', label: 'S.No.' },
+      { key: 'studentId', label: 'Student ID' },
       { key: 'uniqueId', label: 'Unique ID' },
       { key: 'name', label: 'Name' },
       { key: 'email', label: 'Email ID' },
@@ -71,12 +72,13 @@ export default function EnquiryModule({
       if (term.length > 0) {
         const matchesName = item.name?.toLowerCase().includes(term);
         const matchesId = item.uniqueId?.toLowerCase().includes(term);
+        const matchesStudentId = item.studentId?.toLowerCase().includes(term);
         const matchesEmail = item.email?.toLowerCase().includes(term);
         const matchesMobile = (item.mobile || item.whatsapp)?.toLowerCase().includes(term);
         const categoryVal = item[categoryColumn.key]?.toLowerCase();
         const matchesCategory = categoryVal?.includes(term);
 
-        if (!matchesName && !matchesId && !matchesEmail && !matchesMobile && !matchesCategory) {
+        if (!matchesName && !matchesId && !matchesStudentId && !matchesEmail && !matchesMobile && !matchesCategory) {
           return false;
         }
       }
@@ -133,6 +135,7 @@ export default function EnquiryModule({
     }
     const headers = [
       'S.No.',
+      'Student ID',
       'Unique ID',
       'Name',
       'Email ID',
@@ -144,6 +147,7 @@ export default function EnquiryModule({
 
     const rows = filteredAndSortedEnquiries.map((e) => [
       e.sNo,
+      e.studentId || '',
       e.uniqueId,
       e.name,
       e.email,
@@ -161,19 +165,25 @@ export default function EnquiryModule({
   };
 
   const handleStatusUpdate = async (id, newStatus) => {
-    setEnquiries((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e))
-    );
-    setSelectedEnquiry((prev) =>
-      prev && prev.id === id ? { ...prev, status: newStatus } : prev
-    );
     if (onStatusChange) {
       try {
         await onStatusChange(id, newStatus);
+        setEnquiries((prev) =>
+          prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e))
+        );
+        setSelectedEnquiry((prev) =>
+          prev && prev.id === id ? { ...prev, status: newStatus } : prev
+        );
       } catch (err) {
         console.error("Status update error in EnquiryModule:", err);
       }
+      return;
     }
+
+    setEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e)));
+    setSelectedEnquiry((prev) =>
+      prev && prev.id === id ? { ...prev, status: newStatus } : prev
+    );
   };
 
   return (
