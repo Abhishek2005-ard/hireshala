@@ -211,4 +211,92 @@ describe("TotalVacancies live integration", () => {
     });
     expect(getAdminVacancies).toHaveBeenCalledTimes(2);
   });
+
+  it("renders public Share URLs for Normal/Premium Jobs and Internships without redirecting to external companyWebsite", async () => {
+    getAdminVacancies.mockResolvedValueOnce({
+      success: true,
+      data: {
+        vacancies: [
+          {
+            id: "j1",
+            slug: "normal-job-slug",
+            jobId: "JOB-1",
+            profile: "Normal Job",
+            opportunityKind: "JOB",
+            isManaged: false,
+            jobUrl: "https://external.example.com",
+          },
+          {
+            id: "i1",
+            slug: "normal-intern-slug",
+            jobId: "INT-1",
+            profile: "Normal Intern",
+            opportunityKind: "INTERNSHIP",
+            isManaged: false,
+            jobUrl: "",
+          },
+          {
+            id: "pj1",
+            jobId: "JOB-2",
+            profile: "Premium Job",
+            opportunityKind: "JOB",
+            isManaged: true,
+            jobUrl: "/premium-opportunities/job/pj1",
+          },
+          {
+            id: "pi1",
+            slug: "prem-intern-slug",
+            jobId: "INT-2",
+            profile: "Premium Intern",
+            opportunityKind: "INTERNSHIP",
+            isManaged: true,
+            jobUrl: "https://another-external.example.com",
+          },
+        ],
+        totalCount: 4,
+      },
+    });
+
+    render(<TotalVacancies />);
+
+    const links = await screen.findAllByRole("link", { name: /View Job/i });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/jobs/normal-job-slug",
+      "/internships/normal-intern-slug",
+      "/premium-opportunities/job/pj1",
+      "/premium-opportunities/internship/prem-intern-slug",
+    ]);
+  });
+
+  it("rejects protocol-relative URLs and omits link when both slug and id are missing", async () => {
+    getAdminVacancies.mockResolvedValueOnce({
+      success: true,
+      data: {
+        vacancies: [
+          {
+            id: "j-proto",
+            jobId: "JOB-PROTO",
+            profile: "Protocol Relative",
+            opportunityKind: "JOB",
+            isManaged: false,
+            jobUrl: "//evil.example.com/phish",
+          },
+          {
+            jobId: "JOB-NOID",
+            profile: "Missing ID",
+            opportunityKind: "JOB",
+            isManaged: false,
+            jobUrl: "",
+          },
+        ],
+        totalCount: 2,
+      },
+    });
+
+    render(<TotalVacancies />);
+
+    const links = await screen.findAllByRole("link", { name: /View Job/i });
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toBe("/jobs/j-proto");
+  });
 });

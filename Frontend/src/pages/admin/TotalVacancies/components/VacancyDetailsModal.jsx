@@ -2,6 +2,7 @@ import { memo } from "react";
 import { formatRecruiterId } from "../../../../utils/helper/adminMapperUtils";
 import { X } from "lucide-react";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
+import { resolvePublicJobUrl } from "../utils/jobUrl";
 
 const isSafeInternalPath = (url) =>
   typeof url === "string" && url.startsWith("/") && !url.startsWith("//");
@@ -33,17 +34,7 @@ const renderOptionalLink = (url, { allowInternalPath = false } = {}) => {
 const VacancyDetailsModal = ({ isOpen, onClose, vacancy }) => {
   if (!isOpen || !vacancy) return null;
 
-  const fallbackPath =
-    vacancy.opportunityKind === "INTERNSHIP"
-      ? vacancy.id
-        ? `/internships/${vacancy.id}`
-        : ""
-      : vacancy.jobId
-        ? `/jobs/${vacancy.jobId}`
-        : vacancy.id
-          ? `/jobs/${vacancy.id}`
-          : "";
-  const jobUrl = vacancy.jobUrl || fallbackPath;
+  const jobUrl = resolvePublicJobUrl(vacancy);
   const qualification = vacancy.qualification || "—";
   const skills = vacancy.skills || "—";
 
@@ -192,7 +183,7 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy }) => {
                   <span className="block text-[11px] font-medium text-[#64748B] mb-1">
                     Job URL
                   </span>
-                  {renderOptionalLink(jobUrl, { allowInternalPath: !vacancy.jobUrl })}
+                  {renderOptionalLink(jobUrl, { allowInternalPath: true })}
                 </div>
               </div>
 
