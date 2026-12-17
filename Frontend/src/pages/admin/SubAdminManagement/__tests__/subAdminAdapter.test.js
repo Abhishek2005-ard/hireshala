@@ -465,4 +465,30 @@ describe('adaptRolesFromApi', () => {
     expect(adaptRolesFromApi(null)).toEqual([]);
     expect(adaptRolesFromApi({})).toEqual([]);
   });
+
+  it('keeps deselected pages unchecked on round-trip even when sibling pages remain granted', () => {
+    const permissions = createEmptyPermissions();
+    permissions.jobs_posted_list = { page: true, view: true, edit: true };
+    permissions.under_review = { page: true, view: true, edit: false };
+    permissions.premium_opportunity = { page: false, view: false, edit: false };
+    permissions.recruiter_plan_management = { page: false, view: false, edit: false };
+    permissions.managed_hiring_control = { page: true, view: true, edit: true };
+
+    const rawPermissions = [
+      { module: 'job-posted-list', actions: ['view', 'edit'] },
+      { module: 'premium-opportunities', actions: ['view', 'edit'] },
+      { module: 'under-review', actions: ['view'] },
+      { module: 'recruiter-account-management', actions: ['view', 'edit'] },
+      { module: 'recruiter-plan-management', actions: ['view'] },
+    ];
+
+    const saved = uiPermissionsToApi(permissions, rawPermissions);
+    const reloaded = apiPermissionsToUi(saved);
+
+    expect(reloaded.jobs_posted_list).toEqual({ page: true, view: true, edit: true });
+    expect(reloaded.under_review).toEqual({ page: true, view: true, edit: false });
+    expect(reloaded.premium_opportunity).toEqual({ page: false, view: false, edit: false });
+    expect(reloaded.recruiter_plan_management).toEqual({ page: false, view: false, edit: false });
+    expect(reloaded.managed_hiring_control).toEqual({ page: true, view: true, edit: true });
+  });
 });
