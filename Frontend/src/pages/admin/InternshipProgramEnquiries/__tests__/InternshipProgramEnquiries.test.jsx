@@ -22,6 +22,7 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
           return (
             <div key={testKey} data-testid={`row-${testKey}`}>
               <span data-testid={`sNo-${testKey}`}>{item.sNo}</span>
+              <span data-testid={`studentId-${testKey}`}>{item.studentId}</span>
               <span data-testid={`uniqueId-${testKey}`}>{item.uniqueId}</span>
               <span data-testid={`name-${testKey}`}>{item.name}</span>
               <span data-testid={`email-${testKey}`}>{item.email}</span>
@@ -172,7 +173,7 @@ describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
         'Looking for web dev internship'
       );
 
-      // Record 2: fallback uniqueId from _id slice, phoneNumber, querySummary, CLOSED -> Resolved
+      // Record 2: fallback uniqueId from _id slice, phoneNumber, querySummary, CLOSED
       expect(screen.getByTestId('sNo-6735a1b2c3d4e5f67890ef01').textContent).toBe('2');
       expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890ef01').textContent).toBe(
         'PIP-90EF01'
@@ -183,9 +184,7 @@ describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
       expect(screen.getByTestId('profile-6735a1b2c3d4e5f67890ef01').textContent).toBe(
         'App Development'
       );
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'Resolved'
-      );
+      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890ef01').textContent).toBe('Closed');
 
       // Record 3: fallback uniqueId from _id, mobile prop, fallback profile, null date -> '—' and ''
       expect(screen.getByTestId('sNo-6735a1b2c3d4e5f678902233').textContent).toBe('3');
