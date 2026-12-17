@@ -5,11 +5,18 @@ import {
   isDuplicateErrorForField,
 } from "../../auth/utils/student-id.util.js";
 
+import { sanitizeRecruiterGovernmentId } from "../helper/governmentId.helper.js";
+
 const RECRUITER_UNIQUE_ID_PREFIX = "HSR";
 const MAX_RECRUITER_CREATE_ATTEMPTS = 5;
 
 const omitRecruiterUniqueId = (_document, value) => {
   delete value.recruiterUniqueId;
+  delete value.idNumberHash;
+  if (value.idNumber) {
+    const sanitized = sanitizeRecruiterGovernmentId(value);
+    value.idNumber = sanitized.idNumber;
+  }
   return value;
 };
 
@@ -154,6 +161,13 @@ const recruiterSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
+    },
+
+    idNumberHash: {
+      type: String,
+      trim: true,
+      default: "",
+      select: false,
     },
 
     companyEmail: {

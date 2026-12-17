@@ -14,6 +14,10 @@ import {
   calculateRecruiterCompletion,
   getPostingEligibility,
 } from "../helper/profileCompletion.helper.js";
+import {
+  resolveGovernmentIdUpdate,
+  sanitizeRecruiterGovernmentId,
+} from "../helper/governmentId.helper.js";
 
 
 /**
@@ -34,7 +38,7 @@ export const getRecruiterProfile = async (userId) => {
     : null;
   const eligibility = getPostingEligibility(recruiter, company);
 
-  const recruiterObj = recruiter?.toObject ? recruiter.toObject() : { ...recruiter };
+  const recruiterObj = sanitizeRecruiterGovernmentId(recruiter);
   delete recruiterObj.recruiterUniqueId;
   return {
     ...recruiterObj,
@@ -72,10 +76,17 @@ export const updateRecruiterProfile = async (
     contactNumber: profileData.contactNumber || profileData.contactNo,
     whatsappNumber: profileData.whatsappNumber || profileData.whatsappNo,
     linkedinUrl: profileData.linkedinUrl || profileData.linkedInUrl,
-    governmentIdType: profileData.governmentIdType || profileData.idProofType,
-    idProofType: profileData.idProofType || profileData.governmentIdType,
     profileCompleted: true,
   };
+
+  Object.assign(
+    normalizedData,
+    resolveGovernmentIdUpdate({
+      incomingIdType: profileData.governmentIdType ?? profileData.idProofType,
+      incomingIdNumber: profileData.idNumber,
+      existingRecruiter: recruiter,
+    }),
+  );
 
   if (profileData.companyId !== undefined && profileData.companyId !== null && profileData.companyId !== "") {
     if (!mongoose.Types.ObjectId.isValid(profileData.companyId)) {
@@ -169,5 +180,7 @@ normalizedData.profileCompleted =
   }
 
 
-  return updatedRecruiter;
+  const sanitizedUpdated = sanitizeRecruiterGovernmentId(updatedRecruiter);
+  delete sanitizedUpdated.recruiterUniqueId;
+  return sanitizedUpdated;
 };

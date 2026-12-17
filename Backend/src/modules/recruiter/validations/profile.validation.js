@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
 import { z } from "zod";
+import {
+  governmentIdZodFields,
+  refineGovernmentIdPayload,
+} from "../helper/governmentId.helper.js";
 
 const emptyStringToUndefined = (value) => {
   if (typeof value === "string" && value.trim() === "") {
@@ -93,23 +97,11 @@ export const updateRecruiterProfileSchema = z
       z.string().trim().max(200).optional(),
     ),
 
-    governmentIdType: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
-
-    idProofType: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
-
-    idNumber: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
+    ...governmentIdZodFields,
 
     joiningDate: z.preprocess(
       emptyStringToUndefined,
       z.coerce.date().optional(),
     ),
-  });
+  })
+  .superRefine(refineGovernmentIdPayload);
