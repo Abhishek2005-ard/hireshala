@@ -81,7 +81,7 @@ describe('Delete Post End-to-End Flow', () => {
     expect(screen.getByText('Deleted by Admin')).toBeTruthy();
     expect(screen.getByText(/Misleading salary range/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
     expect(screen.queryByText('Edit')).toBeNull();
     expect(screen.queryByText('Close')).toBeNull();
   });
