@@ -16,7 +16,9 @@ const formatEnquiries = (enquiries) => enquiries.map((enquiry, index) => {
 
   return {
     id: enquiry._id,
+    statusId: enquiry.statusId || enquiry._id,
     sNo: index + 1,
+    studentId: enquiry.studentId || '',
     uniqueId: `CLP-${String(enquiry._id).slice(-6).toUpperCase()}`,
     name: enquiry.fullName,
     email: enquiry.email,
