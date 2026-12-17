@@ -177,7 +177,7 @@ export const exportRecruitersController = asyncHandler(
       search,
       status,
       dateRange,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const allowedStatuses = [
       "under_review",

@@ -11,7 +11,7 @@ import {
 } from "../services/industry-partner-management.service.js";
 
 export const getAllPartnersController = asyncHandler(async (req, res) => {
-  const { search, visible, category, page = 1, limit = 20 } = req.query;
+  const { search, visible, category, page = 1, limit = 20 } = req.validatedQuery || req.query;
 
   const result = await getAllPartnersService({
     search: search?.trim(),

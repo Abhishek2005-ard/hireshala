@@ -168,36 +168,69 @@ function assignRecruiterJobOwnership(jobData, company, recruiter, isAdminManaged
   jobData.badge = "Posted Directly by Company";
 }
 
+const ALLOWED_JOB_CLIENT_FIELDS = [
+  "title",
+  "employmentType",
+  "numberOfOpenings",
+  "experience",
+  "category",
+  "department",
+  "workMode",
+  "location",
+  "package",
+  "aboutTheRole",
+  "preferredQualifications",
+  "roleResponsibilities",
+  "eligibility",
+  "requirements",
+  "skills",
+  "status",
+  "employeeBenefits",
+  "additionalEmployeeBenefits",
+  "hiringHighlights",
+  "applicationEndDate",
+  "additionalInfo",
+  "additionalCompensation",
+  "contactEmail",
+  "applicationInstructions",
+  "postingPlan",
+  "plan",
+];
+
+const pickAllowedJobFields = (source = {}) =>
+  Object.fromEntries(
+    Object.entries(source).filter(
+      ([key, value]) => ALLOWED_JOB_CLIENT_FIELDS.includes(key) && value !== undefined,
+    ),
+  );
+
 async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
   const isStarterPlan =
     String(jobData.postingPlan || "").toUpperCase() === "PREMIUM" ||
     String(jobData.plan || "").toUpperCase() === "PREMIUM";
 
-  const publishedOrReview = isAdminManaged
-    ? JOB_STATUS.PUBLISHED
-    : JOB_STATUS.UNDER_REVIEW;
-  const publishedDate = isAdminManaged ? new Date() : null;
+  // Server owns payment state; a new listing always begins unpaid until payment verification succeeds.
+  jobData.isPaid = false;
+  jobData.paymentId = null;
 
   if (isStarterPlan) {
     jobData.postingPlan = "PREMIUM";
     jobData.plan = "PREMIUM";
-    if (!jobData.isPaid) {
-      jobData.isPaid = false;
-      jobData.status =
-        jobData.status === JOB_STATUS.DRAFT
-          ? JOB_STATUS.DRAFT
-          : JOB_STATUS.PENDING_PAYMENT;
-      jobData.publishedAt = null;
-      return;
-    }
-    jobData.status = publishedOrReview;
-    jobData.publishedAt = publishedDate;
+    jobData.status =
+      jobData.status === JOB_STATUS.DRAFT
+        ? JOB_STATUS.DRAFT
+        : JOB_STATUS.PENDING_PAYMENT;
+    jobData.publishedAt = null;
     return;
   }
 
   jobData.postingPlan = "FREE";
   jobData.plan = "FREE";
-  jobData.isPaid = false;
+
+  const publishedOrReview = isAdminManaged
+    ? JOB_STATUS.PUBLISHED
+    : JOB_STATUS.UNDER_REVIEW;
+  const publishedDate = isAdminManaged ? new Date() : null;
 
   if (jobData.status === JOB_STATUS.DRAFT) {
     jobData.publishedAt = null;
@@ -213,6 +246,10 @@ async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
 }
 
 export const createJobService = async (jobData, user) => {
+  const safeJobData = pickAllowedJobFields(jobData);
+  safeJobData.isPaid = false;
+  safeJobData.paymentId = null;
+
   const company = await findCompanyByRecruiterId(user.id);
 
   if (!company) {
@@ -222,12 +259,12 @@ export const createJobService = async (jobData, user) => {
   let recruiter = null;
 
   if (user.role === ROLES.ADMIN) {
-    jobData.companyId = company._id;
-    jobData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
-    jobData.isManaged = true;
-    jobData.badge = "Managed by Hireshala";
-    jobData.status = JOB_STATUS.PUBLISHED;
-    jobData.publishedAt = new Date();
+    safeJobData.companyId = company._id;
+    safeJobData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
+    safeJobData.isManaged = true;
+    safeJobData.badge = "Managed by Hireshala";
+    safeJobData.status = JOB_STATUS.PUBLISHED;
+    safeJobData.publishedAt = new Date();
   } else {
     recruiter = await Recruiter.findOne({
       userId: user.id,
@@ -243,13 +280,13 @@ export const createJobService = async (jobData, user) => {
     await enforceManagedHiringHrAccess(recruiter, user.email);
 
     const isAdminManaged = isManagedHiringRecruiter(recruiter, user.email);
-    assignRecruiterJobOwnership(jobData, company, recruiter, isAdminManaged);
-    await applyRecruiterJobPlan(jobData, recruiter, isAdminManaged);
+    assignRecruiterJobOwnership(safeJobData, company, recruiter, isAdminManaged);
+    await applyRecruiterJobPlan(safeJobData, recruiter, isAdminManaged);
   }
 
-  jobData.jobId = await generateJobId();
+  safeJobData.jobId = await generateJobId();
 
-  const createdJob = await createJob(jobData);
+  const createdJob = await createJob(safeJobData);
   if (recruiter && shouldNotifyManagerOnOpportunitySubmit(null, createdJob.status)) {
     await notifyManagerOpportunityPosted({
       recruiter,
@@ -369,18 +406,20 @@ export const updateJobService = async (jobId, updateData, user) => {
       throw new ApiError(400, "Only draft, rejected or recheck jobs can be modified.");
     }
 
+    const safeUpdateData = pickAllowedJobFields(updateData);
+
     await validateJobStatusUpdate(
       job,
-      updateData,
+      safeUpdateData,
       recruiter,
       isAdminManaged,
       isExpiredForRecruiter,
     );
 
-    if (isExpiredForRecruiter && updateData.status !== JOB_STATUS.CLOSED) {
+    if (isExpiredForRecruiter && safeUpdateData.status !== JOB_STATUS.CLOSED) {
       const nextDeadline =
-        updateData.applicationEndDate !== undefined
-          ? updateData.applicationEndDate
+        safeUpdateData.applicationEndDate !== undefined
+          ? safeUpdateData.applicationEndDate
           : job.applicationEndDate;
       const parsedDeadline = nextDeadline ? new Date(nextDeadline) : null;
 
@@ -395,43 +434,41 @@ export const updateJobService = async (jobId, updateData, user) => {
         );
       }
 
-      if (updateData.status === JOB_STATUS.DRAFT) {
-        updateData.status = JOB_STATUS.DRAFT;
-      } else if (isAdminManaged && updateData.status === JOB_STATUS.PUBLISHED) {
-        updateData.status = JOB_STATUS.PUBLISHED;
-        updateData.publishedAt = job.publishedAt || new Date();
+      if (safeUpdateData.status === JOB_STATUS.DRAFT) {
+        safeUpdateData.status = JOB_STATUS.DRAFT;
+      } else if (isAdminManaged && safeUpdateData.status === JOB_STATUS.PUBLISHED) {
+        safeUpdateData.status = JOB_STATUS.PUBLISHED;
+        safeUpdateData.publishedAt = job.publishedAt || new Date();
       } else {
-        updateData.status = JOB_STATUS.UNDER_REVIEW;
-        updateData.publishedAt = null;
+        safeUpdateData.status = JOB_STATUS.UNDER_REVIEW;
+        safeUpdateData.publishedAt = null;
       }
 
-      updateData.rejectionReason = "";
-      updateData.rejectedAt = null;
-      updateData.rejectedBy = null;
-      updateData.recheckReason = "";
-      updateData.recheckedAt = null;
-      updateData.recheckedBy = null;
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
     } else if (
-      updateData.status === JOB_STATUS.UNDER_REVIEW ||
-      updateData.status === JOB_STATUS.PUBLISHED
+      safeUpdateData.status === JOB_STATUS.UNDER_REVIEW ||
+      safeUpdateData.status === JOB_STATUS.PUBLISHED
     ) {
-      updateData.rejectionReason = "";
-      updateData.rejectedAt = null;
-      updateData.rejectedBy = null;
-      updateData.recheckReason = "";
-      updateData.recheckedAt = null;
-      updateData.recheckedBy = null;
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
     }
 
     if (isAdminManaged) {
-      updateData.isManaged = true;
-      updateData.badge = "Managed by Hireshala";
-      updateData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
+      safeUpdateData.isManaged = true;
+      safeUpdateData.badge = "Managed by Hireshala";
+      safeUpdateData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
     }
 
-    delete updateData.jobId;
-
-    const updatedJob = await updateJob(jobId, updateData);
+    const updatedJob = await updateJob(jobId, safeUpdateData);
     if (shouldNotifyManagerOnOpportunitySubmit(currentStatus, updatedJob?.status)) {
       await notifyManagerOpportunityPosted({
         recruiter,

@@ -5,6 +5,7 @@ import CorporateLaunchpad from "../../../premium/models/corporateLaunchpadApplic
 import CareerGuidance from "../../../career-guidance/models/career-guidance.model.js";
 import InternshipEnrollment from "../../enrollment-management/models/internship-enrollment.model.js";
 import LaunchpadEnrollment from "../../enrollment-management/models/launchpad-enrollment.model.js";
+import { escapeSearchTerm as escapeRegexSearchTerm } from "../../../../utils/regex.util.js";
 
 /* ACCOUNT STATISTICS */
 const getAccountStats = async (dateFilter = {}) => {
@@ -195,7 +196,7 @@ const getStudentAnalytics = async (dateFilter = {}) => {
 };
 
 const escapeSearchTerm = (term) =>
-  String(term).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  escapeRegexSearchTerm(term);
 
 const buildSearchConditions = (search) => {
   if (!search || String(search).trim() === "") return [];
@@ -584,12 +585,13 @@ const buildStatusConditions = (profileStatus, lookingFor) => {
     conditions.push({ profileCompleted: isComplete });
   }
 
-  if (lookingFor) {
+  const escapedLookingFor = escapeSearchTerm(lookingFor);
+  if (escapedLookingFor) {
     conditions.push({
       $or: [
-        { "preferences.preferredJobTypes": { $regex: lookingFor, $options: "i" } },
-        { opportunities: { $regex: lookingFor, $options: "i" } },
-        { preferredProfile: { $regex: lookingFor, $options: "i" } },
+        { "preferences.preferredJobTypes": { $regex: escapedLookingFor, $options: "i" } },
+        { opportunities: { $regex: escapedLookingFor, $options: "i" } },
+        { preferredProfile: { $regex: escapedLookingFor, $options: "i" } },
       ],
     });
   }

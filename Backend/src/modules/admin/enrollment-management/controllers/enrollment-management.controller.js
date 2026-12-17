@@ -92,7 +92,7 @@ const getLaunchpadEnrollments = asyncHandler(async (req, res) => {
     companyId,
     sortBy,
     sortOrder,
-  } = req.query;
+  } = req.validatedQuery || req.query;
 
   const result =
     await getLaunchpadEnrollmentsService({

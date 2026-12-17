@@ -11,6 +11,7 @@ import {
   corsSecurityOptions,
   protectCookieAuthenticatedRequests,
 } from "./middlewares/cors-security.middleware.js";
+import { rejectNoSqlOperators } from "./middlewares/noSqlInjection.middleware.js";
 
 import authRouter from "./modules/auth/index.js";
 import jobRouter from "./modules/job/index.js";
@@ -133,6 +134,7 @@ app.use(
 );
 
 app.use(cookieParser());
+app.use(rejectNoSqlOperators);
 app.use(protectCookieAuthenticatedRequests);
 app.use(morgan("dev"));
 
