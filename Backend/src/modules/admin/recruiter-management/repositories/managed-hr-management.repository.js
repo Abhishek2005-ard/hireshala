@@ -19,6 +19,7 @@ import {
   normalizeEmail,
 } from "../../../../utils/validation.util.js";
 import { KNOWN_MANAGED_HIRING_EMAILS } from "../../../recruiter/services/managedHiringLimits.service.js";
+import { resolveGovernmentIdUpdate } from "../../../recruiter/helper/governmentId.helper.js";
 
 export const formatHrRecord = (recruiter, stats = {}, jobsList = []) => {
   const user = recruiter.userId || {};
@@ -451,6 +452,12 @@ export const createManagedHrAccount = async (data = {}) => {
     ? new Date(portalExpiry)
     : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
 
+  const idUpdates = resolveGovernmentIdUpdate({
+    incomingIdType: data.governmentIdType ?? data.idProofType,
+    incomingIdNumber: data.idNumber,
+    existingRecruiter: null,
+  });
+
   if (!recruiter) {
     recruiter = await Recruiter.createWithRecruiterUniqueId({
       userId: user._id,
@@ -469,6 +476,7 @@ export const createManagedHrAccount = async (data = {}) => {
       accountStatus: isActive ? "approved" : "rejected",
       isCompanyVerified: true,
       profileCompleted: true,
+      ...idUpdates,
     });
   } else {
     recruiter.userId = user._id;
@@ -486,6 +494,7 @@ export const createManagedHrAccount = async (data = {}) => {
     recruiter.accountStatus = isActive ? "approved" : "rejected";
     recruiter.isCompanyVerified = true;
     recruiter.profileCompleted = true;
+    Object.assign(recruiter, idUpdates);
     await recruiter.save();
   }
 
@@ -640,6 +649,13 @@ export const updateManagedHrAccount = async (recruiterId, data = {}) => {
       );
     }
   }
+
+  const idUpdates = resolveGovernmentIdUpdate({
+    incomingIdType: data.governmentIdType ?? data.idProofType,
+    incomingIdNumber: data.idNumber,
+    existingRecruiter: recruiter,
+  });
+  Object.assign(recruiter, idUpdates);
 
   recruiter.isManagedHiringHr = true;
   recruiter.isAdminManaged = true;

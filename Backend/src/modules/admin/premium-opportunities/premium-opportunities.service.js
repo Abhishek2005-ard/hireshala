@@ -2,6 +2,7 @@ import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../job/models/job.model
 import Internship, { INTERNSHIP_STATUS, INTERNSHIP_POSTED_BY_TYPES } from "../../internship/models/internship.model.js";
 import Application from "../../application/models/application.model.js";
 import Interview from "../../interview/models/interview.model.js";
+import { sanitizeIdNumberForDisplay } from "../../recruiter/helper/governmentId.helper.js";
 import { buildSafeRegex } from "../../../utils/regex.util.js";
 
 const normalizeTypeFilter = (value) => {
@@ -42,11 +43,15 @@ const isPremiumRecord = (record) => {
 };
 
 const recruiterDisplayId = (recruiter) => {
+  const safeIdNumber = sanitizeIdNumberForDisplay(
+    recruiter?.governmentIdType || recruiter?.idProofType,
+    recruiter?.idNumber,
+  );
   const candidates = [
     recruiter?.recruiterUniqueId,
     recruiter?.managedHiringHrId,
     recruiter?.employeeId,
-    recruiter?.idNumber,
+    safeIdNumber,
   ];
   const validId = candidates.find(
     (val) => typeof val === "string" && val.trim() !== "" && !val.includes("@")
