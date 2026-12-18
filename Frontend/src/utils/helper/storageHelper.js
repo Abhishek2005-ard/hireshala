@@ -31,6 +31,7 @@ export const AUTH_STORAGE_KEYS = [
   "recruiterSelectedCompany",
   "recruiter-company",
   "candidate-signup-info",
+  "pendingCandidateSignup",
   "recruiterPortalMode",
   "managedHiringLocalSession"
 ];

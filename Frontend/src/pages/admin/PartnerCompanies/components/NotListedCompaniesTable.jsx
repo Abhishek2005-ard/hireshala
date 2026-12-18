@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ExternalLink } from "lucide-react";
 import AdminDataTable from "../../../../components/admin/common/AdminDataTable";
 import ViewButton from "../../../../components/admin/common/ViewButton";
+import { useAdminPagination } from "../../../../components/admin/common/useAdminPagination";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 export default function NotListedCompaniesTable({
@@ -10,20 +11,10 @@ export default function NotListedCompaniesTable({
   onAddToList,
   onViewCompany,
 }) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [prevCompanies, setPrevCompanies] = useState(companies);
-
-  if (prevCompanies !== companies) {
-    setPrevCompanies(companies);
-    setCurrentPage(1);
-  }
-
-  const totalEntries = companies.length;
-  const totalPages = Math.max(1, Math.ceil(totalEntries / rowsPerPage));
-  const startIndex = (currentPage - 1) * rowsPerPage;
-  const endIndex = Math.min(startIndex + rowsPerPage, totalEntries);
-  const currentRecords = companies.slice(startIndex, endIndex);
+  const { startIndex, currentRecords, paginationProps } = useAdminPagination(
+    companies,
+    [companies],
+  );
 
   const columns = useMemo(
     () => [
@@ -124,17 +115,7 @@ export default function NotListedCompaniesTable({
           Pending: {companies.length}
         </span>
       }
-      paginationProps={{
-        currentPage,
-        totalPages,
-        totalItems: totalEntries,
-        rowsPerPage,
-        onPageChange: setCurrentPage,
-        onRowsPerPageChange: (size) => {
-          setRowsPerPage(size);
-          setCurrentPage(1);
-        },
-      }}
+      paginationProps={paginationProps}
     />
   );
 }

@@ -238,6 +238,28 @@ export default function CompanyLogoManagement() {
 
   // Add / Edit Save (Website Logo)
   const handleSaveCompany = async (companyData) => {
+    const isVisible = companyData.visible !== undefined ? Boolean(companyData.visible) : true;
+    const payload = {
+      name: companyData.name,
+      organizationName: companyData.name,
+      website: companyData.website || "",
+      logoUrl: companyData.logoUrl || "",
+      logo: companyData.logoUrl || "",
+      logoKey: companyData.logoKey || (companyData.name ? companyData.name.toLowerCase().trim() : ""),
+      visible: isVisible,
+      showOnWebsite: isVisible,
+    };
+
+    const mapSavedCompany = (saved, fallbackId) => ({
+      ...saved,
+      id: saved._id || saved.id || fallbackId,
+      name: saved.organizationName || saved.name || companyData.name,
+      website: saved.website || companyData.website || "",
+      logoUrl: saved.logo || saved.logoUrl || companyData.logoUrl || "",
+      logoKey: saved.logoKey || companyData.logoKey || "",
+      visible: saved.showOnWebsite !== undefined ? Boolean(saved.showOnWebsite) : Boolean(companyData.visible),
+    });
+
     if (editingCompany) {
       const editId = editingCompany.id || editingCompany._id;
       if (!editId || String(editId).startsWith("comp-")) {
@@ -246,29 +268,12 @@ export default function CompanyLogoManagement() {
       }
 
       try {
-        const payload = {
-          name: companyData.name,
-          organizationName: companyData.name,
-          website: companyData.website || "",
-          logoUrl: companyData.logoUrl || "",
-          logo: companyData.logoUrl || "",
-          logoKey: companyData.logoKey || (companyData.name ? companyData.name.toLowerCase().trim() : ""),
-          visible: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-          showOnWebsite: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-        };
-
         const res = await updateWebsiteLogoApi(editId, payload);
         if (res.success && res.data) {
           const updated = res.data.data || res.data;
           const mapped = {
             ...editingCompany,
-            ...updated,
-            id: updated._id || updated.id || editId,
-            name: updated.organizationName || updated.name || companyData.name,
-            website: updated.website || companyData.website || "",
-            logoUrl: updated.logo || updated.logoUrl || companyData.logoUrl || "",
-            logoKey: updated.logoKey || companyData.logoKey || "",
-            visible: updated.showOnWebsite !== undefined ? Boolean(updated.showOnWebsite) : Boolean(companyData.visible),
+            ...mapSavedCompany(updated, editId),
           };
 
           setCompanies((prev) =>
@@ -284,27 +289,12 @@ export default function CompanyLogoManagement() {
       }
     } else {
       try {
-        const response = await createWebsiteLogoApi({
-          name: companyData.name,
-          organizationName: companyData.name,
-          website: companyData.website || "",
-          logoUrl: companyData.logoUrl || "",
-          logo: companyData.logoUrl || "",
-          logoKey: companyData.logoKey || (companyData.name ? companyData.name.toLowerCase().trim() : ""),
-          visible: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-          showOnWebsite: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-        });
+        const response = await createWebsiteLogoApi(payload);
 
         if (response.success && response.data) {
           const created = response.data.data || response.data;
           const mapped = {
-            ...created,
-            id: created._id || created.id,
-            name: created.organizationName || created.name || companyData.name,
-            website: created.website || companyData.website || "",
-            logoUrl: created.logo || created.logoUrl || companyData.logoUrl || "",
-            logoKey: created.logoKey || companyData.logoKey || "",
-            visible: created.showOnWebsite !== undefined ? Boolean(created.showOnWebsite) : Boolean(companyData.visible),
+            ...mapSavedCompany(created),
             addedAt: created.createdAt ? new Date(created.createdAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
           };
           setCompanies((prev) => [mapped, ...prev]);
