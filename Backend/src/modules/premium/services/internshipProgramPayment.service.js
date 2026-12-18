@@ -12,9 +12,8 @@ import PricingModel, {
 } from "../../admin/content-management/models/pricing-model.model.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
-import InternshipEnrollment, {
-  parseValidDurationDays,
-} from "../../admin/enrollment-management/models/internship-enrollment.model.js";
+import InternshipEnrollment from "../../admin/enrollment-management/models/internship-enrollment.model.js";
+import formatInternshipEnrollmentId from "../../admin/enrollment-management/utils/internshipEnrollmentId.util.js";
 import logger from "../../../config/logger.config.js";
 import Payment from "../../payment/models/payment.model.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
@@ -40,16 +39,6 @@ const STATUS_LABELS = Object.freeze({
   RUNNING: "Running",
   COMPLETED: "Completed",
 });
-
-const formatEnrollmentId = (enrollment, enrollmentDate) => {
-  const year = new Date(
-    enrollmentDate || enrollment?.createdAt || Date.now()
-  ).getUTCFullYear();
-  const suffix = String(enrollment?._id || "")
-    .slice(-6)
-    .toUpperCase();
-  return `HS-INT-${year}-${suffix || "000000"}`;
-};
 
 const ensureCandidateEnrollmentOrThrow = async (userId, orderId) => {
   const candidate = await findCandidateByUserId(userId);
@@ -368,7 +357,7 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
 
   return {
     enrolled: true,
-    enrollmentId: formatEnrollmentId(enrollment, enrollmentDate),
+    enrollmentId: formatInternshipEnrollmentId(enrollment),
     programName: pricing?.name || "Premium Internship Program",
     selectedRole: payment.selectedProfile || null,
     selectedCandidateType: payment.selectedCandidateType || null,

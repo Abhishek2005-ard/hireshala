@@ -27,6 +27,7 @@ import { ensureEnrollmentAtomic } from "../../../premium/services/internshipProg
 import PricingModel, { PRICING_KEYS } from "../../content-management/models/pricing-model.model.js";
 import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 import logger from "../../../../config/logger.config.js";
+import formatInternshipEnrollmentId from "../utils/internshipEnrollmentId.util.js";
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
@@ -876,6 +877,7 @@ const formatEnrollmentFields = (
     parseValidDate(enrollment?.createdAt) ?? paymentTimestamp;
 
   return {
+    enrollmentId: formatInternshipEnrollmentId(enrollment),
     name,
     email,
     phone,

@@ -142,6 +142,10 @@ test("Stage 2: Listing & pagination returns enriched records and verified feePai
     // Assert student formatting
     assert.equal(student.sNo, 1);
     assert.equal(String(student.id), String(enrollmentId));
+    assert.equal(
+      student.enrollmentId,
+      `INT-2026-${String(enrollmentId).slice(-6).toUpperCase()}`
+    );
     assert.equal(student.name, "John Doe");
     assert.equal(student.email, "john@example.com");
     assert.equal(student.phone, "9876543210");
