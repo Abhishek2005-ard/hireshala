@@ -283,8 +283,12 @@ describe("ContactSupport", () => {
     await user.click(submitBtn());
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nope"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Nope");
     expect(screen.queryByText("Enquiry Submitted Successfully")).not.toBeInTheDocument();
     expect(submitBtn()).toBeEnabled();
+
+    await user.type(summaryInput(), " updated");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("uses the default error message when success is false with no message", async () => {

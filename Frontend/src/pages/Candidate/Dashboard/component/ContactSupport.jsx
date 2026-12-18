@@ -67,6 +67,7 @@ export default function ContactSupport({ isOpen, onClose }) {
   });
 
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -117,6 +118,7 @@ export default function ContactSupport({ isOpen, onClose }) {
       message: "",
     });
     setErrors({});
+    setSubmitError("");
     setTicket(null);
     setLoading(false);
     onClose();
@@ -126,6 +128,7 @@ export default function ContactSupport({ isOpen, onClose }) {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: "" }));
+    setSubmitError("");
   };
 
   const validate = () => {
@@ -171,6 +174,7 @@ export default function ContactSupport({ isOpen, onClose }) {
   const handleSubmit = async () => {
     if (!validate()) return;
 
+    setSubmitError("");
     setLoading(true);
 
     try {
@@ -193,9 +197,10 @@ export default function ContactSupport({ isOpen, onClose }) {
       const response = await submitNeedHelp(payload, true);
 
       if (response?.success === false) {
-        toast.error(
-          response.message || "Something went wrong. Please try again."
-        );
+        const message =
+          response.message || "Something went wrong. Please try again.";
+        setSubmitError(message);
+        toast.error(message);
         setLoading(false);
         return;
       }
@@ -210,11 +215,12 @@ export default function ContactSupport({ isOpen, onClose }) {
       });
     } catch (error) {
       console.error("Support request submission failed:", error);
-      toast.error(
+      const message =
         error.response?.data?.message ||
-          error.message ||
-          "Failed to submit support request. Please try again."
-      );
+        error.message ||
+        "Failed to submit support request. Please try again.";
+      setSubmitError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -487,6 +493,15 @@ export default function ContactSupport({ isOpen, onClose }) {
                 )}
               </div>
             </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm font-medium text-red-700"
+              >
+                {submitError}
+              </div>
+            )}
 
             {/* Bottom Button Row */}
             <div className="mt-6 flex justify-end">
