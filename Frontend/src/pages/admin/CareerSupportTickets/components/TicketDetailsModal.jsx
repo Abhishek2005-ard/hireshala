@@ -118,7 +118,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket, onToggleStatus, isUpdatin
                     Unique ID
                   </span>
                   <p className="text-xs font-semibold text-[#0F172A]">
-                    {ticket.uniqueId}
+                    {ticket.studentId || "—"}
                   </p>
                 </div>
 
@@ -221,7 +221,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket, onToggleStatus, isUpdatin
                     Birthplace State
                   </span>
                   <p className="text-xs font-semibold text-[#0F172A]">
-                    {ticket.birthplaceState}
+                    {ticket.birthplaceState || "—"}
                   </p>
                 </div>
               </div>
@@ -232,7 +232,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket, onToggleStatus, isUpdatin
                     College State
                   </span>
                   <p className="text-xs font-semibold text-[#0F172A]">
-                    {ticket.collegeState}
+                    {ticket.collegeState || "—"}
                   </p>
                 </div>
 

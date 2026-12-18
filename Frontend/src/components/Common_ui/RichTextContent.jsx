@@ -1,3 +1,5 @@
+import { sanitizeHtml } from '../../utils/helper/sanitizeHtml';
+
 const HTML_TAG_RE = /<[a-z][\s\S]*>/i;
 
 const RICH_HTML_CLASSES =
@@ -103,7 +105,7 @@ export default function RichTextContent({ content, asList = false, className = '
     return (
       <div
         className={`${RICH_HTML_CLASSES} ${className}`.trim()}
-        dangerouslySetInnerHTML={{ __html: rawText }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(rawText) }}
       />
     );
   }

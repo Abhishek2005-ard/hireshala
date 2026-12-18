@@ -143,6 +143,7 @@ const requestTokenRefresh = async () => {
       {
         withCredentials: true,
         suppressErrorToast: true,
+        timeout: 10000,
       },
     );
   } catch (postErr) {
@@ -150,6 +151,7 @@ const requestTokenRefresh = async () => {
       return await API.get("/auth/refresh-token", {
         withCredentials: true,
         suppressErrorToast: true,
+        timeout: 10000,
       });
     }
     throw postErr;

@@ -13,6 +13,7 @@ import {
 import Loader from "../../../components/Common_ui/Loader/Loader";
 import CompanyLogo from "../../../features/internships/components/CompanyLogo";
 import { getApplicationById } from "../../../services/candidate/applicationServices";
+import { sanitizeHtml } from "../../../utils/helper/sanitizeHtml";
 import {
   extractCompanyName,
   extractLogoUrl,
@@ -336,8 +337,8 @@ const ApplicationDetail = () => {
             {details.aboutText ? (
               /<[a-z][\s\S]*>/i.test(details.aboutText) ? (
                 <div
-                  className="min-w-0 max-w-full wrap-anywhere [&_p]:mb-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: details.aboutText }}
+                  className="[&_p]:mb-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(details.aboutText) }}
                 />
               ) : (
                 details.aboutText

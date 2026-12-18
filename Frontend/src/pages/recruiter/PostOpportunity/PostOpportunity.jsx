@@ -31,12 +31,13 @@ const STATUS_FILTER_MAP = {
   Onhold: "ON_HOLD",
   Accepted: "PUBLISHED",
   Published: "PUBLISHED",
+  Active: "PUBLISHED",
   Draft: "DRAFT",
-  Closed: "EXPIRED",
+  Closed: "CLOSED",
   Expired: "EXPIRED",
   Rejected: "REJECTED",
-  Deleted: "DELETED",
-  "Deleted by Admin": "DELETED",
+  Deleted: "DELETED_BY_RECRUITER",
+  "Deleted by Admin": "DELETED_BY_ADMIN",
 };
 
 
@@ -62,11 +63,15 @@ const formatListingItem = (item, isInternship) => {
   const isPendingPayment = rawStatusUpper === "PENDING_PAYMENT" || rawStatusUpper === "PENDING PAYMENT";
   const isRejected = rawStatusUpper === "REJECTED" || rawStatusUpper === "REJECT";
   const isDeleted = rawStatusUpper === "DELETED" || item.isDeleted === true;
-  const deletedByRole = String(item.deletedByRole || item.deletedBy || "").trim().toUpperCase();
-  if (isDeleted && deletedByRole === "RECRUITER") return null;
+  const deleterRole = String(
+    item.deletedBy?.role || item.deletedByRole || ""
+  ).trim().toLowerCase();
+  const isDeletedByAdmin =
+    isDeleted && ["admin", "subadmin", "manager"].includes(deleterRole);
 
   let displayStatus = "Active";
-  if (isDeleted) displayStatus = "Deleted by Admin";
+  if (isDeletedByAdmin) displayStatus = "Deleted by Admin";
+  else if (isDeleted) displayStatus = "Deleted";
   else if (isClosedStatus) displayStatus = "Closed";
   else if (isRecheck) displayStatus = "Recheck";
   else if (isUnderReview) displayStatus = "Under Review";
@@ -139,6 +144,9 @@ const formatListingItem = (item, isInternship) => {
     },
 
     isInternship,
+    isDeletedByAdmin,
+    deletedAt: item.deletedAt || null,
+    deletionReason: item.deletionReason || "",
   };
 };
 
@@ -208,21 +216,20 @@ const PostOpportunity = ({ listType = "all" }) => {
       statusFilter &&
       statusFilter !== "All" &&
       statusFilter !== "Jobs" &&
-      statusFilter !== "Internships" &&
-      statusFilter !== "Active" &&
-      statusFilter !== "Closed" &&
-      statusFilter !== "Expired" &&
-      statusFilter !== "Deleted"
+      statusFilter !== "Internships"
     ) {
       params.status = STATUS_FILTER_MAP[statusFilter] || statusFilter.toUpperCase();
     }
 
     try {
       const promises = [];
-      if (listType === "all" || listType === "jobs") {
+      const includeJobs = (listType === "all" || listType === "jobs") && statusFilter !== "Internships";
+      const includeInternships = (listType === "all" || listType === "internships") && statusFilter !== "Jobs";
+
+      if (includeJobs) {
         promises.push(getRecruiterPostedJobs(params).then((res) => ({ type: "job", res })));
       }
-      if (listType === "all" || listType === "internships") {
+      if (includeInternships) {
         promises.push(getRecruiterPostedInternships(params).then((res) => ({ type: "internship", res })));
       }
 

@@ -1,12 +1,13 @@
 import { formatPrettyDate } from "../../../../../utils/helper/detailsDataHelper";
+import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
 
 const renderFormattedText = (content) => {
   if (!content) return null;
   if (typeof content === "string" && (content.includes("<") || content.includes(">"))) {
     return (
       <div
-        className="font-inter font-normal text-sm leading-relaxed text-slate-600 min-w-0 max-w-full wrap-anywhere [&_p]:mb-2 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-        dangerouslySetInnerHTML={{ __html: content }}
+        className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_p]:mb-2 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
       />
     );
   }
@@ -22,8 +23,8 @@ const renderListItem = (item) => {
   if (typeof item === "string" && (item.includes("<") || item.includes(">"))) {
     return (
       <div
-        className="font-inter font-normal text-sm leading-relaxed text-slate-600 min-w-0 max-w-full wrap-anywhere [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
-        dangerouslySetInnerHTML={{ __html: item }}
+        className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(item) }}
       />
     );
   }

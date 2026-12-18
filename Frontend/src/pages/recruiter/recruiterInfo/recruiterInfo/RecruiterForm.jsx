@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { ArrowRight, Loader2, Lock, Eye, EyeOff } from "lucide-react";
 import { recruiterProfileInfo } from "../../../../services/recuriter/recruiter-profile";
+import {
+  formatGovernmentIdInput,
+  getGovernmentIdMeta,
+  isMaskedAadhaar,
+  maskAadhaarNumber,
+  prepareGovernmentIdForSubmit,
+  validateGovernmentId,
+} from "../../../../utils/helper/governmentIdValidator";
 
 import {
   EMAIL_REGEX,
@@ -33,11 +41,18 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
     handleSubmit,
     setValue,
     setError,
-    formState: { errors, isSubmitting },
+    clearErrors,
+    control,
+    getValues,
+    trigger,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm({ mode: "onTouched" });
 
   const [isApiSubmitting, setIsApiSubmitting] = useState(false);
   const [showIdNumber, setShowIdNumber] = useState(false);
+  const [initialIdNumber, setInitialIdNumber] = useState("");
+  const selectedIdType = useWatch({ control, name: "governmentIdType" });
+  const idMeta = getGovernmentIdMeta(selectedIdType);
 
   // Load recruiter data from the API on component mount
   useEffect(() => {
@@ -60,12 +75,13 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             employeeId: apiData.employeeId || "",
             linkedInUrl: apiData.linkedinUrl || apiData.linkedInUrl || "",
             workLocation: apiData.workLocation || "",
-            governmentIdType: apiData.governmentIdType || "",
+            governmentIdType: apiData.governmentIdType || apiData.idProofType || "",
             idNumber: apiData.idNumber || "",
             companyName: apiData.companyName || "",
             companyEmail: apiData.corporateEmail || apiData.companyEmail || "",
             joiningDate: apiData.joiningDate || "",
           };
+          setInitialIdNumber(formData.idNumber);
 
           Object.keys(formData).forEach((key) => {
             if (formData[key]) {
@@ -108,6 +124,10 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   const onSubmit = async (data) => {
     setIsApiSubmitting(true);
     try {
+      const preparedIdNumber = prepareGovernmentIdForSubmit(
+        data.governmentIdType,
+        data.idNumber
+      );
       const apiPayload = {
         personalEmail: data.personalEmail,
         contactNumber: data.contactNo,
@@ -117,7 +137,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         employeeId: data.employeeId || "",
         workLocation: data.workLocation,
         governmentIdType: data.governmentIdType || "",
-        idNumber: data.idNumber || "",
+        idNumber: preparedIdNumber,
         companyName: data.companyName || "",
         companyEmail: data.companyEmail || data.personalEmail,
         joiningDate: data.joiningDate || new Date().toISOString().split("T")[0],
@@ -126,13 +146,32 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
       const response = await recruiterProfileInfo(apiPayload);
 
       if (response.success) {
-        onSubmitSuccess?.(data);
+        const displayId = String(data.governmentIdType || "").toLowerCase().includes("aadhaar")
+          ? maskAadhaarNumber(preparedIdNumber)
+          : preparedIdNumber;
+        onSubmitSuccess?.({ ...data, idNumber: displayId });
       } else {
-        const errorMessage =
-          response.error?.message ||
-          response.error ||
-          "Failed to save recruiter information. Please try again.";
-        alert(errorMessage);
+        const rawErrors = Array.isArray(response.fieldErrors)
+          ? response.fieldErrors
+          : Array.isArray(response.errors)
+            ? response.errors
+            : [];
+        let hasMappedError = false;
+        rawErrors.forEach((fe) => {
+          const rawField = fe?.field || fe?.path;
+          const field = rawField === "idProofType" ? "governmentIdType" : rawField;
+          if (field && fe?.message) {
+            setError(field, { type: "server", message: fe.message });
+            hasMappedError = true;
+          }
+        });
+        if (!hasMappedError) {
+          const errorMessage =
+            response.error?.message ||
+            response.error ||
+            "Failed to save recruiter information. Please try again.";
+          alert(errorMessage);
+        }
       }
     } catch (error) {
       console.error("Submission error:", error);
@@ -465,19 +504,33 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             >
               GOVERNMENT ID TYPE <span className="text-red-500 font-bold ml-0.5">*</span>
             </label>
-            <select
-              id="governmentIdType"
-              autoComplete="off"
-              className={`${getInputClass(errors.governmentIdType)} cursor-pointer`}
-              {...register("governmentIdType")}
-            >
-              <option value="">Select ID type</option>
-              <option value="Aadhaar Card">Aadhaar Card</option>
-              <option value="PAN Card">PAN Card</option>
-              <option value="Passport">Passport</option>
-              <option value="Voter ID">Voter ID</option>
-              <option value="Driving License">Driving License</option>
-            </select>
+              <select
+                id="governmentIdType"
+                autoComplete="off"
+                aria-invalid={Boolean(errors.governmentIdType)}
+                className={`${getInputClass(errors.governmentIdType)} cursor-pointer`}
+                {...register("governmentIdType", {
+                  required: FIELD_ERROR_MESSAGES.required("Government ID Type"),
+                  onChange: () => {
+                    clearErrors("idNumber");
+                    if (getValues("idNumber")) {
+                      void trigger("idNumber");
+                    }
+                  },
+                })}
+              >
+                <option value="">Select ID type</option>
+                <option value="Aadhaar Card">Aadhaar Card</option>
+                <option value="PAN Card">PAN Card</option>
+                <option value="Passport">Passport</option>
+                <option value="Voter ID">Voter ID</option>
+                <option value="Driving License">Driving License</option>
+              </select>
+              {errors.governmentIdType && (
+                <span role="alert" className={ERROR_CLASSES}>
+                  {errors.governmentIdType.message}
+                </span>
+              )}
           </div>
 
           {/* ID Number */}
@@ -492,10 +545,28 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
               <input
                 id="idNumber"
                 type={showIdNumber ? "text" : "password"}
-                placeholder="Enter ID number"
+                placeholder={idMeta.placeholder}
+                maxLength={idMeta.maxLength}
                 autoComplete="new-password"
+                aria-invalid={Boolean(errors.idNumber)}
                 className={`${getInputClass(errors.idNumber)} pr-10`}
-                {...register("idNumber")}
+                {...register("idNumber", {
+                  required: FIELD_ERROR_MESSAGES.required("ID Number"),
+                  validate: (value, formValues) =>
+                    validateGovernmentId(formValues?.governmentIdType, value, {
+                      allowMaskedAadhaar:
+                        !dirtyFields.idNumber && isMaskedAadhaar(initialIdNumber),
+                    }),
+                  onChange: (event) => {
+                    const formatted = formatGovernmentIdInput(
+                      getValues("governmentIdType"),
+                      event.target.value
+                    );
+                    if (formatted !== event.target.value) {
+                      event.target.value = formatted;
+                    }
+                  },
+                })}
               />
               <button
                 type="button"
@@ -506,6 +577,9 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                 {showIdNumber ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            {errors.idNumber && (
+              <span role="alert" className={ERROR_CLASSES}>{errors.idNumber.message}</span>
+            )}
           </div>
         </div>
 

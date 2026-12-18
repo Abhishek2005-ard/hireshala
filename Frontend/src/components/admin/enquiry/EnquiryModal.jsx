@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { X, CheckCircle2, Clock } from 'lucide-react';
+import { X, CheckCircle2, Clock, LoaderCircle } from 'lucide-react';
 
 export default function EnquiryModal({
   enquiry,
@@ -29,6 +29,12 @@ export default function EnquiryModal({
     enquiry.topic ||
     enquiry.subject ||
     '';
+  const statusTone = {
+    Pending: 'bg-amber-50 text-amber-600 border-amber-200',
+    'In Progress': 'bg-blue-50 text-blue-600 border-blue-200',
+    Resolved: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+    Closed: 'bg-slate-100 text-slate-600 border-slate-200',
+  }[enquiry.status] || 'bg-slate-50 text-slate-600 border-slate-200';
 
   return (
     <dialog
@@ -70,11 +76,7 @@ export default function EnquiryModal({
               <div className="flex items-center gap-2.5">
                 <span className="text-base font-medium text-slate-800">{enquiry.name}</span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-normal ${
-                    enquiry.status === 'Resolved'
-                      ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
-                      : 'bg-amber-50 text-amber-600 border-amber-200'
-                  }`}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-normal ${statusTone}`}
                 >
                   {enquiry.status}
                 </span>
@@ -85,6 +87,10 @@ export default function EnquiryModal({
 
           {/* Details list */}
           <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 flex flex-col gap-3 text-xs">
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-normal">Student ID</span>
+              <span className="text-slate-700 font-medium">{enquiry.studentId || '—'}</span>
+            </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
               <span className="text-slate-500 font-normal">Unique ID</span>
               <span className="text-slate-700 font-medium">{enquiry.uniqueId}</span>
@@ -115,31 +121,26 @@ export default function EnquiryModal({
         {/* Status updater footer */}
         <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
           <span className="text-xs text-slate-500 font-normal">Change Status:</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onStatusChange(enquiry.id, 'Pending')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-normal border transition-all cursor-pointer ${
-                enquiry.status === 'Pending'
-                  ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Pending</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onStatusChange(enquiry.id, 'Resolved')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-normal border transition-all cursor-pointer ${
-                enquiry.status === 'Resolved'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Resolved</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {[
+              { label: 'Pending', icon: Clock, active: 'bg-amber-500 text-white border-amber-500' },
+              { label: 'In Progress', icon: LoaderCircle, active: 'bg-blue-600 text-white border-blue-600' },
+              { label: 'Resolved', icon: CheckCircle2, active: 'bg-emerald-600 text-white border-emerald-600' },
+              { label: 'Closed', icon: X, active: 'bg-slate-600 text-white border-slate-600' },
+            ].map(({ label, icon: StatusIcon, active }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => onStatusChange(enquiry.id, label)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-normal border transition-all cursor-pointer ${
+                  enquiry.status === label ? `${active} shadow-xs` : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+                aria-pressed={enquiry.status === label}
+              >
+                <StatusIcon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
         </div>
       </div>

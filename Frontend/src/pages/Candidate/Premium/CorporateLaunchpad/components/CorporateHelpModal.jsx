@@ -1,22 +1,35 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { X, ArrowRight, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import PrivateApi from "../../../../../utils/privateApi";
 import Select from "../../../../../components/Common_ui/Select/Select";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
+import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
 
 // Display label -> API enum value
-const TOPICS = [
-  { label: "₹1,000 registration fee", value: "REGISTRATION_FEE" },
-  { label: "Total program fee and payment schedule", value: "PROGRAM_FEE_AND_PAYMENT" },
-  { label: "60-day deployment commitment", value: "DEPLOYMENT_COMMITMENT" },
-  { label: "Refund policy", value: "REFUND_POLICY" },
-  { label: "Eligibility and preferred domain", value: "ELIGIBILITY_AND_PREFERRED_DOMAIN" },
-  { label: "Program details", value: "PROGRAM_DETAILS" },
-  { label: "Other question", value: "PROGRAM_DETAILS" },
-];
+const buildTopics = (programData) => {
+  const pricing = readLaunchpadPricing(programData);
+  const registrationLabel =
+    pricing.isConfigured && pricing.registrationCharge > 0
+      ? `${formatRupees(pricing.registrationCharge)} registration fee`
+      : "Registration fee";
 
-const TOPIC_OPTIONS = TOPICS.map((t) => t.label);
+  const deploymentDays = Number(programData?.deploymentCommitment);
+  const deploymentLabel =
+    Number.isFinite(deploymentDays) && deploymentDays > 0
+      ? `${deploymentDays}-day deployment commitment`
+      : "Deployment commitment";
+
+  return [
+    { label: registrationLabel, value: "REGISTRATION_FEE" },
+    { label: "Total program fee and payment schedule", value: "PROGRAM_FEE_AND_PAYMENT" },
+    { label: deploymentLabel, value: "DEPLOYMENT_COMMITMENT" },
+    { label: "Refund policy", value: "REFUND_POLICY" },
+    { label: "Eligibility and preferred domain", value: "ELIGIBILITY_AND_PREFERRED_DOMAIN" },
+    { label: "Program details", value: "PROGRAM_DETAILS" },
+    { label: "Other question", value: "PROGRAM_DETAILS" },
+  ];
+};
 
 const EMPTY_FORM = {
   fullName: "",
@@ -49,13 +62,16 @@ function FormField({ label, error, multiline = false, ...inputProps }) {
   );
 }
 
-export default function CorporateHelpModal({ isOpen, onClose }) {
+export default function CorporateHelpModal({ isOpen, onClose, programData }) {
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const { profile, isLoading: isProfileLoading } = useCandidateProfile({
     enabled: isOpen,
   });
+
+  const topics = useMemo(() => buildTopics(programData), [programData]);
+  const topicOptions = useMemo(() => topics.map((t) => t.label), [topics]);
 
   useEffect(() => {
     if (isOpen && !isProfileLoading) {
@@ -107,7 +123,7 @@ export default function CorporateHelpModal({ isOpen, onClose }) {
 
     setLoading(true);
     try {
-      const topic = TOPICS.find((t) => t.label === formData.topic)?.value;
+      const topic = topics.find((t) => t.label === formData.topic)?.value;
       if (!topic) {
         setErrors((prev) => ({ ...prev, topic: "Please select a valid topic" }));
         return;
@@ -220,7 +236,7 @@ export default function CorporateHelpModal({ isOpen, onClose }) {
                 setFormData((prev) => ({ ...prev, topic: val }));
                 if (errors.topic) setErrors((prev) => ({ ...prev, topic: "" }));
               }}
-              options={TOPIC_OPTIONS}
+              options={topicOptions}
               placeholder="Select a topic"
               error={errors.topic}
             />
