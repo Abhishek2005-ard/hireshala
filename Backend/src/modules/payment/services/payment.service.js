@@ -5,6 +5,10 @@ import env from "../../../config/env.config.js";
 import paymentRepository from "../repositories/payment.repository.js";
 import { PAYMENT_STATUSES } from "../models/payment.model.js";
 
+const isSimulationAllowed = () =>
+  (process.env.NODE_ENV || env.NODE_ENV) !== "production" &&
+  process.env.ALLOW_SIMULATED_PAYMENTS === "true";
+
 const getRazorpayKeyId = () => process.env.RAZORPAY_KEY_ID || env.RAZORPAY_KEY_ID || "";
 const getRazorpaySecret = () => process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || "";
 
@@ -42,8 +46,15 @@ const createPaymentOrder = async ({
     }
   }
 
-  // Fallback / simulation order when Razorpay credentials are not configured or live call fails
+  // Fallback / simulation order only when explicitly opted-in outside production
   if (!order?.id) {
+    if (!isSimulationAllowed()) {
+      throw new Error(
+        razorpay
+          ? "Failed to create Razorpay payment order."
+          : "Razorpay payment gateway is not configured on this server."
+      );
+    }
     const simId = `order_sim_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     order = {
       id: simId,
@@ -90,9 +101,8 @@ const verifyPayment = async (payload) => {
   }
 
   const keySecret = getRazorpaySecret();
-  const isProduction = (process.env.NODE_ENV || env.NODE_ENV) === "production";
   const isSimulated =
-    !isProduction &&
+    isSimulationAllowed() &&
     String(razorpay_order_id).startsWith("order_sim_") &&
     String(existing.razorpayOrderId || "").startsWith("order_sim_");
 

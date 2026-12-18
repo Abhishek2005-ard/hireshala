@@ -10,9 +10,13 @@ import paymentService from "../src/modules/payment/services/payment.service.js";
 import paymentRepository from "../src/modules/payment/repositories/payment.repository.js";
 import Payment, { PAYMENT_MODULES, PAYMENT_STATUSES } from "../src/modules/payment/models/payment.model.js";
 
-test("paymentService.createPaymentOrder creates simulated order when live gateway is unconfigured", async () => {
+test("paymentService.createPaymentOrder creates simulated order when live gateway is unconfigured and simulation is enabled", async () => {
   const originalCreate = paymentRepository.createPayment;
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevAllowSim = process.env.ALLOW_SIMULATED_PAYMENTS;
   try {
+    process.env.NODE_ENV = "test";
+    process.env.ALLOW_SIMULATED_PAYMENTS = "true";
     let capturedData = null;
     paymentRepository.createPayment = async (data) => {
       capturedData = data;
@@ -32,6 +36,10 @@ test("paymentService.createPaymentOrder creates simulated order when live gatewa
     assert.strictEqual(capturedData.amount, 299);
     assert.strictEqual(capturedData.paymentStatus, PAYMENT_STATUSES.PENDING);
   } finally {
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevAllowSim === undefined) delete process.env.ALLOW_SIMULATED_PAYMENTS;
+    else process.env.ALLOW_SIMULATED_PAYMENTS = prevAllowSim;
     paymentRepository.createPayment = originalCreate;
   }
 });
@@ -39,8 +47,12 @@ test("paymentService.createPaymentOrder creates simulated order when live gatewa
 test("paymentService.verifyPayment verifies simulated order and updates database to SUCCESS", async () => {
   const originalFindByOrderId = paymentRepository.findPaymentByOrderId;
   const originalUpdate = paymentRepository.updatePaymentStatus;
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevAllowSim = process.env.ALLOW_SIMULATED_PAYMENTS;
 
   try {
+    process.env.NODE_ENV = "test";
+    process.env.ALLOW_SIMULATED_PAYMENTS = "true";
     const dummyOrderId = "order_sim_test_12345";
     const dummyPayment = {
       _id: new mongoose.Types.ObjectId(),
@@ -98,6 +110,10 @@ test("paymentService.verifyPayment verifies simulated order and updates database
       (err) => err.message.includes("Payment record not found")
     );
   } finally {
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevAllowSim === undefined) delete process.env.ALLOW_SIMULATED_PAYMENTS;
+    else process.env.ALLOW_SIMULATED_PAYMENTS = prevAllowSim;
     paymentRepository.findPaymentByOrderId = originalFindByOrderId;
     paymentRepository.updatePaymentStatus = originalUpdate;
   }
