@@ -526,12 +526,14 @@ export const findExistingCompanyByName = async (name) => {
   const verified = await Company.findOne({
     organizationName,
     verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+    isWebsiteLogo: { $ne: true },
   });
   if (verified) return verified;
 
   return await Company.findOne({
     organizationName,
     verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+    isWebsiteLogo: { $ne: true },
   });
 };
 
@@ -869,17 +871,25 @@ export const promoteCompanyService = async (companyId, promotionData = {}, admin
       throw new ApiError(400, "Company name is required for promotion");
     }
 
-    // Check duplicate verified company with identical normalized name (excluding this company._id)
+    // Check duplicate verified directory company with identical normalized name (excluding this company._id)
     const normalizedTarget = normalizeCompanyName(targetName);
     const escaped = escapeRegExp(normalizedTarget.slice(0, 200));
-    const duplicateVerified = await Company.findOne({
-      _id: { $ne: company._id },
-      organizationName: { $regex: new RegExp(`^${escaped}$`, "i") },
-      verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
-    });
+    const isSameVerifiedName =
+      company.verificationStatus === COMPANY_VERIFICATION_STATUS.VERIFIED &&
+      normalizeCompanyName(company.organizationName || "") === normalizedTarget;
 
-    if (duplicateVerified) {
-      throw new ApiError(409, "A verified company with this name already exists in the directory.");
+    if (!isSameVerifiedName) {
+      const duplicateVerified = await Company.findOne({
+        _id: { $ne: company._id },
+        organizationName: { $regex: new RegExp(`^${escaped}$`, "i") },
+        verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+        isWebsiteLogo: { $ne: true },
+        showInDirectory: { $ne: false },
+      });
+
+      if (duplicateVerified) {
+        throw new ApiError(409, "A verified company with this name already exists in the directory.");
+      }
     }
 
     const targetEmail = (
