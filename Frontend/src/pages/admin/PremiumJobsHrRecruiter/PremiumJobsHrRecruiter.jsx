@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import ManagedHiringHeader from "./components/ManagedHiringHeader";
 import ManagedHiringKpiCards from "./components/ManagedHiringKpiCards";
@@ -6,15 +6,17 @@ import PerformanceAndLeaderboard from "./components/PerformanceAndLeaderboard";
 import HrAccountListTable from "./components/HrAccountListTable";
 import PaidActivityTable from "./components/PaidActivityTable";
 import IndividualHrTracker from "./components/IndividualHrTracker";
-import CreateHrAccountView from "./components/CreateHrAccountView";
-import EditHrModal from "./components/EditHrModal";
-import ViewHrModal from "./components/ViewHrModal";
-import DeleteHrModal from "./components/DeleteHrModal";
+
+const CreateHrAccountView = lazy(() => import("./components/CreateHrAccountView"));
+const EditHrModal = lazy(() => import("./components/EditHrModal"));
+const ViewHrModal = lazy(() => import("./components/ViewHrModal"));
+const DeleteHrModal = lazy(() => import("./components/DeleteHrModal"));
 import {
   getStoredHrAccounts,
   saveStoredHrAccounts,
 } from "../../../utils/helper/managedHiringAccounts";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import API from "../../../utils/api";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
@@ -116,6 +118,7 @@ export default function ManagedHiring() {
 
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [viewingHr, setViewingHr] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("premium-jobs-hr-recruiter");
 
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingHr, setDeletingHr] = useState(null);
@@ -162,7 +165,8 @@ export default function ManagedHiring() {
   const handleOpenView = useCallback((hr) => {
     setViewingHr(hr);
     setIsViewOpen(true);
-  }, []);
+    openRouteId(hr?.recruiterId || hr?.id || hr?._id);
+  }, [openRouteId]);
 
   // Open Delete modal
   const handleOpenDelete = useCallback((hr) => {
@@ -366,10 +370,12 @@ export default function ManagedHiring() {
 
   if (viewMode === "create") {
     return (
-      <CreateHrAccountView
-        onBack={handleBackToList}
-        onCreateHr={handleSaveHr}
-      />
+      <Suspense fallback={null}>
+        <CreateHrAccountView
+          onBack={handleBackToList}
+          onCreateHr={handleSaveHr}
+        />
+      </Suspense>
     );
   }
 
@@ -432,27 +438,42 @@ export default function ManagedHiring() {
       <IndividualHrTracker hrAccounts={hrAccounts} />
 
       {/* Modals */}
-      <EditHrModal
-        isOpen={isEditOpen}
-        onClose={() => setIsEditOpen(false)}
-        onSave={handleSaveHr}
-        onDelete={handleOpenDelete}
-        hr={editingHr}
-      />
+      {isEditOpen && (
+        <Suspense fallback={null}>
+          <EditHrModal
+            isOpen={isEditOpen}
+            onClose={() => setIsEditOpen(false)}
+            onSave={handleSaveHr}
+            onDelete={handleOpenDelete}
+            hr={editingHr}
+          />
+        </Suspense>
+      )}
 
-      <ViewHrModal
-        isOpen={isViewOpen}
-        onClose={() => setIsViewOpen(false)}
-        onDelete={handleOpenDelete}
-        hr={viewingHr}
-      />
+      {isViewOpen && (
+        <Suspense fallback={null}>
+          <ViewHrModal
+            isOpen={isViewOpen}
+            onClose={() => {
+              setIsViewOpen(false);
+              closeRouteId();
+            }}
+            onDelete={handleOpenDelete}
+            hr={viewingHr}
+          />
+        </Suspense>
+      )}
 
-      <DeleteHrModal
-        isOpen={isDeleteOpen}
-        onClose={() => setIsDeleteOpen(false)}
-        onConfirm={handleDeleteHr}
-        hr={deletingHr}
-      />
+      {isDeleteOpen && (
+        <Suspense fallback={null}>
+          <DeleteHrModal
+            isOpen={isDeleteOpen}
+            onClose={() => setIsDeleteOpen(false)}
+            onConfirm={handleDeleteHr}
+            hr={deletingHr}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

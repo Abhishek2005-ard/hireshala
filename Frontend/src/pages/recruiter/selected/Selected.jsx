@@ -4,7 +4,7 @@ import { Eye, UserCheck } from "lucide-react";
 import {
   getSelectedCandidates,
   updateRecruiterApplicationStatus,
-} from "../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../services/recruiter/recruiter-candidate&interview";
 import {
   RecruiterPageHeader,
   RecruiterStatsCards,

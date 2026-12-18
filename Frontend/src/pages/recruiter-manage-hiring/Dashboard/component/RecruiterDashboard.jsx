@@ -6,13 +6,13 @@ import {
   getRecruiterPostedJobs,
   updateJob,
   deleteJob,
-} from "../../../../services/recuriter/recruiter-job";
+} from "../../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../../services/recuriter/recruiter-internship";
-import { getRecruiterApplicationStats } from "../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../services/recruiter/recruiter-internship";
+import { getRecruiterApplicationStats } from "../../../../services/recruiter/recruiter-candidate&interview";
 
 import DashboardHeader from "./DashboardHeader";
 import DashboardStats from "./DashboardStats";
@@ -29,7 +29,7 @@ import {
   getItemTimestamp,
 } from "./dashboardHelpers";
 
-const RecuriterDashboard = () => {
+const RecruiterDashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const basePath = location.pathname.startsWith("/premium-hr-recruiter")
@@ -359,5 +359,5 @@ navigate(`${basePath}/internship-post`, {
   );
 };
 
-export default RecuriterDashboard;
+export default RecruiterDashboard;
 

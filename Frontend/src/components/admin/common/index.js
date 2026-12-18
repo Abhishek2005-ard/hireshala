@@ -14,6 +14,8 @@ export { default as EmptyTableRow } from "./EmptyTableRow.jsx";
 export { default as OpportunityTableHead } from "./OpportunityTableHead.jsx";
 
 // Core Reusable Admin UI Components
+export { default as AdminDataTable } from "./AdminDataTable.jsx";
+export { default as AdminDetailList } from "./AdminDetailList.jsx";
 export { default as AdminPageHeader } from "./AdminPageHeader.jsx";
 export { default as AdminStatusBadge } from "./AdminStatusBadge.jsx";
 export { default as AdminStatsGrid, AdminStatCard } from "./AdminStatsGrid.jsx";

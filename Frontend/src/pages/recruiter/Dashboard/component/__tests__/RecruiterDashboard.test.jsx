@@ -1,19 +1,19 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, waitFor, act } from "@testing-library/react";
-import RecuriterDashboard from "../RecuriterDashboard";
+import RecruiterDashboard from "../RecruiterDashboard";
 import {
   getRecruiterPostedJobs,
   updateJob,
   deleteJob,
   RecruiterDashboardStats,
-} from "../../../../../services/recuriter/recruiter-job";
+} from "../../../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../../../services/recuriter/recruiter-internship";
-import { getRecruiterApplicationStats } from "../../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../../services/recruiter/recruiter-internship";
+import { getRecruiterApplicationStats } from "../../../../../services/recruiter/recruiter-candidate&interview";
 import toast from "react-hot-toast";
 
 const navigate = vi.fn();
@@ -26,20 +26,20 @@ vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("../../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-job", () => ({
   getRecruiterPostedJobs: vi.fn(),
   updateJob: vi.fn(),
   deleteJob: vi.fn(),
   RecruiterDashboardStats: vi.fn(),
 }));
 
-vi.mock("../../../../../services/recuriter/recruiter-internship", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-internship", () => ({
   getRecruiterPostedInternships: vi.fn(),
   updateInternship: vi.fn(),
   deleteInternship: vi.fn(),
 }));
 
-vi.mock("../../../../../services/recuriter/recruiter-candidate&interview", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-candidate&interview", () => ({
   getRecruiterApplicationStats: vi.fn(),
 }));
 
@@ -110,12 +110,12 @@ const internship = (overrides = {}) => ({
 
 const renderDashboard = async () => {
   await act(async () => {
-    render(<RecuriterDashboard />);
+    render(<RecruiterDashboard />);
   });
   await waitFor(() => expect(recent.loading).toBe(false));
 };
 
-describe("RecuriterDashboard", () => {
+describe("RecruiterDashboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getRecruiterPostedJobs.mockResolvedValue(ok({ data: { jobs: [job()] } }));

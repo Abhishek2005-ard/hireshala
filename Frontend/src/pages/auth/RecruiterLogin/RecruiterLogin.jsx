@@ -10,7 +10,7 @@ import {
   validatePassword,
   setAuthMeta,
 } from "../utils/authValidators";
-import { recruiterLogin } from "../../../services/recuriter/recruiter-auth";
+import { recruiterLogin } from "../../../services/recruiter/recruiter-auth";
 import { safeSetItem } from "../../../utils/helper/storageHelper";
 import {
   clearAccountDeletedNotice,

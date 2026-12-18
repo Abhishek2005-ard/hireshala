@@ -1,9 +1,9 @@
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { vi, test, expect, beforeEach, beforeAll } from "vitest";
 import CollegeEnquiryModal from "./CollegeEnquiryModal";
-import { createCollegeEnquiry } from "../college/collegeEnquiry";
+import { createCollegeEnquiry } from "../../../../services/college/collegeEnquiry";
 
-vi.mock("../college/collegeEnquiry", () => ({
+vi.mock("../../../../services/college/collegeEnquiry", () => ({
   createCollegeEnquiry: vi.fn(),
 }));
 

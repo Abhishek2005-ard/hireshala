@@ -9,6 +9,7 @@ import {
   ExportButton,
 } from "../../../components/admin/common";
 import CreateSubAdminModal from "./components/CreateSubAdminModal";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { countGrantedPages } from "./subAdminModules";
 import { useSubAdmins } from "./hooks/useSubAdmins";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
@@ -142,6 +143,8 @@ export default function SubAdminManagement() {
     mode: "create",
     selectedAdmin: null,
   });
+
+  const { openRouteId, closeRouteId } = useRouteModalId("sub-admin-management");
 
   const openCreateModal = useCallback(() => {
     setModalState({ open: true, mode: "create", selectedAdmin: null });
@@ -333,7 +336,10 @@ export default function SubAdminManagement() {
                     key={admin.id}
                     admin={admin}
                     serialNo={(currentPage - 1) * rowsPerPage + index + 1}
-                    onView={openEditModal}
+                    onView={(admin) => {
+                      openEditModal(admin);
+                      openRouteId(admin?.id);
+                    }}
                   />
                 ))
               )}
@@ -370,7 +376,10 @@ export default function SubAdminManagement() {
           initialData={modalState.selectedAdmin}
           roles={roles}
           rolesLoading={rolesLoading}
-          onClose={closeModal}
+          onClose={() => {
+            closeModal();
+            closeRouteId();
+          }}
           onSave={handleSave}
         />
       )}

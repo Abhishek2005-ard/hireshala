@@ -16,13 +16,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
-      include: [
-        "src/services/college/**",
-        "src/services/admin/CollegeEnquiryModal.jsx",
-        "src/pages/admin/CollegeTpoEnquiries/**",
-      ],
+      include: ["src/**/*.{js,jsx}"],
       exclude: [
         "**/*.test.*",
+        "src/setupTests.js",
+        "src/test-utils/**",
         "src/pages/admin/CollegeTpoEnquiries/data/**",
       ],
     },

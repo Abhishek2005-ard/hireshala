@@ -1,13 +1,14 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { Users, BarChart3 } from "lucide-react";
 import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import UserManagementStats from "./components/UserManagementStats";
 import UserManagementFilters from "./components/UserManagementFilters";
 import UserManagementTable from "./components/UserManagementTable";
-import StudentAccountsAnalytics from "./components/StudentAccountsAnalytics";
-import AddUserModal from "./components/AddUserModal";
-import DeleteUserModal from "./components/DeleteUserModal";
-import BlockUserModal from "./components/BlockUserModal";
+
+const StudentAccountsAnalytics = lazy(() => import("./components/StudentAccountsAnalytics"));
+const AddUserModal = lazy(() => import("./components/AddUserModal"));
+const DeleteUserModal = lazy(() => import("./components/DeleteUserModal"));
+const BlockUserModal = lazy(() => import("./components/BlockUserModal"));
 import {
   getCandidateAccountStats,
   getCandidatesList,
@@ -706,10 +707,12 @@ const StudentAccountStatus = () => {
 
       {/* 3. Conditional Tab Content: Interactive Analytics vs Data Table */}
       {activeTab === "analytics" ? (
-        <StudentAccountsAnalytics
-          period="all"
-          onRefreshStats={() => { void fetchStats(); }}
-        />
+        <Suspense fallback={null}>
+          <StudentAccountsAnalytics
+            period="all"
+            onRefreshStats={() => { void fetchStats(); }}
+          />
+        </Suspense>
       ) : (
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs flex flex-col">
           <UserManagementFilters
@@ -747,31 +750,43 @@ const StudentAccountStatus = () => {
       )}
 
       {/* Modals: Add User, Block User, Delete User */}
-      <AddUserModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onAddUser={handleAddUser}
-      />
+      {isAddModalOpen && (
+        <Suspense fallback={null}>
+          <AddUserModal
+            isOpen={isAddModalOpen}
+            onClose={() => setIsAddModalOpen(false)}
+            onAddUser={handleAddUser}
+          />
+        </Suspense>
+      )}
 
-      <BlockUserModal
-        isOpen={isBlockModalOpen}
-        user={userToActOn}
-        onClose={() => {
-          setIsBlockModalOpen(false);
-          setUserToActOn(null);
-        }}
-        onConfirm={handleConfirmBlock}
-      />
+      {isBlockModalOpen && (
+        <Suspense fallback={null}>
+          <BlockUserModal
+            isOpen={isBlockModalOpen}
+            user={userToActOn}
+            onClose={() => {
+              setIsBlockModalOpen(false);
+              setUserToActOn(null);
+            }}
+            onConfirm={handleConfirmBlock}
+          />
+        </Suspense>
+      )}
 
-      <DeleteUserModal
-        isOpen={isDeleteModalOpen}
-        user={userToActOn}
-        onClose={() => {
-          setIsDeleteModalOpen(false);
-          setUserToActOn(null);
-        }}
-        onConfirm={handleConfirmDelete}
-      />
+      {isDeleteModalOpen && (
+        <Suspense fallback={null}>
+          <DeleteUserModal
+            isOpen={isDeleteModalOpen}
+            user={userToActOn}
+            onClose={() => {
+              setIsDeleteModalOpen(false);
+              setUserToActOn(null);
+            }}
+            onConfirm={handleConfirmDelete}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -13,7 +13,7 @@ import { useRecruiterNavbar } from "./hooks/useRecruiterNavbar";
  * @param {Object} props
  * @param {Function} [props.toggleSidebar] - Callback to toggle the sidebar drawer on mobile
  */
-export default function RecuriterNavbar({ toggleSidebar }) {
+export default function RecruiterNavbar({ toggleSidebar }) {
   const location = useLocation();
   const basePath = location.pathname.startsWith("/premium-hr-recruiter")
     ? "/premium-hr-recruiter"

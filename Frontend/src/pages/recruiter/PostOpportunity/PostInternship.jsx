@@ -19,7 +19,7 @@ import {
   AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
-import RecuriterNavbar from "../Navbar/RecuriterNavbar";
+import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import RichTextArea from './components/RichTextArea';
 import CustomSelect from './components/CustomSelect';
 import BackButton from './components/BackButton';
@@ -33,12 +33,12 @@ import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
   verifyRecruiterPayment,
-} from "../../../services/recuriter/recruiter-payment";
+} from "../../../services/recruiter/recruiter-payment";
 import {
   createInternship,
   getRecruiterPostedInternshipById,
   updateInternship,
-} from '../../../services/recuriter/recruiter-internship';
+} from '../../../services/recruiter/recruiter-internship';
 import toast from 'react-hot-toast';
 import usePostingQuota from '../../../hooks/usePostingQuota';
 import {
@@ -668,7 +668,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center pb-20 text-slate-800 antialiased overflow-x-hidden bg-[#F8FAFC]">
-      <RecuriterNavbar toggleSidebar={() => { }} />
+      <RecruiterNavbar toggleSidebar={() => { }} />
 
       <div className="w-full">
         <BackButton to={isManagedHiring ? `${basePath}/internships` : '/recruiter/internships'} />

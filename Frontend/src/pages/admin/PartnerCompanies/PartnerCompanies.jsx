@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import {
   getDirectoryCompanies as fetchDirectoryCompaniesApi,
@@ -16,12 +17,13 @@ import {
 import CompanyLogoTabs from "./components/CompanyLogoTabs";
 import CompanyLogoStatsCards from "./components/CompanyLogoStatsCards";
 import CompanyLogoTable from "./components/CompanyLogoTable";
-import AddEditCompanyModal from "./components/AddEditCompanyModal";
-import DeleteConfirmModal from "./components/DeleteConfirmModal";
-import CompanyDirectoryListTable from "./components/CompanyDirectoryListTable";
-import NotListedCompaniesTable from "./components/NotListedCompaniesTable";
-import CompanyDetailsViewModal from "./components/CompanyDetailsViewModal";
-import AddDirectoryCompanyModal from "./components/AddDirectoryCompanyModal";
+
+const AddEditCompanyModal = lazy(() => import("./components/AddEditCompanyModal"));
+const DeleteConfirmModal = lazy(() => import("./components/DeleteConfirmModal"));
+const CompanyDirectoryListTable = lazy(() => import("./components/CompanyDirectoryListTable"));
+const NotListedCompaniesTable = lazy(() => import("./components/NotListedCompaniesTable"));
+const CompanyDetailsViewModal = lazy(() => import("./components/CompanyDetailsViewModal"));
+const AddDirectoryCompanyModal = lazy(() => import("./components/AddDirectoryCompanyModal"));
 
 export default function CompanyLogoManagement() {
   // Navigation tab: "website-logo" | "company-list" | "not-list"
@@ -54,6 +56,7 @@ export default function CompanyLogoManagement() {
   // Common View Details modal state
   const [viewingCompany, setViewingCompany] = useState(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const { openRouteId, closeRouteId } = useRouteModalId("partner-companies");
 
   // Fetch Website Logo Companies from Backend
   const loadWebsiteLogos = useCallback(async () => {
@@ -401,6 +404,7 @@ export default function CompanyLogoManagement() {
     setViewingCompany(company);
     setIsModalFromNotListed(true);
     setIsViewModalOpen(true);
+    openRouteId(company?._id || company?.id);
   };
 
   // Open modal when "View" is clicked in Directory table
@@ -408,6 +412,7 @@ export default function CompanyLogoManagement() {
     setViewingCompany(company);
     setIsModalFromNotListed(false);
     setIsViewModalOpen(true);
+    openRouteId(company?._id || company?.id);
   };
 
   // Open Edit from View modal in Directory table (opens AddDirectoryCompanyModal prefilled to edit)
@@ -669,92 +674,113 @@ export default function CompanyLogoManagement() {
 
       {/* TAB 2: COMPANY LIST (Company Directory List Table) */}
       {activeTab === "company-list" && (
-        <CompanyDirectoryListTable
-          companies={filteredDirectoryCompanies}
-          totalCount={filteredDirectoryCompanies.length}
-          isLoading={isLoadingDirectory}
-          searchTerm={dirSearchTerm}
-          onSearchChange={setDirSearchTerm}
-          companyTypeFilter={dirCompanyTypeFilter}
-          onCompanyTypeFilterChange={setDirCompanyTypeFilter}
-          onAddCompany={() => {
-            setSelectedNotListedForAdd(null);
-            setEditingDirectoryCompany(null);
-            setIsAddDirectoryModalOpen(true);
-          }}
-          onViewCompany={handleOpenViewDirectoryModal}
-          onExport={handleExportDirectory}
-        />
+        <Suspense fallback={null}>
+          <CompanyDirectoryListTable
+            companies={filteredDirectoryCompanies}
+            totalCount={filteredDirectoryCompanies.length}
+            isLoading={isLoadingDirectory}
+            searchTerm={dirSearchTerm}
+            onSearchChange={setDirSearchTerm}
+            companyTypeFilter={dirCompanyTypeFilter}
+            onCompanyTypeFilterChange={setDirCompanyTypeFilter}
+            onAddCompany={() => {
+              setSelectedNotListedForAdd(null);
+              setEditingDirectoryCompany(null);
+              setIsAddDirectoryModalOpen(true);
+            }}
+            onViewCompany={handleOpenViewDirectoryModal}
+            onExport={handleExportDirectory}
+          />
+        </Suspense>
       )}
 
       {/* TAB 3: NOT LIST (Not Listed Companies / Pending Approvals Table) */}
       {activeTab === "not-list" && (
-        <NotListedCompaniesTable
-          companies={notListedCompanies}
-          isLoading={isLoadingNotListed}
-          onDeleteCompany={handleDeleteNotListed}
-          onAddToList={handleOpenAddToListModal}
-          onViewCompany={handleOpenViewNotListedModal}
-        />
+        <Suspense fallback={null}>
+          <NotListedCompaniesTable
+            companies={notListedCompanies}
+            isLoading={isLoadingNotListed}
+            onDeleteCompany={handleDeleteNotListed}
+            onAddToList={handleOpenAddToListModal}
+            onViewCompany={handleOpenViewNotListedModal}
+          />
+        </Suspense>
       )}
 
       {/* ADD / EDIT MODAL FOR WEBSITE LOGO */}
-      <AddEditCompanyModal
-        isOpen={isAddEditModalOpen}
-        onClose={() => {
-          setIsAddEditModalOpen(false);
-          setEditingCompany(null);
-        }}
-        onSave={handleSaveCompany}
-        company={editingCompany}
-      />
+      {isAddEditModalOpen && (
+        <Suspense fallback={null}>
+          <AddEditCompanyModal
+            isOpen={isAddEditModalOpen}
+            onClose={() => {
+              setIsAddEditModalOpen(false);
+              setEditingCompany(null);
+            }}
+            onSave={handleSaveCompany}
+            company={editingCompany}
+          />
+        </Suspense>
+      )}
 
       {/* DELETE CONFIRM MODAL FOR WEBSITE LOGO */}
-      <DeleteConfirmModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => {
-          setIsDeleteModalOpen(false);
-          setDeletingCompany(null);
-        }}
-        onConfirm={handleConfirmDelete}
-        company={deletingCompany}
-      />
+      {isDeleteModalOpen && (
+        <Suspense fallback={null}>
+          <DeleteConfirmModal
+            isOpen={isDeleteModalOpen}
+            onClose={() => {
+              setIsDeleteModalOpen(false);
+              setDeletingCompany(null);
+            }}
+            onConfirm={handleConfirmDelete}
+            company={deletingCompany}
+          />
+        </Suspense>
+      )}
 
       {/* ADD / EDIT COMPANY IN DIRECTORY MODAL */}
-      <AddDirectoryCompanyModal
-        isOpen={isAddDirectoryModalOpen}
-        onClose={() => {
-          setIsAddDirectoryModalOpen(false);
-          setSelectedNotListedForAdd(null);
-          setEditingDirectoryCompany(null);
-        }}
-        onSave={handleSaveDirectoryCompany}
-        company={editingDirectoryCompany || selectedNotListedForAdd}
-        isEdit={Boolean(editingDirectoryCompany)}
-      />
+      {isAddDirectoryModalOpen && (
+        <Suspense fallback={null}>
+          <AddDirectoryCompanyModal
+            isOpen={isAddDirectoryModalOpen}
+            onClose={() => {
+              setIsAddDirectoryModalOpen(false);
+              setSelectedNotListedForAdd(null);
+              setEditingDirectoryCompany(null);
+            }}
+            onSave={handleSaveDirectoryCompany}
+            company={editingDirectoryCompany || selectedNotListedForAdd}
+            isEdit={Boolean(editingDirectoryCompany)}
+          />
+        </Suspense>
+      )}
 
       {/* VIEW / EDIT / ADD TO LIST MODAL FOR DIRECTORY & NOT LISTED */}
-      <CompanyDetailsViewModal
-        isOpen={isViewModalOpen}
-        onClose={() => {
-          setIsViewModalOpen(false);
-          setViewingCompany(null);
-          setIsModalFromNotListed(false);
-        }}
-        company={viewingCompany}
-        isNotListed={isModalFromNotListed}
-        onAddToList={handleConfirmAddToList}
-        onOpenAddDirectoryModal={(companyData) => {
-          setIsViewModalOpen(false);
-          setViewingCompany(null);
-          setIsModalFromNotListed(false);
-          setSelectedNotListedForAdd(companyData);
-          setIsAddDirectoryModalOpen(true);
-        }}
-        onEdit={handleOpenEditDirectoryModal}
-        onDelete={handleDeleteFromModal}
-        onSave={handleSaveNotListedCompany}
-      />
+      {isViewModalOpen && (
+        <Suspense fallback={null}>
+          <CompanyDetailsViewModal
+            isOpen={isViewModalOpen}
+            onClose={() => {
+              setIsViewModalOpen(false);
+              setViewingCompany(null);
+              setIsModalFromNotListed(false);
+              closeRouteId();
+            }}
+            company={viewingCompany}
+            isNotListed={isModalFromNotListed}
+            onAddToList={handleConfirmAddToList}
+            onOpenAddDirectoryModal={(companyData) => {
+              setIsViewModalOpen(false);
+              setViewingCompany(null);
+              setIsModalFromNotListed(false);
+              setSelectedNotListedForAdd(companyData);
+              setIsAddDirectoryModalOpen(true);
+            }}
+            onEdit={handleOpenEditDirectoryModal}
+            onDelete={handleDeleteFromModal}
+            onSave={handleSaveNotListedCompany}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

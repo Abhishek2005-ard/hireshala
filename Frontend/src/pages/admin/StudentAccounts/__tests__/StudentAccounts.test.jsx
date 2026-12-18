@@ -499,7 +499,7 @@ describe("StudentAccounts - Recent Login filter", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Interactive Analytics/i }));
-    expect(screen.getByTestId("analytics-mock")).toBeInTheDocument();
+    expect(await screen.findByTestId("analytics-mock")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Accounts Table/i }));
     expect(screen.getByText("Aarav Recent")).toBeInTheDocument();

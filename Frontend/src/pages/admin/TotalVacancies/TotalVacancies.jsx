@@ -8,6 +8,7 @@ import VacancyStatsCards from "./components/VacancyStatsCards";
 import VacancyFilters from "./components/VacancyFilters";
 import VacancyTable from "./components/VacancyTable";
 import VacancyDetailsModal from "./components/VacancyDetailsModal";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 
 export default function TotalVacancies() {
   const [vacancies, setVacancies] = useState([]);
@@ -173,6 +174,7 @@ export default function TotalVacancies() {
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selectedVacancy, setSelectedVacancy] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("total-vacancies");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Dynamic & Optimized Filtering Logic
@@ -326,12 +328,26 @@ export default function TotalVacancies() {
   const handleSelectVacancy = useCallback((vacancy) => {
     setSelectedVacancy(vacancy);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(vacancy?.id || vacancy?.jobId);
+  }, [openRouteId]);
 
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedVacancy(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedVacancy = useMemo(
+    () =>
+      routeId
+        ? vacancies.find(
+            (v) => String(v.id) === String(routeId) || String(v.jobId) === String(routeId)
+          ) || null
+        : null,
+    [routeId, vacancies]
+  );
+  const activeVacancy = selectedVacancy || routeMatchedVacancy;
+  const effectiveModalOpen = isModalOpen || Boolean(routeMatchedVacancy);
 
   const handlePageChange = useCallback((page) => {
     setCurrentPage(page);
@@ -454,9 +470,9 @@ export default function TotalVacancies() {
 
       {/* Vacancy Details Modal */}
       <VacancyDetailsModal
-        isOpen={isModalOpen}
+        isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
-        vacancy={selectedVacancy}
+        vacancy={activeVacancy}
       />
     </div>
   );

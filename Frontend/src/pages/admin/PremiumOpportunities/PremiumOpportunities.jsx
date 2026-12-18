@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import toast from "react-hot-toast";
 import { Download } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import OpportunityTabs from "./components/OpportunityTabs";
 import OpportunityKpiCards from "./components/OpportunityKpiCards";
@@ -57,6 +58,7 @@ export default function PremiumOpportunities() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("premium-opportunities");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [debouncedSearch, setDebouncedSearch] = useState(search);
@@ -148,11 +150,25 @@ export default function PremiumOpportunities() {
   const handleSelectOpportunity = useCallback((opportunity) => {
     setSelectedOpportunity(opportunity);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(opportunity?.id || opportunity?.jobId);
+  }, [openRouteId]);
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedOpportunity(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedOpportunity = useMemo(
+    () =>
+      routeId
+        ? opportunities.find(
+            (op) => String(op.id) === String(routeId) || String(op.jobId) === String(routeId)
+          ) || null
+        : null,
+    [routeId, opportunities]
+  );
+  const activeOpportunity = selectedOpportunity || routeMatchedOpportunity;
+  const effectiveModalOpen = isModalOpen || Boolean(routeMatchedOpportunity);
 
   const hasActiveFilters = Boolean(
     debouncedSearch.trim() ||
@@ -235,9 +251,9 @@ export default function PremiumOpportunities() {
       </div>
 
       <OpportunityDetailModal
-        isOpen={isModalOpen}
+        isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
-        opportunity={selectedOpportunity}
+        opportunity={activeOpportunity}
       />
     </div>
   );

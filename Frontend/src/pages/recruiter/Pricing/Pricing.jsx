@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { Check, ArrowRight, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { getRecruiterPlans, getRecruiterQuota } from "../../../services/recuriter/recruiter-profile";
+import { getRecruiterPlans, getRecruiterQuota } from "../../../services/recruiter/recruiter-profile";
 import useProgramPricing from "../../../hooks/useProgramPricing";
 
 const QUOTA_CACHE_KEY = "hireshala_recruiter_quota_cache";

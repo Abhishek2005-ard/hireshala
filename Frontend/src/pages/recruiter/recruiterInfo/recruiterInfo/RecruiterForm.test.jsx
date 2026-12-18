@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { recruiterProfileInfo } from "../../../../services/recuriter/recruiter-profile";
+import { recruiterProfileInfo } from "../../../../services/recruiter/recruiter-profile";
 import "@testing-library/jest-dom/vitest";
 
 const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
@@ -9,7 +9,7 @@ vi.mock("../../../../utils/privateApi", () => ({
   default: { get: mockGet },
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-profile", () => ({
+vi.mock("../../../../services/recruiter/recruiter-profile", () => ({
   recruiterProfileInfo: vi.fn(),
 }));
 
