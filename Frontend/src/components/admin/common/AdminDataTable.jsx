@@ -76,9 +76,7 @@ function AdminDataTable({
 
   const resolvedTableClass =
     tableClassName ??
-    `w-full text-left border-collapse text-[11px] font-['Inter',sans-serif]${
-      minWidth ? "" : ""
-    }`;
+    "w-full text-left border-collapse text-[11px] font-['Inter',sans-serif]";
 
   const renderedHeader =
     headerSlot ??
@@ -147,6 +145,17 @@ function AdminDataTable({
                 <tr
                   key={resolveRowKey(row, rowIndex)}
                   onClick={onRowClick ? () => onRowClick(row, rowIndex) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onRowClick(row, rowIndex);
+                          }
+                        }
+                      : undefined
+                  }
+                  tabIndex={onRowClick ? 0 : undefined}
                   className={resolveRowClass(row, rowIndex)}
                 >
                   {columns.map((col) => (

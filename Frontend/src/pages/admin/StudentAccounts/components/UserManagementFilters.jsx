@@ -114,6 +114,14 @@ export const FilterSelect = React.memo(function FilterSelect({
                   onChange("");
                   setIsOpen(false);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onChange("");
+                    setIsOpen(false);
+                  }
+                }}
                 className="w-4 h-4 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
                 title="Clear"
               >

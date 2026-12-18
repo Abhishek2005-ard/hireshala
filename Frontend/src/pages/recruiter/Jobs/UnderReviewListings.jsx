@@ -72,6 +72,17 @@ const TableRow = ({ item, index, isActiveMenu, onToggleMenu, onCloseMenu, onDele
   return (
     <tr 
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick(e);
+              }
+            }
+          : undefined
+      }
+      tabIndex={onClick ? 0 : undefined}
       className="h-[77.5px] border-b border-gray-100 hover:bg-[#F8FAFC]/60 hover:border-b-2 hover:border-b-[#BFDBFE] transition-all cursor-pointer"
     >
       <td className="w-[91px] px-4 align-middle">
