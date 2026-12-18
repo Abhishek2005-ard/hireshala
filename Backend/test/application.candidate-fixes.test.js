@@ -13,9 +13,11 @@ const sendMail = async (message) => {
 };
 const sendWelcomeEmail = async () => {};
 
+const sendOtpEmail = async () => {};
+
 mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
-  namedExports: { sendMail, sendWelcomeEmail },
-  defaultExport: { sendMail, sendWelcomeEmail },
+  namedExports: { sendMail, sendWelcomeEmail, sendOtpEmail },
+  defaultExport: { sendMail, sendWelcomeEmail, sendOtpEmail },
 });
 
 mock.module(new URL("../src/config/logger.config.js", import.meta.url).href, {
