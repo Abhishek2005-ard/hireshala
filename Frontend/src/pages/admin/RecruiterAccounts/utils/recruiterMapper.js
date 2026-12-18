@@ -1,4 +1,4 @@
-import { lookup, pad, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import { formatRecruiterId, lookup, pad, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend accountStatus -> label used by the Recruiter Accounts UI.
@@ -77,14 +77,27 @@ export const toUiRecruiterStatus = (backendStatus, profileCompleted) => {
  * Convert one row of GET /admin/recruiters into the shape the Recruiter
  * Accounts table and detail views already read.
  */
+const isManagedRecruiterAccount = (item) =>
+  Boolean(
+    item?.isManaged ||
+      item?.isManagedRecruiter ||
+      item?.access?.isManaged ||
+      /managed/i.test(String(item?.recruiterRole || "")) ||
+      /managed/i.test(String(item?.designation || ""))
+  );
+
 export const mapBackendRecruiter = (item) => {
   const id = String(item.id || item._id);
   const company = item.companyName || "";
   const email = item.companyEmail || item.personalEmail || "";
+  const explicitRecruiterId = item.recruiterId || item.recruiterCode || item.uniqueId || "";
 
   return {
     id,
-    uniqueId: `HSR${id.slice(-6).toUpperCase()}`,
+    uniqueId: formatRecruiterId(explicitRecruiterId || id, {
+      managed: isManagedRecruiterAccount(item),
+      fallback: "",
+    }),
     name: item.recruiterName || "",
     company,
     companyInitials: getInitials(company),
