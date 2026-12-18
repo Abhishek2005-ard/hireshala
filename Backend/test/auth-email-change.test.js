@@ -224,7 +224,7 @@ test("OTP service handles cleanup failures, phone OTPs, and background email del
   assert.equal(state.storedOtps[0].email, "new@example.com");
 });
 
-test("registration OTP requests reject already-registered emails without sending an OTP", async () => {
+test("registration OTP requests reject already-verified emails and allow unverified resend", async () => {
   state.usersByEmail.set("verified@example.com", { isEmailVerified: true });
   state.usersByEmail.set("unverified@example.com", { isEmailVerified: false });
 
@@ -232,13 +232,13 @@ test("registration OTP requests reject already-registered emails without sending
     sendOtp({ email: "verified@example.com", purpose: OTP_PURPOSE.REGISTER }),
     { statusCode: 409, message: "Email already exists" },
   );
-  await assert.rejects(
-    sendOtp({ email: "unverified@example.com", purpose: OTP_PURPOSE.REGISTER }),
-    { statusCode: 409, message: "Email already exists" },
-  );
 
   assert.equal(state.storedOtps.length, 0);
   assert.equal(state.sentEmails.length, 0);
+
+  await sendOtp({ email: "unverified@example.com", purpose: OTP_PURPOSE.REGISTER });
+  assert.equal(state.storedOtps.length, 1);
+  assert.equal(state.sentEmails.length, 1);
 
   const errors = [];
   await sendOtpController(

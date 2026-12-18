@@ -132,7 +132,10 @@ mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
 });
 
 mock.module("bcrypt", {
-  defaultExport: { compare: async () => state.compareResult },
+  defaultExport: {
+    compare: async () => state.compareResult,
+    hash: async (value) => `hashed:${value}`,
+  },
 });
 
 mock.module("google-auth-library", {
@@ -167,6 +170,7 @@ mock.module(new URL("../src/modules/notification/services/welcome-notification.s
 
 mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
   namedExports: {
+    sendOtpEmail: async () => {},
     sendWelcomeEmail: async (...args) => {
       state.welcomeEmailCalls.push(args);
       if (state.welcomeEmailError) throw state.welcomeEmailError;
@@ -177,6 +181,8 @@ mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
 mock.module(new URL("../src/config/logger.config.js", import.meta.url).href, {
   defaultExport: {
     error: (...args) => state.loggerErrors.push(args),
+    info: () => {},
+    warn: () => {},
   },
 });
 
@@ -234,7 +240,7 @@ test("successful registration OTP assigns a missing studentId and preserves its 
   assert.equal(state.registeredUser.isEmailVerified, true);
   assert.equal(state.registeredUser.studentId, "HS000001");
   assert.deepEqual(state.marked, [["student@example.com", OTP_PURPOSE.REGISTER]]);
-  assert.deepEqual(state.deleted, []);
+  assert.deepEqual(state.deleted, [["student@example.com", OTP_PURPOSE.REGISTER]]);
 });
 
 test("registration OTP saves an already identified account and tolerates a missing account", async () => {
@@ -256,6 +262,7 @@ test("registration OTP saves an already identified account and tolerates a missi
 
   state.registeredUser = null;
   state.marked = [];
+  state.deleted = [];
   await verifyOtpService({
     email: "missing@example.com",
     otp: "1234",
@@ -268,9 +275,10 @@ test("phone and preserved-purpose OTPs skip registration updates and deletion", 
   state.otpRecord = { otpHash: "hash", attempts: 0, isVerified: false };
   await verifyOtpService({ phone: " +15551234567 ", otp: "1234", purpose: OTP_PURPOSE.REGISTER });
   assert.deepEqual(state.marked, [["+15551234567", OTP_PURPOSE.REGISTER]]);
-  assert.deepEqual(state.deleted, []);
+  assert.deepEqual(state.deleted, [["+15551234567", OTP_PURPOSE.REGISTER]]);
 
   state.marked = [];
+  state.deleted = [];
   await verifyOtpService({
     email: "student@example.com",
     otp: "1234",
@@ -470,6 +478,7 @@ test("F-25: candidate registration rejects any existing user without mutating pa
         email: `${role}@example.com`,
         role,
         isActive: true,
+        isEmailVerified: true,
         password: "$2b$10$original-hashed-password",
       };
       User.findOne = async (filter) => {
@@ -499,30 +508,37 @@ test("F-25: candidate registration rejects any existing user without mutating pa
   }
 });
 
-test("F-25: candidate registration requires verified REGISTER OTP before creating account", async () => {
-  state.consumeOtpResult = false;
+test("F-25: candidate registration allows unverified candidate re-signup and sends REGISTER OTP", async () => {
+  const User = (await import("../src/modules/auth/models/user.model.js")).default;
+  const originalFindOne = User.findOne;
+  const existingUnverified = {
+    _id: "existing-unverified",
+    email: "unverified@example.com",
+    role: "candidate",
+    isActive: true,
+    isEmailVerified: false,
+    password: "$2b$10$old-password",
+  };
+  User.findOne = async () => existingUnverified;
 
-  await assert.rejects(
-    candidateService.registerCandidate({
+  try {
+    const res = await candidateService.registerCandidate({
       firstName: "Unverified",
       lastName: "Student",
       email: "  Unverified@Example.com ",
       password: "Password123!",
-    }),
-    {
-      statusCode: 400,
-      code: "EMAIL_NOT_VERIFIED",
-    }
-  );
+    });
 
-  assert.deepEqual(state.consumedOtpCalls, [
-    [[{ email: "unverified@example.com", purpose: OTP_PURPOSE.REGISTER }]],
-  ]);
-  assert.equal(state.createdCandidateAccountData.length, 0);
-  assert.equal(state.candidateCreates.length, 0);
+    assert.equal(res.user.email, "unverified@example.com");
+    assert.equal(res.user.isEmailVerified, false);
+    assert.equal(state.savedStudentAccounts.length, 1);
+    assert.equal(state.createdCandidateAccountData.length, 0);
+  } finally {
+    User.findOne = originalFindOne;
+  }
 });
 
-test("F-25: candidate registration creates new account when verified OTP exists, maps E11000 to 409, and rolls back User on profile failure", async () => {
+test("F-25: candidate registration creates new unverified account, maps E11000 to 409, and rolls back User on profile failure", async () => {
   state.welcomeEmailError = new Error("SMTP unavailable");
   const newResult = await candidateService.registerCandidate({
     firstName: "New",
@@ -534,9 +550,7 @@ test("F-25: candidate registration creates new account when verified OTP exists,
   assert.equal(newResult.candidate.firstName, "New");
   assert.equal(state.createdCandidateAccountData[0].email, "new@example.com");
   assert.equal(state.createdCandidateAccountData[0].role, "candidate");
-  assert.deepEqual(state.consumedOtpCalls, [
-    [[{ email: "new@example.com", purpose: OTP_PURPOSE.REGISTER }]],
-  ]);
+  assert.equal(state.createdCandidateAccountData[0].isEmailVerified, false);
   assert.deepEqual(state.welcomeEmailCalls[0], ["new@example.com", "New Student"]);
   assert.equal(state.loggerErrors.length, 1);
 
