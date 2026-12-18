@@ -5,7 +5,6 @@ import toast from "react-hot-toast";
 
 import LeftPanel from "../CandidateLogin/components/LeftPanel";
 import { sendOtpHandler, verifyOtpHandler } from "../../../services/constants/constantServices";
-import { candidateLogin, candidateSignup } from "../../../services/candidate/candidate-auth/candidate-authentication";
 import { clearFormPersistenceStorage } from "../../../utils/helper/storageHelper";
 import { useOtp } from "../hooks/useOtp";
 
@@ -166,51 +165,11 @@ export default function CandidateVerification() {
       const response = await verifyOtpHandler(email, code, "REGISTER");
       
       if (response.success) {
-        // Get pending signup data from sessionStorage
-        const pendingSignupData = sessionStorage.getItem('pendingCandidateSignup');
-        
-        if (pendingSignupData) {
-          const signupData = JSON.parse(pendingSignupData);
-
-          // Now call the actual signup API after OTP verification
-          const signupResult = await candidateSignup(signupData);
-          
-          if (signupResult.success) {
-            // Ensure onboarding drafts from any prior account do not bleed into the new profile
-            clearFormPersistenceStorage();
-
-            // Establish authenticated session only when registering in this signup page session
-            const loginResult = await candidateLogin({
-              email: signupData.email,
-              password: signupData.password,
-              preserveUnrelatedAuthStorage: true,
-            });
-
-            // Clear temporary data
-            sessionStorage.removeItem('pendingCandidateSignup');
-
-            if (loginResult.success) {
-              toast.success("Account created successfully!");
-              navigate("/student/dashboard", { replace: true });
-            } else {
-              toast.success("Account created successfully! You can now login.");
-              navigate("/candidate-login");
-            }
-          } else {
-            console.error("❌ [CANDIDATE VERIFICATION] Signup failed:", signupResult.message);
-            toast.error(signupResult.message || "Failed to create account. Please try signing up again.");
-            
-            // Clear data and redirect back to signup
-            sessionStorage.removeItem('pendingCandidateSignup');
-            setTimeout(() => {
-              navigate("/candidate-signup");
-            }, 2000);
-          }
-        } else {
-          // No pending signup data found - this is a resend verification scenario
-          toast.success("Email verified successfully! You can now login.");
-          navigate("/candidate-login");
-        }
+        // Ensure onboarding drafts from any prior account do not bleed into the new profile
+        clearFormPersistenceStorage();
+        sessionStorage.removeItem('pendingCandidateSignup');
+        toast.success("Email verified successfully! You can now login.");
+        navigate("/candidate-login", { state: { email, verified: true } });
       } else {
         toast.error(response.message || "Invalid OTP. Please try again.");
       }

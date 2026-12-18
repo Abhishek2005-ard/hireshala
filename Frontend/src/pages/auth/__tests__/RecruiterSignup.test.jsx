@@ -7,7 +7,7 @@ import { validateEmail } from "../utils/authValidators";
 const h = vi.hoisted(() => ({
   navigate: vi.fn(),
   getCompanyDirectory: vi.fn(),
-  sendOtpHandler: vi.fn(),
+  recruiterSignup: vi.fn(),
 }));
 
 vi.mock("react-router-dom", () => ({
@@ -21,8 +21,8 @@ vi.mock("react-hot-toast", () => ({
 
 vi.mock("../../../services/recuriter/recruiter-auth", () => ({
   getCompanyDirectory: h.getCompanyDirectory,
-  sendOtpHandler: h.sendOtpHandler,
-  recruiterSignup: vi.fn(),
+  sendOtpHandler: vi.fn(),
+  recruiterSignup: h.recruiterSignup,
 }));
 
 vi.mock("../../../utils/helper/tokenStorage", () => ({
@@ -57,10 +57,10 @@ describe("RecruiterSignup company selection", () => {
         },
       },
     });
-    h.sendOtpHandler.mockResolvedValue({ success: true });
+    h.recruiterSignup.mockResolvedValue({ success: true });
   });
 
-  it("stores the selected directory company id with the pending signup", async () => {
+  it("submits the selected directory company id directly and never stores passwords in sessionStorage", async () => {
     render(<RecruiterSignup />);
 
     fireEvent.change(screen.getByPlaceholderText("John"), {
@@ -87,9 +87,14 @@ describe("RecruiterSignup company selection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-    await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledTimes(1));
-    const pending = JSON.parse(sessionStorage.getItem("pendingRecruiterSignup"));
-    expect(pending.companyId).toBe("65b2a1f8c1234567890abcde");
+    await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
+    expect(h.recruiterSignup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        companyId: "65b2a1f8c1234567890abcde",
+        email: "asha@acme.com",
+      })
+    );
+    expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
     expect(h.navigate).toHaveBeenCalledWith("/recruiter-email-verification", {
       state: { email: "asha@acme.com", fromSignup: true },
     });
@@ -118,9 +123,14 @@ describe("RecruiterSignup company selection", () => {
     fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-    await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledTimes(1));
-    const pending = JSON.parse(sessionStorage.getItem("pendingRecruiterSignup"));
-    expect(pending.companyId).toBeNull();
+    await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
+    expect(h.recruiterSignup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        companyId: null,
+        email: "asha@newco.com",
+      })
+    );
+    expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
   });
 });
 
@@ -151,7 +161,7 @@ describe("RecruiterSignup company name and email validation", () => {
       success: true,
       data: { data: { companies: [] } },
     });
-    h.sendOtpHandler.mockResolvedValue({ success: true });
+    h.recruiterSignup.mockResolvedValue({ success: true });
   });
 
   it("accepts valid alphabetic and alphanumeric company names", async () => {
@@ -161,7 +171,7 @@ describe("RecruiterSignup company name and email validation", () => {
       fillValidBaseFields({ company, email: "name@amazon.com" });
       fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-      await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
       expect(screen.queryByText("Please enter a valid company name.")).toBeNull();
       unmount();
     }
@@ -173,7 +183,7 @@ describe("RecruiterSignup company name and email validation", () => {
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     expect(await screen.findByText("Please enter a valid company name.")).toBeInTheDocument();
-    expect(h.sendOtpHandler).not.toHaveBeenCalled();
+    expect(h.recruiterSignup).not.toHaveBeenCalled();
 
     const companyInput = screen.getByPlaceholderText("Enter Company Name");
     fireEvent.change(companyInput, { target: { value: "" } });
@@ -205,7 +215,11 @@ describe("RecruiterSignup company name and email validation", () => {
       fillValidBaseFields({ company: "Amazon", email });
       fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-      await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledWith(email, "REGISTER"));
+      await waitFor(() =>
+        expect(h.recruiterSignup).toHaveBeenCalledWith(
+          expect.objectContaining({ email })
+        )
+      );
       expect(
         screen.queryByText("Please enter a valid email address (e.g. name@domain.com)")
       ).toBeNull();
@@ -231,7 +245,7 @@ describe("RecruiterSignup company name and email validation", () => {
     expect(
       await screen.findByText("Please enter a valid email address (e.g. name@domain.com)")
     ).toBeInTheDocument();
-    expect(h.sendOtpHandler).not.toHaveBeenCalled();
+    expect(h.recruiterSignup).not.toHaveBeenCalled();
 
     const emailInput = screen.getByPlaceholderText("name@company.com");
     for (const invalidEmail of invalidEmails.slice(1)) {
@@ -257,8 +271,8 @@ describe("RecruiterSignup company name and email validation", () => {
     ).toBe("");
   });
 
-  it("shows 'Email already exists' and stays on signup without asking for OTP when email is already registered", async () => {
-    h.sendOtpHandler.mockResolvedValue({
+  it("shows 'Email already exists' and stays on signup without navigating when email is already registered", async () => {
+    h.recruiterSignup.mockResolvedValue({
       success: false,
       message: "Email already exists",
     });
@@ -268,7 +282,9 @@ describe("RecruiterSignup company name and email validation", () => {
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     await waitFor(() =>
-      expect(h.sendOtpHandler).toHaveBeenCalledWith("existing@amazon.com", "REGISTER")
+      expect(h.recruiterSignup).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "existing@amazon.com" })
+      )
     );
     expect(await screen.findByText("Email already exists")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Email already exists");
