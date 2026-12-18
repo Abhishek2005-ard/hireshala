@@ -35,6 +35,7 @@ export default function InternshipProgramEnquiries() {
       loadErrorMessage={LOAD_ERROR_MESSAGE}
       loadingMessage="Loading Internship Program enquiries…"
       categoryColumn={CATEGORY_COLUMN}
+      uniqueIdLabel="Enquiry ID"
       exportFilename="internship_program_enquiries"
       formatEnquiries={formatEnquiries}
     />
