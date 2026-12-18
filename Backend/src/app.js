@@ -12,6 +12,7 @@ import {
   protectCookieAuthenticatedRequests,
 } from "./middlewares/cors-security.middleware.js";
 import { rejectNoSqlOperators } from "./middlewares/noSqlInjection.middleware.js";
+import { globalApiRateLimiter } from "./middlewares/rateLimiter.middleware.js";
 
 import authRouter from "./modules/auth/index.js";
 import jobRouter from "./modules/job/index.js";
@@ -104,6 +105,8 @@ app.get("/", (req, res) => {
 /* ===========================
    API Routes
 =========================== */
+
+app.use("/api", globalApiRateLimiter);
 
 // Authentication
 app.use("/api/v1/auth", authRouter);

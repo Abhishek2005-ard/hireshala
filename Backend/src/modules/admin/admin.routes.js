@@ -10,6 +10,7 @@ import enrollmentManagementRoutes from "./enrollment-management/index.js";
 import { signupAdminController } from "./controllers/signup.controller.js";
 import { adminSignupSchema } from "./validations/signup.validation.js";
 import { validate } from "../../middlewares/validate.middleware.js";
+import { signupRateLimiter } from "../../middlewares/rateLimiter.middleware.js";
 import { ROLES } from "../../constants/roles.constant.js";
 import {
   requireAdminModulePermission,
@@ -47,6 +48,7 @@ const router = express.Router();
    ========================================================================= */
 
 router.post("/signup", 
+  signupRateLimiter,
   validate(adminSignupSchema), 
   signupAdminController
 );
