@@ -21,6 +21,50 @@ export const getRecruiterPlansQuerySchema = z
   })
   .strict();
 
+const optionalCompanyText = (label, max = 200) =>
+  z
+    .string({ invalid_type_error: `${label} must be a string` })
+    .trim()
+    .max(max, `${label} cannot exceed ${max} characters`)
+    .optional();
+
+const optionalSafeUrl = (label, max = 500) =>
+  z
+    .string({ invalid_type_error: `${label} must be a string` })
+    .trim()
+    .max(max, `${label} cannot exceed ${max} characters`)
+    .refine(
+      (val) => !val || /^https?:\/\//i.test(val) || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(val),
+      `${label} must use http or https`
+    )
+    .optional();
+
+export const updateRecruiterCompanySchema = z
+  .object({
+    organizationName: z
+      .string({ invalid_type_error: "Company name must be a string" })
+      .trim()
+      .min(1, "Company name is required")
+      .max(200, "Company name cannot exceed 200 characters"),
+    officialEmail: z
+      .string({ invalid_type_error: "Official email must be a string" })
+      .trim()
+      .email("Invalid official email")
+      .max(254, "Official email cannot exceed 254 characters"),
+    contactNumber: optionalCompanyText("Contact number", 30),
+    whatsappNumber: optionalCompanyText("WhatsApp number", 30),
+    website: optionalSafeUrl("Website URL"),
+    linkedin: optionalSafeUrl("LinkedIn URL"),
+    instagram: optionalSafeUrl("Instagram URL"),
+    registrationNumber: optionalCompanyText("Registration number", 100),
+    cinNumber: optionalCompanyText("CIN number", 100),
+    yearFounded: optionalCompanyText("Year founded", 20),
+    companySize: optionalCompanyText("Company size", 100),
+    headquartersLocation: optionalCompanyText("Headquarters", 200),
+    fullAddress: optionalCompanyText("Full company address", 500),
+  })
+  .strict();
+
 export const validateManagedHrAccountsQuery = parseRequestPart(
   getManagedHrAccountsQuerySchema,
   "query"
@@ -29,4 +73,9 @@ export const validateManagedHrAccountsQuery = parseRequestPart(
 export const validateRecruiterPlansQuery = parseRequestPart(
   getRecruiterPlansQuerySchema,
   "query"
+);
+
+export const validateUpdateRecruiterCompany = parseRequestPart(
+  updateRecruiterCompanySchema,
+  "body"
 );

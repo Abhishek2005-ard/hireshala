@@ -1,4 +1,6 @@
 import ApiError from "../../../../utils/apiError.util.js";
+import Recruiter from "../../../recruiter/models/recruiter.model.js";
+import Company from "../../../company/models/company.model.js";
 import { findCandidatesByUserIds } from "../../job-management/repositories/job-applicants.repository.js";
 import { getAccessSummaries } from "./recruiter-access.service.js";
 import {
@@ -121,5 +123,72 @@ export const getRecruiterOverviewService = async (recruiterId) => {
     hiredCandidates: hiredApplications.map((application) =>
       toHiredRow(application, candidates, jobsById, internshipsById)
     ),
+  };
+};
+
+const ALLOWED_ADMIN_COMPANY_FIELDS = [
+  "organizationName",
+  "officialEmail",
+  "contactNumber",
+  "whatsappNumber",
+  "website",
+  "linkedin",
+  "instagram",
+  "registrationNumber",
+  "cinNumber",
+  "yearFounded",
+  "companySize",
+  "headquartersLocation",
+  "fullAddress",
+];
+
+/**
+ * Persists admin edits to a recruiter's linked Company record and syncs
+ * fallback company fields on the Recruiter document so refreshes reflect them.
+ */
+export const updateRecruiterCompanyService = async (recruiterId, payload = {}) => {
+  const recruiter = await Recruiter.findById(recruiterId);
+  if (!recruiter) {
+    throw new ApiError(404, "Recruiter not found");
+  }
+
+  const companyUpdates = {};
+  for (const field of ALLOWED_ADMIN_COMPANY_FIELDS) {
+    if (payload[field] !== undefined) {
+      companyUpdates[field] = payload[field];
+    }
+  }
+  if (payload.headquartersLocation !== undefined) {
+    companyUpdates.location = payload.headquartersLocation;
+  }
+
+  let updatedCompany = await findRecruiterCompany(recruiter);
+  if (updatedCompany?._id) {
+    updatedCompany = await Company.findByIdAndUpdate(
+      updatedCompany._id,
+      { $set: companyUpdates },
+      { new: true, runValidators: true }
+    ).lean();
+  }
+
+  if (companyUpdates.organizationName !== undefined) {
+    recruiter.companyName = companyUpdates.organizationName;
+  }
+  if (companyUpdates.officialEmail !== undefined) {
+    recruiter.companyEmail = companyUpdates.officialEmail;
+  }
+  if (companyUpdates.website !== undefined) {
+    recruiter.website = companyUpdates.website;
+  }
+  if (companyUpdates.companySize !== undefined) {
+    recruiter.companySize = companyUpdates.companySize;
+  }
+  if (companyUpdates.headquartersLocation !== undefined) {
+    recruiter.location = companyUpdates.headquartersLocation;
+  }
+  await recruiter.save();
+
+  return {
+    company: mapRecruiterCompany(updatedCompany, recruiter.toObject()),
   };
 };
