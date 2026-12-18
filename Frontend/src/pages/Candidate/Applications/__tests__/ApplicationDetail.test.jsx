@@ -26,7 +26,7 @@ vi.mock("../../../../features/internships/components/CompanyLogo", () => ({
 }));
 
 vi.mock("../../../../utils/helper/detailsDataHelper", () => ({
-  extractCompanyName: () => "Acme Inc",
+  extractCompanyName: (opp) => opp?.companyId?.organizationName || "Acme Inc",
   extractLogoUrl: () => "https://example.com/logo.png",
   formatArrayText: (value) => {
     if (!value) return [];
@@ -356,5 +356,51 @@ describe("ApplicationDetail", () => {
     render(<ApplicationDetail />);
     expect(await screen.findByText("Premium Opportunity")).toBeDefined();
     expect(screen.getByText("Job Application")).toBeDefined();
+  });
+
+  it("wraps long unbroken HTML, plain JD sections, title, and timeline notes", async () => {
+    const longText = "a".repeat(120);
+    h.getApplicationById.mockReturnValue(
+      respond({
+        _id: "app-overflow-1",
+        applicationType: "JOB",
+        status: "SHORTLISTED",
+        createdAt: "2026-12-01T00:00:00.000Z",
+        jobId: {
+          title: `AppTitle_${longText}`,
+          companyId: { organizationName: `AppCompany_${longText}` },
+          about: `<p>AppAbout_${longText}</p>`,
+          roleResponsibilities: [`AppResp_${longText}`],
+          requirements: [`AppReq_${longText}`],
+          preferredQualifications: [`AppPref_${longText}`],
+          eligibility: [`AppElig_${longText}`],
+        },
+        statusHistory: [
+          {
+            status: "SHORTLISTED",
+            changedAt: "2026-12-02T00:00:00.000Z",
+            note: `AppNote_${longText}`,
+          },
+        ],
+      })
+    );
+
+    render(<ApplicationDetail />);
+
+    const heading = await screen.findByText(`AppTitle_${longText}`);
+    [
+      heading,
+      screen.getByText(`AppCompany_${longText}`, { selector: "span" }),
+      screen.getByText(`AppAbout_${longText}`),
+      screen.getByText(`AppResp_${longText}`),
+      screen.getByText(`AppReq_${longText}`),
+      screen.getByText(`AppPref_${longText}`),
+      screen.getByText(`AppElig_${longText}`),
+      screen.getByText(`AppNote_${longText}`),
+    ].forEach((el) => {
+      expect(el).toBeDefined();
+      const wrapped = el.closest("[class*='wrap-anywhere']") || el;
+      expect(wrapped.className).toContain("wrap-anywhere");
+    });
   });
 });
