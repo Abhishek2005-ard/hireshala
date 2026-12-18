@@ -286,7 +286,33 @@ renderCard({ percentage: 100 });
 expect(screen.getByText("Profile Completed!")).toBeInTheDocument();
 const updateProfileBtn = screen.getByRole("button", { name: /update profile/i });
 expect(updateProfileBtn).toBeInTheDocument();
-await userEvent.click(updateProfileBtn);
-expect(mockNavigate).toHaveBeenCalledWith("/student/profile");
-});
+    await userEvent.click(updateProfileBtn);
+    expect(mockNavigate).toHaveBeenCalledWith("/student/profile");
+  });
+
+  test("stays hidden across remount/loading state within 30 days after clicking close", async () => {
+    const { unmount } = renderCard({ percentage: 100 });
+
+    const closeBtn = screen.getByRole("button", { name: /close profile completion card/i });
+    await userEvent.click(closeBtn);
+    expect(screen.queryByText("Profile Completed!")).not.toBeInTheDocument();
+
+    unmount();
+
+    // Simulate page refresh / revisit: mounts with 0/null while loading, then resolves to 100%
+    const { rerender } = render(
+      <MemoryRouter>
+        <ProfileCompletionCard percentage={0} dashboardData={null} />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText("Complete your profile")).not.toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <ProfileCompletionCard percentage={100} dashboardData={{ profileCompleted: true }} />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText("Profile Completed!")).not.toBeInTheDocument();
+    expect(localStorage.getItem("profileCardDismissedAt")).not.toBeNull();
+  });
 });
