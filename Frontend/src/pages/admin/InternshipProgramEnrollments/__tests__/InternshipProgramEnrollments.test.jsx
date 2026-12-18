@@ -822,4 +822,127 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
       ])
     );
   });
+
+  it("15. displays enrollment-specific snapshot durations (55 Days, 100 Days, 1200 Days) and safe Not recorded historical values consistently across table, modal, sorting, and CSV export", async () => {
+    const snapshotStudents = [
+      {
+        sNo: 1,
+        id: "snap_a",
+        name: "Student A 65-Day",
+        uniqueId: "HS201",
+        email: "studenta@example.com",
+        mobile: "9999910001",
+        enrollmentDate: "08 Dec 2026",
+        timeCycle: "55 Days",
+        remainingDays: 55,
+        enrolledDurationDays: 65,
+        internshipProfile: "Full Stack",
+        status: "Pending",
+      },
+      {
+        sNo: 2,
+        id: "snap_b",
+        name: "Anjali Yadav",
+        uniqueId: "HS202",
+        email: "anjali@example.com",
+        mobile: "9999910002",
+        enrollmentDate: "18 Dec 2026",
+        timeCycle: "100 Days",
+        remainingDays: 100,
+        enrolledDurationDays: 100,
+        internshipProfile: "Data Science",
+        status: "Pending",
+      },
+      {
+        sNo: 3,
+        id: "snap_hist",
+        name: "Historical Candidate",
+        uniqueId: "HS203",
+        email: "hist@example.com",
+        mobile: "9999910003",
+        enrollmentDate: "01 Nov 2026",
+        timeCycle: "Not recorded",
+        remainingDays: null,
+        enrolledDurationDays: null,
+        internshipProfile: "Cloud",
+        status: "Ongoing Internship",
+      },
+      {
+        sNo: 4,
+        id: "snap_long",
+        name: "Extended Cycle Candidate",
+        uniqueId: "HS204",
+        email: "extended@example.com",
+        mobile: "9999910004",
+        enrollmentDate: "18 Dec 2026",
+        timeCycle: "1200 Days",
+        remainingDays: 1200,
+        enrolledDurationDays: 1200,
+        internshipProfile: "AI/ML",
+        status: "Pending",
+      },
+    ];
+
+    enrollService.getInternshipEnrollments.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          students: snapshotStudents,
+          pagination: { currentPage: 1, limit: 10, totalRecords: 4, totalPages: 1 },
+        },
+      },
+    });
+    enrollService.getInternshipEnrollmentProfile.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          _id: "snap_b",
+          formatted: {
+            timeCycle: "100 Days",
+            remainingDays: 100,
+            enrolledDurationDays: 100,
+            status: "Pending",
+            feePaid: "₹10,000",
+          },
+        },
+      },
+    });
+
+    render(<EnrollInternshipProgram />);
+
+    expect(await screen.findByText("100 Days")).toBeInTheDocument();
+    expect(screen.getByText("55 Days")).toBeInTheDocument();
+    expect(screen.getByText("1200 Days")).toBeInTheDocument();
+    expect(screen.getByText("Not recorded")).toBeInTheDocument();
+
+    // Non-numeric "Not recorded" must not be styled as urgent rose
+    expect(screen.getByText("Not recorded").className).not.toContain("bg-rose-50");
+
+    // Default Oldest sort orders numeric remainingDays ascending (55 < 100 < 1200) before Not recorded
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(within(rows[0]).getByText("Student A 65-Day")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Anjali Yadav")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Extended Cycle Candidate")).toBeInTheDocument();
+    expect(within(rows[3]).getByText("Historical Candidate")).toBeInTheDocument();
+
+    // Opening Anjali Yadav's View modal shows the exact same "100 Days" value
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "View" }));
+    const heading = await screen.findByRole("heading", { name: "Anjali Yadav" });
+    const modal = heading.closest(".relative");
+    expect(within(modal).getByText("100 Days")).toBeInTheDocument();
+    expect(within(modal).getByText("100 Days").className).not.toContain("text-rose-600");
+
+    // CSV export preserves the exact same snapshot and historical values
+    fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+    expect(exportToCsv).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.arrayContaining([
+        expect.arrayContaining(["Student A 65-Day", "55 Days"]),
+        expect.arrayContaining(["Anjali Yadav", "100 Days"]),
+        expect.arrayContaining(["Extended Cycle Candidate", "1200 Days"]),
+        expect.arrayContaining(["Historical Candidate", "Not recorded"]),
+      ])
+    );
+  });
 });

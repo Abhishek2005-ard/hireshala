@@ -43,9 +43,19 @@ const resolveStudentsList = (payload) => {
 };
 
 const getTimeCycleSortValue = (candidate) => {
-  if (isClosedStatus(candidate?.status)) return 9999;
+  if (isClosedStatus(candidate?.status)) return Number.MAX_SAFE_INTEGER;
+  const rawRemaining = candidate?.remainingDays;
+  if (
+    rawRemaining !== null &&
+    rawRemaining !== undefined &&
+    rawRemaining !== "" &&
+    typeof rawRemaining !== "boolean" &&
+    Number.isFinite(Number(rawRemaining))
+  ) {
+    return Number(rawRemaining);
+  }
   const num = Number.parseInt(candidate?.timeCycle, 10);
-  if (Number.isNaN(num)) return 999;
+  if (Number.isNaN(num)) return Number.MAX_SAFE_INTEGER - 1;
   return num;
 };
 
@@ -152,7 +162,7 @@ const applyCandidateStatusUpdate = (list, id, status, rawStatus) =>
 const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
   const cycleValue = isClosedStatus(candidate.status)
     ? "Close"
-    : candidate.timeCycle || "0 Days";
+    : candidate.timeCycle || "—";
 
   return [
     (currentPage - 1) * rowsPerPage + index + 1,
