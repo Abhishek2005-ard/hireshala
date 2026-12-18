@@ -43,6 +43,7 @@ const ok = (data) => ({ success: true, data });
 
 const job = (overrides = {}) => ({
   _id: "job1",
+  jobId: "HSPJ101",
   title: "Backend Developer",
   status: "PUBLISHED",
   workMode: "REMOTE",
@@ -56,6 +57,7 @@ const job = (overrides = {}) => ({
 
 const internship = (overrides = {}) => ({
   _id: "int1",
+  internshipId: "HSPI202",
   title: "Design Intern",
   status: "UNDER_REVIEW",
   numberOfOpenings: 2,
@@ -92,6 +94,7 @@ describe("PostOpportunity (recruiter listings)", () => {
     it("uses real openings and application counts", async () => {
       await renderPage();
       const row = tableProps.listings.find((l) => !l.isInternship);
+      expect(row.jobId).toBe("HSPJ101");
       expect(row.openings).toBe(5);
       expect(row.applicationsCount).toBe(7);
       expect(row.views).toBe(12);
@@ -103,6 +106,7 @@ describe("PostOpportunity (recruiter listings)", () => {
     it("maps internships and their review status", async () => {
       await renderPage();
       const row = tableProps.listings.find((l) => l.isInternship);
+      expect(row.internshipId).toBe("HSPI202");
       expect(row.jobTitle).toBe("Design Intern");
       expect(row.applicationsCount).toBe(3);
       expect(row.status).toBe("Under Review");
@@ -219,7 +223,7 @@ describe("PostOpportunity (recruiter listings)", () => {
       );
     });
 
-    it("maps all 8 dropdown filters to the right backend API queries", async () => {
+    it("maps status and opportunity type filters independently and together to backend API queries", async () => {
       await renderPage();
 
       const statusFilterExpectations = [
@@ -228,6 +232,8 @@ describe("PostOpportunity (recruiter listings)", () => {
         ["Draft", "DRAFT"],
         ["Deleted", "DELETED_BY_RECRUITER"],
         ["Deleted by Admin", "DELETED_BY_ADMIN"],
+        ["Rejected", "REJECTED"],
+        ["Recheck", "RECHECK"],
       ];
 
       for (const [filterLabel, expectedStatus] of statusFilterExpectations) {
@@ -239,16 +245,56 @@ describe("PostOpportunity (recruiter listings)", () => {
             status: expectedStatus,
           })
         );
+        await waitFor(() =>
+          expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({
+            page: 1,
+            limit: 50,
+            status: expectedStatus,
+          })
+        );
       }
 
+      // Resetting status to All restores unfiltered fetch
+      await act(async () => { tableProps.onStatusChange("All"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 })
+      );
+
+      // Selecting Jobs fetches only jobs; combining with Draft preserves Jobs filter
       const intCallsBeforeJobs = getRecruiterPostedInternships.mock.calls.length;
-      await act(async () => { tableProps.onStatusChange("Jobs"); });
-      await waitFor(() => expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 }));
+      await act(async () => { tableProps.onOpportunityTypeChange("Jobs"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 })
+      );
       expect(getRecruiterPostedInternships).toHaveBeenCalledTimes(intCallsBeforeJobs);
 
+      await act(async () => { tableProps.onStatusChange("Draft"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({
+          page: 1,
+          limit: 50,
+          status: "DRAFT",
+        })
+      );
+      expect(getRecruiterPostedInternships).toHaveBeenCalledTimes(intCallsBeforeJobs);
+
+      // Switching to Internships preserves Draft status and queries only internships
       const jobCallsBeforeInts = getRecruiterPostedJobs.mock.calls.length;
-      await act(async () => { tableProps.onStatusChange("Internships"); });
-      await waitFor(() => expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({ page: 1, limit: 50 }));
+      await act(async () => { tableProps.onOpportunityTypeChange("Internships"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({
+          page: 1,
+          limit: 50,
+          status: "DRAFT",
+        })
+      );
+      expect(getRecruiterPostedJobs).toHaveBeenCalledTimes(jobCallsBeforeInts);
+
+      // Resetting status to All keeps Internships active
+      await act(async () => { tableProps.onStatusChange("All"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({ page: 1, limit: 50 })
+      );
       expect(getRecruiterPostedJobs).toHaveBeenCalledTimes(jobCallsBeforeInts);
     });
 
