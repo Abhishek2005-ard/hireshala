@@ -359,6 +359,7 @@ export const editSubAdmin = async (id, payload, actorId) => {
   if (!profile)
     throw new ApiError(404, "Sub-admin not found");
   assertNotSelf(profile, actorId);
+  await assertCanGrantAccess(actorId, profile.permissions || [], Boolean(profile.canExportCsv));
   const nextRole = payload.roleId ? await ensureRole(payload.roleId) : null;
 
   // Work out the permissions this account will end up with before writing
@@ -434,6 +435,7 @@ export const removeSubAdmin = async (id, actorId) => {
   const profile = await repository.findProfileById(id);
   if (!profile) throw new ApiError(404, "Sub-admin not found");
   assertNotSelf(profile, actorId);
+  await assertCanGrantAccess(actorId, profile.permissions || [], Boolean(profile.canExportCsv));
 
   const userId = profile.user?._id || profile.user;
   if (userId) await revokeUserSessions(userId);
