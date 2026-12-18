@@ -4,7 +4,10 @@ import {
   uploadSingle,
   uploadCSV,
 } from "../../../middlewares/upload.middleware.js";
-import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
+import {
+  uploadRateLimiter,
+  publicReadRateLimiter,
+} from "../../../middlewares/rateLimiter.middleware.js";
 import { rejectNoSqlOperators } from "../../../middlewares/noSqlInjection.middleware.js";
 
 import {
@@ -456,7 +459,7 @@ router.post(
  *         description: Company logos fetched successfully
  */
 
-router.get("/logos", getAllCompanyLogosController);
+router.get("/logos", publicReadRateLimiter, getAllCompanyLogosController);
 
 /* -------------------------------------------------------------------------- */
 /*                     7.1 Get Homepage Visible Company Logos                 */
@@ -472,13 +475,13 @@ router.get("/logos", getAllCompanyLogosController);
  *       200:
  *         description: Homepage company logos fetched successfully
  */
-router.get("/homepage-logos", getHomepageLogosController);
+router.get("/homepage-logos", publicReadRateLimiter, getHomepageLogosController);
 
 /* -------------------------------------------------------------------------- */
 /*                     Website Logos CRUD (Admin & Public)                    */
 /* -------------------------------------------------------------------------- */
 
-router.get("/website-logos", getWebsiteLogosController);
+router.get("/website-logos", publicReadRateLimiter, getWebsiteLogosController);
 router.post("/website-logos", authMiddleware, adminMiddleware, createWebsiteLogoController);
 router.put("/website-logos/:id", authMiddleware, adminMiddleware, validateCompanyParams, updateWebsiteLogoController);
 router.patch("/website-logos/:id/visibility", authMiddleware, adminMiddleware, validateCompanyParams, updateWebsiteLogoVisibilityController);
@@ -496,6 +499,7 @@ router.get("/my", authMiddleware, getMyCompanyController);
 
 router.get(
   "/directory",
+  publicReadRateLimiter,
   validateDirectoryQuery,
   getDirectoryCompaniesController,
 );

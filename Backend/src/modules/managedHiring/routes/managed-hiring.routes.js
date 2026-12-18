@@ -22,6 +22,7 @@ import {
 
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../middlewares/admin.middleware.js";
+import { publicEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = express.Router();
 
@@ -126,7 +127,7 @@ const router = express.Router();
  *         description: Validation error
  */
 // Public: submit managed hiring request
-router.post("/", validateCreateManagedHiring, submitManagedHiringRequestController);
+router.post("/", publicEnquiryRateLimiter, validateCreateManagedHiring, submitManagedHiringRequestController);
 
 /**
  * @swagger

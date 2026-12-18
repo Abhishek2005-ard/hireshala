@@ -31,6 +31,7 @@ import { allowRecruiter , allowRecruiterOrAdmin } from "../permissions/job.permi
 
 //======================middlewares=======================//
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { publicReadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = express.Router();
 
@@ -123,7 +124,7 @@ const router = express.Router();
  */
 
 //=====================get public jobs=======================//
-router.get("/", validatePublicJobQuery, getPublicJobsController);
+router.get("/", publicReadRateLimiter, validatePublicJobQuery, getPublicJobsController);
 
 /**
  * @swagger
@@ -135,7 +136,7 @@ router.get("/", validatePublicJobQuery, getPublicJobsController);
  *       200:
  *         description: Public job filter options fetched successfully
  */
-router.get("/filters", getPublicJobFiltersController);
+router.get("/filters", publicReadRateLimiter, getPublicJobFiltersController);
 router.get("/events/stream", subscribeOpportunityEventsController);
 
 /**
@@ -160,6 +161,7 @@ router.get("/events/stream", subscribeOpportunityEventsController);
  */
 router.get(
   "/suggestions",
+  publicReadRateLimiter,
   validateJobSuggestionQuery,
   getPublicJobSuggestionsController,
 );
@@ -187,6 +189,7 @@ router.get(
  */
 router.get(
   "/:id/similar",
+  publicReadRateLimiter,
   validateJobParams,
   getSimilarPublicJobsController,
 );
@@ -326,7 +329,7 @@ router.get(
  */
 
 //=====================get public job by id=======================//
-router.get("/:id", validateJobParams, getPublicJobByIdController);
+router.get("/:id", publicReadRateLimiter, validateJobParams, getPublicJobByIdController);
 
 /**
  * @swagger
