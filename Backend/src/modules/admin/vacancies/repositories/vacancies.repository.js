@@ -335,12 +335,30 @@ const fetchApplicationCountMap = async (jobIds, internshipIds) => {
   return map;
 };
 
+const VACANCY_COMPANY_SELECT =
+  "organizationName companyType industry officialEmail contactNumber website linkedin instagram yearFounded headquartersLocation location fullAddress";
+const VACANCY_RECRUITER_SELECT =
+  "isManagedHiringHr isAdminManaged managedHiringHrId companyName firstName lastName governmentIdType idProofType idNumber employeeId personalEmail companyEmail contactNumber contactNo whatsappNumber whatsappNo designation workLocation location website linkedinUrl";
+const VACANCY_JOB_SELECT =
+  "_id slug jobId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode eligibility requirements skills contactEmail package applicationEndDate aboutTheRole preferredQualifications companyId recruiterId";
+const VACANCY_INTERNSHIP_SELECT =
+  "_id slug internshipId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode eligibility requirements skills contactEmail stipend internshipType applicationDeadline aboutRole preferredQualification companyId recruiterId";
+
+const withOptionalSelect = (query, fields) =>
+  query && typeof query.select === "function" ? query.select(fields) : query;
+
 export const getVacanciesList = async (now = new Date()) => {
   const [jobs, internships] = await Promise.all([
-    Job.find(buildJobVacancyMatch(now)).populate("companyId").populate("recruiterId").lean(),
-    Internship.find(buildInternshipVacancyMatch(now))
-      .populate("companyId")
-      .populate("recruiterId")
+    withOptionalSelect(Job.find(buildJobVacancyMatch(now)), VACANCY_JOB_SELECT)
+      .populate("companyId", VACANCY_COMPANY_SELECT)
+      .populate("recruiterId", VACANCY_RECRUITER_SELECT)
+      .lean(),
+    withOptionalSelect(
+      Internship.find(buildInternshipVacancyMatch(now)),
+      VACANCY_INTERNSHIP_SELECT
+    )
+      .populate("companyId", VACANCY_COMPANY_SELECT)
+      .populate("recruiterId", VACANCY_RECRUITER_SELECT)
       .lean(),
   ]);
 

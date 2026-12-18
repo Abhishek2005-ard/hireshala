@@ -148,6 +148,8 @@ const managedHiringRequestSchema = new mongoose.Schema(
   }
 );
 
+managedHiringRequestSchema.index({ status: 1, createdAt: -1 });
+
 const ManagedHiringRequest = mongoose.model(
   "ManagedHiringRequest",
   managedHiringRequestSchema

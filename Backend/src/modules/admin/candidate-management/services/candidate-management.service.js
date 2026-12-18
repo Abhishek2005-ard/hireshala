@@ -536,10 +536,14 @@ const getApplicationChannel = (opportunity) => {
 
 /* GET FULL CANDIDATE PROFILE */
 const getStudentFullProfile = async (candidateId) => {
-  const candidate = await Candidate.findById(candidateId).populate(
+  const candidateQuery = Candidate.findById(candidateId).populate(
     "userId",
     "email role isActive isEmailVerified createdAt lastLogin studentId"
   );
+  const candidate =
+    candidateQuery && typeof candidateQuery.lean === "function"
+      ? await candidateQuery.lean()
+      : await candidateQuery;
   if (!candidate) {
     throw new ApiError(404, "Candidate profile not found");
   }

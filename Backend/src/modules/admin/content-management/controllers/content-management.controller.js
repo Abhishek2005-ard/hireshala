@@ -209,7 +209,7 @@ export const deleteCommunicationController = asyncHandler(async (req, res) => {
    ========================================================================= */
 
 export const getAllPricingModelsController = asyncHandler(async (req, res) => {
-  const pricingModels = await PricingModel.find().sort({ createdAt: 1 });
+  const pricingModels = await PricingModel.find().sort({ createdAt: 1 }).lean();
 
   return res.status(200).json(
     new ApiResponse(200, pricingModels, "Pricing models fetched successfully.")
@@ -218,7 +218,7 @@ export const getAllPricingModelsController = asyncHandler(async (req, res) => {
 
 export const getPricingModelByIdController = asyncHandler(async (req, res) => {
   const { pricingId } = req.validatedParams || req.params;
-  const pricingModel = await PricingModel.findById(pricingId);
+  const pricingModel = await PricingModel.findById(pricingId).lean();
 
   if (!pricingModel) {
     throw new ApiError(404, "Pricing model not found");

@@ -132,40 +132,35 @@ const getCandidateApplications = async (
 
   const skip = (page - 1) * limit;
 
-  const applications = await Application.find(filter)
-    .sort({
-      createdAt: -1,
-    })
-    .skip(skip)
-    .limit(limit)
-    .populate("candidateId", "firstName lastName email profilePicture")
-  .populate({
-    path: "jobId",
-    select: "title companyName location package companyId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
-    populate: {
-      path: "companyId",
-      select: "organizationName logo",
-    },
-  })
-  .populate({
-    path: "internshipId",
-    select: "title companyName location stipend companyId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
-    populate: {
-      path: "companyId",
-      select: "organizationName logo",
-    },
-  })
-  .lean();
-    // .populate("candidateId", "firstName lastName email profilePicture")
-    // .populate("jobId", "title companyName location package ")
-    // .populate("jobId.companyId","organizationName logo")
-    // .populate("internshipId", "title companyName location stipend")
-    // .populate("internshipId.companyId","organizationName logo")
-    // .lean();
+  const [applications, total, candidateProfile] = await Promise.all([
+    Application.find(filter)
+      .sort({
+        createdAt: -1,
+      })
+      .skip(skip)
+      .limit(limit)
+      .populate("candidateId", "firstName lastName email profilePicture")
+      .populate({
+        path: "jobId",
+        select: "title companyName location package companyId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
+        populate: {
+          path: "companyId",
+          select: "organizationName logo",
+        },
+      })
+      .populate({
+        path: "internshipId",
+        select: "title companyName location stipend companyId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
+        populate: {
+          path: "companyId",
+          select: "organizationName logo",
+        },
+      })
+      .lean(),
+    Application.countDocuments(filter),
+    Candidate.findOne({ userId: candidateId }).select("resume").lean(),
+  ]);
 
-  const total = await Application.countDocuments(filter);
-
-  const candidateProfile = await Candidate.findOne({ userId: candidateId }).select("resume").lean();
   const defaultResume = candidateProfile?.resume || null;
 
   const formattedApplications = applications.map((app) => {
