@@ -12,7 +12,9 @@ import PricingModel, {
 } from "../../admin/content-management/models/pricing-model.model.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
-import InternshipEnrollment from "../../admin/enrollment-management/models/internship-enrollment.model.js";
+import InternshipEnrollment, {
+  parseValidDurationDays,
+} from "../../admin/enrollment-management/models/internship-enrollment.model.js";
 import formatInternshipEnrollmentId from "../../admin/enrollment-management/utils/internshipEnrollmentId.util.js";
 import logger from "../../../config/logger.config.js";
 import Payment from "../../payment/models/payment.model.js";
