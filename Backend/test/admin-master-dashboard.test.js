@@ -113,6 +113,27 @@ test("buildMasterDashboardPayload handles empty data gracefully matching origina
   }
 });
 
+test("paid job posting badge prefers the pricing-management record with legacy fallback", () => {
+  const now = new Date("2026-12-05T09:00:00.000Z");
+  const buildBadge = (pricingModels) =>
+    cardById(
+      buildMasterDashboardPayload({ pricingModels }, { now }).modelWiseBusiness,
+      "paid-job-posting"
+    ).chart.badge;
+
+  assert.equal(
+    buildBadge([
+      { key: "PAID_JOB_POST", price: 1999, isActive: true },
+      { key: "JOB_POSTING", price: 299, isActive: true },
+    ]),
+    "₹299 / job"
+  );
+  assert.equal(
+    buildBadge([{ key: "PAID_JOB_POST", price: 299, isActive: true }]),
+    "₹299 / job"
+  );
+});
+
 test("buildMasterDashboardPayload computes live metrics across all 9 sections and respects month/date filters", () => {
   const now = new Date("2026-12-05T09:00:00.000Z");
   const decToday = new Date("2026-12-05T04:00:00.000Z");

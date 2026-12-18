@@ -711,7 +711,9 @@ const buildModelWiseCards = (ctx) => {
   const liveDays = freePricing?.postLiveDuration ?? 30;
 
   // 2. Paid Job Posting
-  const paidPricing = ctx.pricingByKey.get("PAID_JOB_POST");
+  const paidPricing =
+    ctx.pricingByKey.get("JOB_POSTING") ||
+    ctx.pricingByKey.get("PAID_JOB_POST");
   const allPaidPosts = allPosts.filter((p) => isPaidPost(p) && !isManagedPost(p));
   const periodPaidPosts = allPaidPosts.filter((p) => isInRange(p.createdAt, range));
   const thisMonthPaidPosts = allPaidPosts.filter((p) =>
