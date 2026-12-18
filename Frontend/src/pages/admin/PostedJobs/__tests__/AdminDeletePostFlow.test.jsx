@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import DeletePostModal from '../../../../components/admin/common/DeletePostModal';
 import DeletedOpportunitiesBanner from '../../../recruiter/common/DeletedOpportunitiesBanner';
@@ -78,7 +78,7 @@ describe('Delete Post End-to-End Flow', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Deleted by Admin')).toBeTruthy();
+    expect(within(screen.getByRole('table')).getByText('Deleted by Admin')).toBeTruthy();
     expect(screen.getByText(/Misleading salary range/)).toBeTruthy();
 
     expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();

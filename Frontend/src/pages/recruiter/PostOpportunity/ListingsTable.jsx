@@ -9,21 +9,36 @@ import {
   Search,
   Filter,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Plus,
   Briefcase,
-  GraduationCap,
   MoreVertical,
   Edit3,
   Lock,
   Trash2,
-  Users,
-  CheckCircle2,
-  XCircle,
   Eye,
   AlertCircle,
 } from "lucide-react";
+
+const ListingFilterSelect = ({ ariaLabel, value, onChange, icon, options }) => (
+  <div className="relative flex-1 sm:flex-initial">
+    <div className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+      {icon}
+    </div>
+    <select
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-full sm:w-auto h-8.5 appearance-none bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-medium rounded-md pl-7.5 pr-7.5 transition-all cursor-pointer focus:outline-none focus:border-blue-500"
+    >
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+  </div>
+);
 
 const ITEMS_PER_PAGE = 10;
 
@@ -34,16 +49,70 @@ const getOpeningsLabel = (openings) => {
   return `${openings} ${noun}`;
 };
 
-const filterOptions = [
+const OPPORTUNITY_TYPE_OPTIONS = [
   { value: "All", label: "All Opportunities" },
   { value: "Jobs", label: "Jobs" },
   { value: "Internships", label: "Internships" },
+];
+
+const STATUS_FILTER_OPTIONS = [
+  { value: "All", label: "All Status" },
   { value: "Active", label: "Active" },
   { value: "Closed", label: "Closed" },
   { value: "Draft", label: "Draft" },
   { value: "Deleted", label: "Deleted" },
   { value: "Deleted by Admin", label: "Deleted by Admin" },
+  { value: "Rejected", label: "Rejected" },
+  { value: "Recheck", label: "Recheck" },
 ];
+
+const resolveOpportunityDisplayId = (item) => {
+  if (!item) return "—";
+  const candidate = item.isInternship
+    ? item.internshipId ||
+      item.rawJob?.internshipId ||
+      item.jobId ||
+      item.rawJob?.jobId
+    : item.jobId ||
+      item.rawJob?.jobId ||
+      item.internshipId ||
+      item.rawJob?.internshipId;
+  return candidate || item.displayId || "—";
+};
+
+const matchesOpportunityType = (item, selectedType) => {
+  if (selectedType === "Jobs") return !item.isInternship;
+  if (selectedType === "Internships") return Boolean(item.isInternship);
+  return true;
+};
+
+const STATUS_MATCHERS = {
+  Active: (item, raw) =>
+    item.status === "Active" ||
+    raw === "PUBLISHED" ||
+    raw === "ACTIVE" ||
+    raw === "ACCEPTED",
+  Closed: (item, raw) =>
+    item.status === "Closed" || raw === "CLOSED" || raw === "EXPIRED",
+  Draft: (item, raw) => item.status === "Draft" || raw === "DRAFT",
+  Deleted: (item, raw) =>
+    item.status === "Deleted" ||
+    (raw === "DELETED" && !item.isDeletedByAdmin),
+  "Deleted by Admin": (item, raw) =>
+    item.status === "Deleted by Admin" ||
+    (raw === "DELETED" && Boolean(item.isDeletedByAdmin)),
+  Rejected: (item, raw) => item.status === "Rejected" || raw === "REJECTED",
+  Recheck: (item, raw) =>
+    item.status === "Recheck" || raw === "RECHECK",
+};
+
+const matchesListingStatus = (item, selectedStatus) => {
+  if (!selectedStatus || selectedStatus === "All") return true;
+  const matcher = STATUS_MATCHERS[selectedStatus];
+  if (!matcher) return item.status === selectedStatus;
+  const raw = String(item.rawStatus || "").toUpperCase();
+  return matcher(item, raw);
+};
 
 const LISTING_BADGE_MAP = {
   recheck: { label: "Recheck", pill: "bg-[#FEF3C7] text-[#92400E] border-amber-200", dot: "bg-amber-500" },
@@ -106,6 +175,8 @@ const ListingsTable = ({
   loading = false,
   selectedStatus: propSelectedStatus,
   onStatusChange,
+  selectedOpportunityType: propOpportunityType,
+  onOpportunityTypeChange,
   currentPage: propCurrentPage,
   totalPages: propTotalPages,
   totalListings: propTotalListings,
@@ -125,13 +196,16 @@ const ListingsTable = ({
 
   // Local states
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState("All");
+  const [localStatusFilter, setLocalStatusFilter] = useState("All");
+  const [localOpportunityType, setLocalOpportunityType] = useState("All");
   const [localPosition, setLocalPosition] = useState("All");
-  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const [isPostDropdownOpen, setIsPostDropdownOpen] = useState(false);
   const [localPage, setLocalPage] = useState(1);
 
-  const activeFilter = propSelectedStatus !== undefined ? propSelectedStatus : selectedFilter;
+  const activeStatusFilter =
+    propSelectedStatus !== undefined ? propSelectedStatus : localStatusFilter;
+  const activeOpportunityType =
+    propOpportunityType !== undefined ? propOpportunityType : localOpportunityType;
 
   const position = propPosition !== undefined ? propPosition : localPosition;
 
@@ -154,7 +228,22 @@ const ListingsTable = ({
     }
   };
 
-  const filterRef = useRef(null);
+  const handleOpportunityTypeChange = (val) => {
+    setLocalPage(1);
+    setLocalOpportunityType(val);
+    if (onOpportunityTypeChange) {
+      onOpportunityTypeChange(val);
+    }
+  };
+
+  const handleStatusFilterChange = (val) => {
+    setLocalPage(1);
+    setLocalStatusFilter(val);
+    if (onStatusChange) {
+      onStatusChange(val);
+    }
+  };
+
   const postRef = useRef(null);
   const actionMenuRef = useRef(null);
 
@@ -164,9 +253,6 @@ const ListingsTable = ({
   // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (filterRef.current && !filterRef.current.contains(e.target)) {
-        setIsFilterDropdownOpen(false);
-      }
       if (postRef.current && !postRef.current.contains(e.target)) {
         setIsPostDropdownOpen(false);
       }
@@ -195,7 +281,7 @@ const ListingsTable = ({
     return { jobs, internships, active, closed };
   }, [listings]);
 
-  // Filter listings by Search + Category/Status filter + Position
+  // Filter listings by Search + Opportunity Type + Status + Position
   const filteredListings = useMemo(() => {
     return listings.filter((item) => {
       // 1. Search filter
@@ -211,14 +297,9 @@ const ListingsTable = ({
         }
       }
 
-      // 2. Dropdown Filter
-      if (activeFilter === "Jobs" && item.isInternship) return false;
-      if (activeFilter === "Internships" && !item.isInternship) return false;
-      if (activeFilter === "Active" && item.status !== "Active") return false;
-      if (activeFilter === "Closed" && item.status !== "Closed") return false;
-      if (activeFilter === "Draft" && item.status !== "Draft") return false;
-      if (activeFilter === "Deleted" && item.status !== "Deleted") return false;
-      if (activeFilter === "Deleted by Admin" && item.status !== "Deleted by Admin") return false;
+      // 2. Opportunity type & status filters
+      if (!matchesOpportunityType(item, activeOpportunityType)) return false;
+      if (!matchesListingStatus(item, activeStatusFilter)) return false;
 
       // 3. Position filter
       if (position && position !== "All") {
@@ -228,7 +309,7 @@ const ListingsTable = ({
 
       return true;
     });
-  }, [listings, searchTerm, activeFilter, position]);
+  }, [listings, searchTerm, activeOpportunityType, activeStatusFilter, position]);
 
   // Pagination logic
   const currentPage = propCurrentPage !== undefined ? propCurrentPage : localPage;
@@ -353,11 +434,12 @@ const ListingsTable = ({
         {/* Jobs Card */}
         <button
           type="button"
-          onClick={() => {
-            setSelectedFilter((prev) => (prev === "Jobs" ? "All" : "Jobs"));
-            setLocalPage(1);
-          }}
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${selectedFilter === "Jobs"
+          onClick={() =>
+            handleOpportunityTypeChange(
+              activeOpportunityType === "Jobs" ? "All" : "Jobs"
+            )
+          }
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeOpportunityType === "Jobs"
             ? "border-blue-500 bg-blue-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-blue-200 hover:shadow-xs"
             }`}
@@ -377,11 +459,12 @@ const ListingsTable = ({
         {/* Internships Card */}
         <button
           type="button"
-          onClick={() => {
-            setSelectedFilter((prev) => (prev === "Internships" ? "All" : "Internships"));
-            setLocalPage(1);
-          }}
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${selectedFilter === "Internships"
+          onClick={() =>
+            handleOpportunityTypeChange(
+              activeOpportunityType === "Internships" ? "All" : "Internships"
+            )
+          }
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeOpportunityType === "Internships"
             ? "border-purple-500 bg-purple-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-purple-200 hover:shadow-xs"
             }`}
@@ -401,11 +484,12 @@ const ListingsTable = ({
         {/* Active Card */}
         <button
           type="button"
-          onClick={() => {
-            setSelectedFilter((prev) => (prev === "Active" ? "All" : "Active"));
-            setLocalPage(1);
-          }}
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${selectedFilter === "Active"
+          onClick={() =>
+            handleStatusFilterChange(
+              activeStatusFilter === "Active" ? "All" : "Active"
+            )
+          }
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeStatusFilter === "Active"
             ? "border-emerald-500 bg-emerald-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-emerald-200 hover:shadow-xs"
             }`}
@@ -425,11 +509,12 @@ const ListingsTable = ({
         {/* Closed Card */}
         <button
           type="button"
-          onClick={() => {
-            setSelectedFilter((prev) => (prev === "Closed" ? "All" : "Closed"));
-            setLocalPage(1);
-          }}
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${selectedFilter === "Closed"
+          onClick={() =>
+            handleStatusFilterChange(
+              activeStatusFilter === "Closed" ? "All" : "Closed"
+            )
+          }
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeStatusFilter === "Closed"
             ? "border-rose-500 bg-rose-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-rose-200 hover:shadow-xs"
             }`}
@@ -450,7 +535,7 @@ const ListingsTable = ({
       {/* =====================================================
           SEARCH & FILTER CONTROLS ROW
           ===================================================== */}
-      <div className="w-full bg-white rounded-lg border border-slate-200/80 p-2.5 sm:p-3 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      <div className="w-full bg-white rounded-lg border border-slate-200/80 p-2.5 sm:p-3 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-2.5">
         {/* Search input */}
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
@@ -465,62 +550,33 @@ const ListingsTable = ({
             className="w-full h-8.5 bg-slate-50/70 hover:bg-slate-50 focus:bg-white border border-slate-200/90 rounded-md pl-8.5 pr-8 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 font-medium"
           />
         </div>
-        <div className="relative flex-1 sm:flex-initial">
-          <div className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-            <Filter size={13} />
-          </div>
-          <select
-            value={position}
-            onChange={(e) => handlePositionChange(e.target.value)}
-            className="w-full sm:w-auto h-8.5 appearance-none bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-medium rounded-md pl-7.5 pr-7.5 transition-all cursor-pointer focus:outline-none focus:border-blue-500"
-          >
-            <option value="All">All Positions</option>
-            {positionOptions.map((pos) => (
-              <option key={pos} value={pos}>
-                {pos}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-        </div>
-        {/* Opportunities Filter Dropdown */}
-        <div className="relative shrink-0" ref={filterRef}>
-          <button
-            type="button"
-            onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
-            className="w-full sm:w-auto min-w-[180px] h-8.5 px-3 bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 rounded-md text-xs font-medium text-slate-700 flex items-center justify-between gap-2.5 cursor-pointer transition-all focus:outline-none"
-          >
-            <span>
-              {filterOptions.find((opt) => opt.value === activeFilter)?.label || "All Opportunities"}
-            </span>
-            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isFilterDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
 
-          {isFilterDropdownOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 overflow-hidden">
-              {filterOptions.map((opt) => {
-                const isSelected = activeFilter === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      setSelectedFilter(opt.value);
-                      setIsFilterDropdownOpen(false);
-                      setLocalPage(1);
-                      if (onStatusChange) onStatusChange(opt.value);
-                    }}
-                    className={`w-full text-left px-3.5 py-2 text-xs sm:text-sm transition-colors cursor-pointer ${isSelected
-                      ? "bg-blue-50 text-blue-700 font-medium"
-                      : "text-slate-700 hover:bg-slate-50 font-medium"
-                      }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        {/* Dropdown Filters Container */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          <ListingFilterSelect
+            ariaLabel="Filter by position"
+            value={position}
+            onChange={handlePositionChange}
+            icon={<Filter size={13} />}
+            options={[
+              { value: "All", label: "All Positions" },
+              ...positionOptions.map((pos) => ({ value: pos, label: pos })),
+            ]}
+          />
+          <ListingFilterSelect
+            ariaLabel="Filter by opportunity type"
+            value={activeOpportunityType}
+            onChange={handleOpportunityTypeChange}
+            icon={<Briefcase size={13} />}
+            options={OPPORTUNITY_TYPE_OPTIONS}
+          />
+          <ListingFilterSelect
+            ariaLabel="Filter by status"
+            value={activeStatusFilter}
+            onChange={handleStatusFilterChange}
+            icon={<Filter size={13} />}
+            options={STATUS_FILTER_OPTIONS}
+          />
         </div>
       </div>
 
@@ -546,6 +602,7 @@ const ListingsTable = ({
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/70 text-slate-500 text-[11px] font-medium uppercase tracking-wider h-9">
                 <th className="py-2 px-4 text-left whitespace-nowrap">S.NO.</th>
+                <th className="py-2 px-4 text-left whitespace-nowrap">JOB ID</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">POSITION</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">TYPE</th>
                 {/* <th className="py-2 px-4 text-left whitespace-nowrap">Mobile NO.</th> */}
@@ -561,14 +618,14 @@ const ListingsTable = ({
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan="10" className="py-10 text-center text-slate-400">
+                  <td colSpan="11" className="py-10 text-center text-slate-400">
                     <Loader size="medium" text="Loading opportunities..." />
                   </td>
                 </tr>
               )}
               {!loading && paginatedListings.length === 0 && (
                 <tr>
-                  <td colSpan="10" className="py-10 text-center text-slate-400 text-xs font-medium">
+                  <td colSpan="11" className="py-10 text-center text-slate-400 text-xs font-medium">
                     No posted opportunities found.
                   </td>
                 </tr>
@@ -637,6 +694,11 @@ const ListingsTable = ({
                       {/* S.NO */}
                       <td className="py-2.5 px-4 text-xs text-slate-400 font-medium whitespace-nowrap text-left">
                         {String(sno).padStart(2, "0")}
+                      </td>
+
+                      {/* JOB ID */}
+                      <td className="py-2.5 px-4 text-xs text-blue-600 font-medium whitespace-nowrap text-left">
+                        {resolveOpportunityDisplayId(item)}
                       </td>
 
                       {/* POSITION */}
