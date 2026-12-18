@@ -198,4 +198,111 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.queryByText("Duration")).not.toBeInTheDocument();
     expect(screen.getAllByText("2-4 Years").length).toBeGreaterThan(0);
   });
+
+  it("wraps all 12+ Job Description fields including long URLs, skills, benefits, and rich HTML without truncating content", async () => {
+    const longUnbroken = "a".repeat(120);
+    const longUrl = `https://company.example.com/${"engineering-team-".repeat(8)}careers`;
+    const expectWrappable = (element) => {
+      expect(element).toBeInTheDocument();
+      const wrapped = element.closest("[class*='wrap-anywhere']") || element;
+      expect(wrapped.className).toContain("wrap-anywhere");
+      expect(element.className).not.toContain("truncate");
+    };
+
+    const richJob = {
+      _id: "507f1f77bcf86cd799439022",
+      id: "507f1f77bcf86cd799439022",
+      title: `FullStack_${longUnbroken}`,
+      company: `Corp_${longUnbroken}`,
+      workMode: "Remote",
+      location: `City_${longUnbroken}`,
+      experience: `1-3 Years ${longUnbroken}`,
+      salary: "₹12,00,000",
+      openings: 3,
+      opportunityType: "JOB",
+      deadline: futureDeadline,
+      about: `<p>${longUnbroken}</p><p>Normal spaced overview paragraph.</p>`,
+      companyDescription: `CompanyBio_${longUnbroken}`,
+      companyLocation: `HQ_${longUnbroken}`,
+      companyWebsite: longUrl,
+      skills: [`Skill_${longUnbroken}`, "TypeScript"],
+      roleResponsibilities: [`Resp_${longUnbroken}`, "Build accessible UI components."],
+      requirements: [`Req_${longUnbroken}`],
+      preferredQualifications: [`Pref_${longUnbroken}`],
+      eligibility: [`Elig_${longUnbroken}`],
+      employeeBenefits: [`Benefit_${longUnbroken}`, "Flexible Work Hours"],
+      additionalCompensation: `<p>Bonus_${longUnbroken}</p>`,
+      additionalEmployeeBenefits: `Extra_${longUnbroken}`,
+      additionalInfo: `<p>Info_${longUnbroken}</p>`,
+    };
+
+    const { container } = render(
+      <MemoryRouter initialEntries={["/student/opportunities/job/507f1f77bcf86cd799439022"]}>
+        <Routes>
+          <Route
+            path="/student/opportunities/:type/:id"
+            element={
+              <OpportunityBrowse
+                type="job"
+                items={[richJob]}
+                navigatePath="/student/opportunities/job"
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText("About the Role")).toBeInTheDocument());
+
+    const detailPanelCard = container.querySelector(".overflow-y-auto.overflow-x-hidden");
+    expect(detailPanelCard?.className).toContain("min-w-0");
+
+    expectWrappable(screen.getByRole("heading", { level: 1, name: richJob.title }));
+    expectWrappable(screen.getByText(new RegExp(`${longUnbroken} Normal spaced overview paragraph\\.`)));
+    expectWrappable(screen.getByText(`CompanyBio_${longUnbroken}`));
+    expectWrappable(screen.getByText(`HQ_${longUnbroken}`));
+
+    const websiteLink = screen.getByRole("link", { name: longUrl });
+    expect(websiteLink).toHaveAttribute("href", longUrl);
+    expect(websiteLink).toHaveAttribute("target", "_blank");
+    expectWrappable(websiteLink);
+
+    [
+      `Skill_${longUnbroken}`,
+      `Resp_${longUnbroken}`,
+      `Req_${longUnbroken}`,
+      `Pref_${longUnbroken}`,
+      `Elig_${longUnbroken}`,
+      `Benefit_${longUnbroken}`,
+      `Bonus_${longUnbroken}`,
+      `Extra_${longUnbroken}`,
+      `Info_${longUnbroken}`,
+    ].forEach((text) => expectWrappable(screen.getByText(text)));
+
+    expect(screen.getByText(/Normal spaced overview paragraph\./)).toBeInTheDocument();
+    expect(screen.getByText("Build accessible UI components.")).toBeInTheDocument();
+    expect(screen.getByText("Flexible Work Hours")).toBeInTheDocument();
+  });
+
+  it("handles missing optional JD fields gracefully in OpportunityDetailPanel", async () => {
+    render(
+      <MemoryRouter>
+        <OpportunityDetailPanel
+          type="job"
+          item={{
+            _id: "job-empty-fields",
+            title: "Associate Developer",
+            company: "HireShala",
+            deadline: futureDeadline,
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(h.getCandidateApplications).toHaveBeenCalled());
+    expect(screen.getAllByText("Not specified by company.").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("Additional Information")).not.toBeInTheDocument();
+    expect(screen.queryByText("Additional Employee Benefits")).not.toBeInTheDocument();
+  });
 });
