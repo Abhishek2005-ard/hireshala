@@ -455,8 +455,10 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
         <div
           className="
             overflow-y-auto
+            overflow-x-hidden
             flex-1
             min-h-0
+            min-w-0
             [&::-webkit-scrollbar]:hidden
             [-ms-overflow-style:none]
             [scrollbar-width:none]
@@ -532,14 +534,14 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 tracking-tight
                 leading-snug
                 mb-1
-                break-words
+                wrap-anywhere
               "
             >
               {title}
             </h2>
 
             {/* Company & Rating */}
-            <div className="flex items-center gap-2 mb-2.5 flex-wrap">
+            <div className="flex items-center gap-2 mb-2.5 flex-wrap min-w-0">
               <p
                 className="
                   font-inter
@@ -547,7 +549,8 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                   text-sm
                   sm:text-base
                   text-[#64748B]
-                  break-words
+                  wrap-anywhere
+                  min-w-0
                 "
               >
                 {company}
@@ -759,7 +762,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                         text-[#0F172A]
                         leading-tight
                         whitespace-normal
-                        break-words
+                        wrap-anywhere
                         max-w-full
                       "
                     >
@@ -852,7 +855,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                         text-[#0F172A]
                         leading-tight
                         whitespace-normal
-                        break-words
+                        wrap-anywhere
                         max-w-full
                       "
                     >
@@ -939,7 +942,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                         text-[#0F172A]
                         leading-tight
                         whitespace-normal
-                        break-words
+                        wrap-anywhere
                         max-w-full
                       "
                     >
@@ -1008,11 +1011,12 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
               sm:p-8
               space-y-6
               bg-white
+              min-w-0
             "
           >
 
             {/* About */}
-            <div className="space-y-2 pt-1 sm:pt-2">
+            <div className="space-y-2 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
 
@@ -1039,11 +1043,11 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
               {typeof aboutRole === 'string' && aboutRole.includes('<') ? (
                 <div
-                  className="font-inter text-sm sm:text-base text-[#475569] leading-relaxed break-words [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
+                  className="font-inter text-sm sm:text-base text-[#475569] leading-relaxed min-w-0 max-w-full wrap-anywhere [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
                   dangerouslySetInnerHTML={{ __html: cleanText(aboutRole) }}
                 />
               ) : (
-                <p className="font-inter text-sm sm:text-base text-[#475569] leading-relaxed break-words">
+                <p className="font-inter text-sm sm:text-base text-[#475569] leading-relaxed min-w-0 wrap-anywhere">
                   {aboutRole}
                 </p>
               )}
@@ -1051,7 +1055,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             </div>
 
             {/* Responsibilities */}
-            <div className="space-y-3 pt-1 sm:pt-2">
+            <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
 
@@ -1076,7 +1080,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
               </div>
 
-              <ul className="flex flex-col gap-2.5">
+              <ul className="flex flex-col gap-2.5 min-w-0">
 
                 {responsibilities.map((resp, idx) => (
                   <li
@@ -1085,6 +1089,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       flex
                       items-start
                       gap-3
+                      min-w-0
                       text-sm
                       sm:text-base
                       text-[#334155]
@@ -1122,11 +1127,11 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                     {typeof resp === 'string' && resp.includes('<') ? (
                       <span
-                        className="break-words [&_p]:inline [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
+                        className="min-w-0 flex-1 wrap-anywhere [&_p]:inline [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
                         dangerouslySetInnerHTML={{ __html: cleanText(resp) }}
                       />
                     ) : (
-                      <span className="break-words">
+                      <span className="min-w-0 flex-1 wrap-anywhere">
                         {resp}
                       </span>
                     )}
@@ -1139,7 +1144,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             </div>
 
             {/* Requirements */}
-            <div className="space-y-3 pt-1 sm:pt-2">
+            <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
 
@@ -1164,7 +1169,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
               </div>
 
-              <ul className="flex flex-col gap-2.5">
+              <ul className="flex flex-col gap-2.5 min-w-0">
                 {requirements.map((req, idx) => (
                   <li
                     key={typeof req === 'string' ? `${req.slice(0, 30)}-${idx}` : `req-${idx}`}
@@ -1172,6 +1177,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       flex
                       items-start
                       gap-3
+                      min-w-0
                       text-sm
                       sm:text-base
                       text-[#334155]
@@ -1206,11 +1212,11 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                     {typeof req === 'string' && req.includes('<') ? (
                       <span
-                        className="break-words [&_p]:inline [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
+                        className="min-w-0 flex-1 wrap-anywhere [&_p]:inline [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
                         dangerouslySetInnerHTML={{ __html: cleanText(req) }}
                       />
                     ) : (
-                      <span className="break-words">
+                      <span className="min-w-0 flex-1 wrap-anywhere">
                         {req}
                       </span>
                     )}
@@ -1221,7 +1227,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             </div>
 
             {/* Preferred Qualifications */}
-            <div className="space-y-3 pt-1 sm:pt-2">
+            <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
 
@@ -1242,7 +1248,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
               </div>
 
-              <ul className="flex flex-col gap-2.5">
+              <ul className="flex flex-col gap-2.5 min-w-0">
 
                 {preferredQualifications.map((item) => (
                   <li
@@ -1251,6 +1257,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       flex
                       items-start
                       gap-3
+                      min-w-0
                       text-sm
                       sm:text-base
                       text-[#334155]
@@ -1286,7 +1293,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                     </div>
 
-                    <span className="break-words">
+                    <span className="min-w-0 flex-1 wrap-anywhere">
                       {item}
                     </span>
 
@@ -1298,7 +1305,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             </div>
 
             {/* Eligibility */}
-            <div className="space-y-3 pt-1 sm:pt-2">
+            <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
 
@@ -1328,7 +1335,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
               </div>
 
-              <ul className="flex flex-col gap-2.5">
+              <ul className="flex flex-col gap-2.5 min-w-0">
 
                 {eligibility.map((item) => (
                   <li
@@ -1337,6 +1344,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       flex
                       items-start
                       gap-3
+                      min-w-0
                       text-sm
                       sm:text-base
                       text-[#334155]
@@ -1371,7 +1379,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                     </div>
 
-                    <span className="break-words">
+                    <span className="min-w-0 flex-1 wrap-anywhere">
                       {item}
                     </span>
 
@@ -1413,11 +1421,11 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                   </div>
 
-                  <div className="flex flex-wrap gap-2.5">
+                  <div className="flex flex-wrap gap-2.5 min-w-0">
                     {defaultJobBenefits.map((benefit) => (
                       <span
                         key={benefit.title}
-                        className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none"
+                        className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none max-w-full wrap-anywhere"
                       >
                         {benefit.title}
                       </span>
@@ -1458,11 +1466,11 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
+                <div className="flex flex-wrap gap-2.5 min-w-0">
                   {defaultPerks.map((perk) => (
                     <span
                       key={perk.title}
-                      className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none"
+                      className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none max-w-full wrap-anywhere"
                     >
                       {perk.title}
                     </span>

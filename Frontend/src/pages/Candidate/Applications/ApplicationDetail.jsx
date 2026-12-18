@@ -31,13 +31,13 @@ import getApplicationStatus, {
 } from "./utils/applicationStatus";
 
 const DetailList = ({ title, items }) => (
-  <section className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:px-7">
+  <section className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:px-7 min-w-0">
     <h2 className="font-hanken text-base font-bold text-[#0F172A] sm:text-lg">{title}</h2>
-    <div className="mt-4 space-y-2.5">
+    <div className="mt-4 space-y-2.5 min-w-0">
       {items.map((item) => (
-        <div key={item.key} className="flex items-start gap-3 rounded-xl p-2 hover:bg-slate-50">
+        <div key={item.key} className="flex items-start gap-3 rounded-xl p-2 hover:bg-slate-50 min-w-0">
           <BadgeCheck className="mt-0.5 size-4 shrink-0 text-[#0052CC]" />
-          <span className="font-hanken text-sm leading-relaxed text-[#475569]">{item.text}</span>
+          <span className="font-hanken text-sm leading-relaxed text-[#475569] min-w-0 flex-1 wrap-anywhere">{item.text}</span>
         </div>
       ))}
     </div>
@@ -291,8 +291,8 @@ const ApplicationDetail = () => {
         </section>
 
         {/* Opportunity summary (JD header) */}
-        <section className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:px-7">
-          <div className="flex items-start gap-4">
+        <section className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:px-7 min-w-0">
+          <div className="flex items-start gap-4 min-w-0">
             <CompanyLogo
               company={details.companyName}
               logo={details.logo}
@@ -300,12 +300,12 @@ const ApplicationDetail = () => {
               className="size-14 shrink-0 rounded-xl border border-slate-100 shadow-xs sm:size-16"
             />
             <div className="min-w-0 flex-1">
-              <h1 className="font-hanken text-xl font-bold leading-snug text-[#0F172A] sm:text-2xl">
+              <h1 className="font-hanken text-xl font-bold leading-snug text-[#0F172A] sm:text-2xl wrap-anywhere">
                 {details.title}
               </h1>
-              <p className="mt-1 flex items-center gap-1.5 font-hanken text-sm font-medium text-[#475569]">
+              <p className="mt-1 flex items-center gap-1.5 font-hanken text-sm font-medium text-[#475569] min-w-0">
                 <Building2 className="size-4 shrink-0 text-slate-400" />
-                {details.companyName}
+                <span className="min-w-0 wrap-anywhere">{details.companyName}</span>
               </p>
               <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-hanken text-sm text-[#475569]">
                 <span className="inline-flex items-center gap-1.5">
@@ -328,15 +328,15 @@ const ApplicationDetail = () => {
         </section>
 
         {/* About the role — same sections and HTML handling as the public opportunity page */}
-        <section className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:px-7">
+        <section className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:px-7 min-w-0">
           <h2 className="font-hanken text-base font-bold text-[#0F172A] sm:text-lg">
             About the Role
           </h2>
-          <div className="mt-4 text-sm leading-relaxed text-[#475569] whitespace-pre-line">
+          <div className="mt-4 text-sm leading-relaxed text-[#475569] whitespace-pre-line min-w-0 wrap-anywhere">
             {details.aboutText ? (
               /<[a-z][\s\S]*>/i.test(details.aboutText) ? (
                 <div
-                  className="[&_p]:mb-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5"
+                  className="min-w-0 max-w-full wrap-anywhere [&_p]:mb-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5"
                   dangerouslySetInnerHTML={{ __html: details.aboutText }}
                 />
               ) : (
@@ -380,15 +380,15 @@ const ApplicationDetail = () => {
                         <span className="mt-1 w-px flex-1 bg-slate-200" />
                       )}
                     </div>
-                    <div className="pb-1">
-                      <p className="font-hanken text-sm font-semibold text-[#0F172A]">
+                    <div className="pb-1 min-w-0 flex-1">
+                      <p className="font-hanken text-sm font-semibold text-[#0F172A] wrap-anywhere">
                         {entryMeta.label}
                       </p>
                       <p className="mt-0.5 font-hanken text-xs text-slate-400">
                         {formatPrettyDate(entry?.changedAt)}
                       </p>
                       {entry?.note && (
-                        <p className="mt-1 font-hanken text-xs text-[#475569]">{entry.note}</p>
+                        <p className="mt-1 font-hanken text-xs text-[#475569] wrap-anywhere">{entry.note}</p>
                       )}
                     </div>
                   </li>

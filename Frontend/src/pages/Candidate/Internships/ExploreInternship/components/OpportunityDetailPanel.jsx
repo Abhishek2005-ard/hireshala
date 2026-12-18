@@ -332,8 +332,8 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           </button>
         )}
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5 sm:gap-4.5 min-w-0">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
+          <div className="flex items-start gap-3.5 sm:gap-4.5 min-w-0 flex-1 w-full">
             <div className="relative shrink-0">
               <LogoAvatar item={item} size={54} className={`md:!w-[58px] md:!h-[58px] shadow-xs ${isManagedRole ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200"}`} />
               {isManagedRole && (
@@ -345,9 +345,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               )}
             </div>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-bold text-base sm:text-lg text-slate-800 leading-snug break-words capitalize">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <h2 className="font-bold text-base sm:text-lg text-slate-800 leading-snug wrap-anywhere min-w-0 capitalize">
                   {item.company || item.companyId?.organizationName || item.companyId?.companyName || item.recruiterId?.companyName || "HireShala"}
                 </h2>
                 {isManagedRole && (
@@ -362,36 +362,36 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 </span>
               </div>
 
-              <h1 className="font-bold text-xl sm:text-2xl text-slate-950 mt-1 leading-snug tracking-tight break-words">
+              <h1 className="font-bold text-xl sm:text-2xl text-slate-950 mt-1 leading-snug tracking-tight wrap-anywhere">
                 {positionTitle}
               </h1>
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-2.5 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-2.5 text-xs text-slate-600 min-w-0">
                 {/* Work Mode */}
                 {workModeDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 min-w-0 max-w-full">
                     <Compass className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span>{workModeDisplay}</span>
+                    <span className="min-w-0 wrap-anywhere">{workModeDisplay}</span>
                   </span>
                 )}
 
                 {/* Location */}
                 {locationDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 min-w-0 max-w-full">
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span>{locationDisplay}</span>
+                    <span className="min-w-0 wrap-anywhere">{locationDisplay}</span>
                   </span>
                 )}
 
                 {/* Duration / Experience */}
                 {durationOrExperienceDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 min-w-0 max-w-full">
                     {isJob ? (
                       <Briefcase className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     ) : (
                       <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     )}
-                    <span>{durationOrExperienceDisplay}</span>
+                    <span className="min-w-0 wrap-anywhere">{durationOrExperienceDisplay}</span>
                   </span>
                 )}
 
@@ -471,7 +471,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       </div>
 
       {/* ================= SCROLLABLE BODY ================= */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-7 space-y-6">
+      <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-7 space-y-6">
 
         {/* HireShala Managed Highlights Card (Clean, High-Trust, Professional) */}
 
@@ -575,9 +575,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         )}
 
         {/* ================= ABOUT THE ROLE ================= */}
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
           <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
               <FileText className="w-4 h-4 stroke-[2]" />
             </div>
             <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Role</h3>
@@ -585,7 +585,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
           {
             aboutText ? (
-              <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal whitespace-pre-line">
+              <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal whitespace-pre-line min-w-0 wrap-anywhere">
                 {cleanHtmlText(aboutText)}
               </div>
             ) : (
@@ -594,22 +594,22 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           }
         </div>
 
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
           <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
               <Info className="w-4 h-4 stroke-[2]" />
             </div>
             <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
           </div>
-          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
-            <p>{companyDescription || "Not specified by company."}</p>
-            <p><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
-            <p>
+          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+            <p className="min-w-0 wrap-anywhere">{companyDescription || "Not specified by company."}</p>
+            <p className="min-w-0 wrap-anywhere"><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
+            <p className="min-w-0 wrap-anywhere">
               <span className="font-semibold">Website: </span>
               {(() => {
                 const safeWebsite = safeExternalUrl(companyWebsite);
                 return safeWebsite ? (
-                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline break-all">{companyWebsite}</a>
+                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline wrap-anywhere break-all">{companyWebsite}</a>
                 ) : (
                   companyWebsite || "Not specified by company"
                 );
@@ -638,11 +638,11 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   <p className="text-[11px] text-slate-500">Key reasons to apply for this opportunity</p>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
                 {highlights.map((h, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 bg-white border border-blue-100/70 rounded-xl p-3 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs">
+                  <div key={idx} className="flex items-start gap-2.5 bg-white border border-blue-100/70 rounded-xl p-3 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs min-w-0">
                     <CheckCircle2 className="w-4 h-4 text-[#0046BD] shrink-0 mt-0.5" />
-                    <span className="font-medium">{h}</span>
+                    <span className="font-medium min-w-0 flex-1 wrap-anywhere">{h}</span>
                   </div>
                 ))}
               </div>
@@ -653,21 +653,21 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= SKILLS REQUIRED ================= */}
         {
           skills.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
                   <Award className="w-4 h-4 stroke-[2]" />
                 </div>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">Skills Required</h3>
               </div>
-              <div className="flex flex-wrap gap-2 sm:gap-2.5">
+              <div className="flex flex-wrap gap-2 sm:gap-2.5 min-w-0">
                 {skills.map((s, idx) => (
                   <span
                     key={idx}
-                    className="inline-flex items-center gap-1.5 bg-[#F0F5FF] text-[#0046BD] border border-[#D6E4FF] rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold hover:bg-blue-100/70 transition-all shadow-2xs"
+                    className="inline-flex items-center gap-1.5 bg-[#F0F5FF] text-[#0046BD] border border-[#D6E4FF] rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold hover:bg-blue-100/70 transition-all shadow-2xs max-w-full min-w-0"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#0046BD]" />
-                    <span>{s}</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0046BD] shrink-0" />
+                    <span className="min-w-0 wrap-anywhere">{s}</span>
                   </span>
                 ))}
               </div>
@@ -678,20 +678,20 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= ROLE RESPONSIBILITIES ================= */}
         {
           responsibilities.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
                   <Briefcase className="w-4 h-4 stroke-[2]" />
                 </div>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">Role Responsibilities</h3>
               </div>
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 min-w-0">
                 {responsibilities.map((resp, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50/80 transition-colors">
+                  <div key={idx} className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50/80 transition-colors min-w-0">
                     <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal">
+                    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal min-w-0 flex-1 wrap-anywhere">
                       {resp}
                     </span>
                   </div>
@@ -704,20 +704,20 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= REQUIREMENTS ================= */}
         {
           requirements.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
                   <BadgeCheck className="w-4 h-4 stroke-[2]" />
                 </div>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">Requirements & Qualifications</h3>
               </div>
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 min-w-0">
                 {requirements.map((req, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
                     <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span>{req}</span>
+                    <span className="min-w-0 flex-1 wrap-anywhere">{req}</span>
                   </div>
                 ))}
               </div>
@@ -728,20 +728,20 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= PREFERRED QUALIFICATIONS ================= */}
         {
           preferred.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
                   <Sparkles className="w-4 h-4 stroke-[2]" />
                 </div>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications</h3>
               </div>
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 min-w-0">
                 {preferred.map((pref, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
                     <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span>{pref}</span>
+                    <span className="min-w-0 flex-1 wrap-anywhere">{pref}</span>
                   </div>
                 ))}
               </div>
@@ -752,20 +752,20 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= ELIGIBILITY ================= */}
         {
           eligibility.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
                   <CheckCircle2 className="w-4 h-4 stroke-[2]" />
                 </div>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">Who Can Apply</h3>
               </div>
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 min-w-0">
                 {eligibility.map((el, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
                     <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span>{el}</span>
+                    <span className="min-w-0 flex-1 wrap-anywhere">{el}</span>
                   </div>
                 ))}
               </div>
@@ -776,9 +776,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= BENEFITS & PERKS ================= */}
         {
           benefits.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
                   <Gift className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div>
@@ -786,13 +786,13 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   <p className="text-[11px] text-slate-500">Perks offered along with this opportunity</p>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
                 {benefits.map((b, idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 hover:border-blue-200 hover:bg-[#F0F5FF]/40 transition-all">
+                  <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 hover:border-blue-200 hover:bg-[#F0F5FF]/40 transition-all min-w-0">
                     <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-150 text-[#0046BD] flex items-center justify-center shrink-0">
                       <Check className="w-3.5 h-3.5 stroke-[3]" />
                     </div>
-                    <span className="font-semibold text-xs sm:text-sm text-slate-800">{formatPerkLabel(b)}</span>
+                    <span className="font-semibold text-xs sm:text-sm text-slate-800 min-w-0 flex-1 wrap-anywhere">{formatPerkLabel(b)}</span>
                   </div>
                 ))}
               </div>
@@ -803,15 +803,15 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= ADDITIONAL COMPENSATION ================= */}
         {
           item.additionalCompensation && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <h3 className="font-bold text-base text-slate-900 mb-2">Additional Compensation</h3>
               {/<[a-z][^>]*>/i.test(String(item.additionalCompensation)) ? (
                 <div
-                  className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                  className="text-xs sm:text-sm text-slate-700 min-w-0 max-w-full wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
                   dangerouslySetInnerHTML={{ __html: item.additionalCompensation }}
                 />
               ) : (
-                <p className="text-xs sm:text-sm text-slate-700">{item.additionalCompensation}</p>
+                <p className="text-xs sm:text-sm text-slate-700 min-w-0 wrap-anywhere">{item.additionalCompensation}</p>
               )}
             </div>
           )
@@ -820,15 +820,15 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= ADDITIONAL EMPLOYEE BENEFITS ================= */}
         {
           item.additionalEmployeeBenefits && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <h3 className="font-bold text-base text-slate-900 mb-2">Additional Employee Benefits</h3>
               {/<[a-z][^>]*>/i.test(String(item.additionalEmployeeBenefits)) ? (
                 <div
-                  className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                  className="text-xs sm:text-sm text-slate-700 min-w-0 max-w-full wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
                   dangerouslySetInnerHTML={{ __html: item.additionalEmployeeBenefits }}
                 />
               ) : (
-                <p className="text-xs sm:text-sm text-slate-700">{item.additionalEmployeeBenefits}</p>
+                <p className="text-xs sm:text-sm text-slate-700 min-w-0 wrap-anywhere">{item.additionalEmployeeBenefits}</p>
               )}
             </div>
           )
@@ -837,18 +837,18 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         {/* ================= ADDITIONAL INFORMATION ================= */}
         {
           item.additionalInfo && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2 mb-2">
-                <Info className="w-4 h-4 text-[#0046BD]" />
+                <Info className="w-4 h-4 text-[#0046BD] shrink-0" />
                 <h3 className="font-bold text-base text-slate-900">Additional Information</h3>
               </div>
               {/<[a-z][^>]*>/i.test(String(item.additionalInfo)) ? (
                 <div
-                  className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                  className="text-xs sm:text-sm text-slate-700 min-w-0 max-w-full wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
                   dangerouslySetInnerHTML={{ __html: item.additionalInfo }}
                 />
               ) : (
-                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line">{item.additionalInfo}</p>
+                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line min-w-0 wrap-anywhere">{item.additionalInfo}</p>
               )}
             </div>
           )

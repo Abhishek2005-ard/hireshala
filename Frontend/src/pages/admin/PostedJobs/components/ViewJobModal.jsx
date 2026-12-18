@@ -134,19 +134,19 @@ export default function ViewJobModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-['Inter',sans-serif] animate-in fade-in duration-150">
       <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-150">
         {/* Modal Top Header */}
-        <div className="shrink-0 p-4 sm:p-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-white z-10">
-          <div>
-            <h3 className="text-xl font-bold text-slate-900 tracking-tight">
+        <div className="shrink-0 p-4 sm:p-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-white z-10 min-w-0">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl font-bold text-slate-900 tracking-tight wrap-anywhere">
               {title}
             </h3>
-            <p className="text-xs text-slate-400 font-normal mt-0.5">
+            <p className="text-xs text-slate-400 font-normal mt-0.5 wrap-anywhere">
               {uniqueId} · {company} · Posted {postedDate}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title="Close"
           >
             <X size={18} strokeWidth={2.5} />
@@ -154,7 +154,7 @@ export default function ViewJobModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs text-slate-600">
+        <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4 text-xs text-slate-600">
           {/* Top Banner: Current status & Post type */}
           <div className="bg-[#EFF6FF] border border-[#BFDBFE]/70 rounded-xl px-4 py-3 flex flex-wrap items-center gap-6 text-xs text-slate-600">
             <div className="flex items-center gap-2">
@@ -176,47 +176,47 @@ export default function ViewJobModal({
           />
 
           {/* 10 Key Details Cards (3 columns) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 min-w-0">
             {/* Row 1 */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs min-w-0">
               <span className="text-[10px] font-medium text-slate-400 block mb-1">
                 Job Title
               </span>
-              <span className="text-sm font-bold text-slate-800 block">
+              <span className="text-sm font-bold text-slate-800 block wrap-anywhere">
                 {title}
               </span>
             </div>
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs min-w-0">
               <span className="text-[10px] font-medium text-slate-400 block mb-1">
                 Company Name
               </span>
-              <span className="text-sm font-bold text-slate-800 block">
+              <span className="text-sm font-bold text-slate-800 block wrap-anywhere">
                 {company}
               </span>
             </div>
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs min-w-0">
               <span className="text-[10px] font-medium text-slate-400 block mb-1">
                 Recruiter Name
               </span>
-              <span className="text-sm font-bold text-slate-800 block">
+              <span className="text-sm font-bold text-slate-800 block wrap-anywhere">
                 {recruiterName}
               </span>
             </div>
 
             {/* Row 2 */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs min-w-0">
               <span className="text-[10px] font-medium text-slate-400 block mb-1">
                 Experience
               </span>
-              <span className="text-sm font-bold text-slate-800 block">
+              <span className="text-sm font-bold text-slate-800 block wrap-anywhere">
                 {experience}
               </span>
             </div>
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs min-w-0">
               <span className="text-[10px] font-medium text-slate-400 block mb-1">
                 Location
               </span>
-              <span className="text-sm font-bold text-slate-800 block">
+              <span className="text-sm font-bold text-slate-800 block wrap-anywhere">
                 {location}
               </span>
             </div>

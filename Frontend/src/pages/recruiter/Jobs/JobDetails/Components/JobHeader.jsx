@@ -44,22 +44,22 @@ const JobHeader = ({
       </button>
 
       {/* Main Header Card */}
-      <div className="w-full bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="w-full bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
         {/* Left Side: Title, Subtitle, Badges */}
-        <div>
-          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight wrap-anywhere">
             {displayTitle}
           </h1>
 
           {/* Subtitle: company · mode · location */}
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500 font-normal mt-1.5">
-            <span>{displayCompany}</span>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500 font-normal mt-1.5 min-w-0">
+            <span className="min-w-0 wrap-anywhere">{displayCompany}</span>
             <span className="text-slate-400">·</span>
-            <span>{displayMode}</span>
+            <span className="min-w-0 wrap-anywhere">{displayMode}</span>
             {displayLocation && (
               <>
                 <span className="text-slate-400">·</span>
-                <span>{displayLocation}</span>
+                <span className="min-w-0 wrap-anywhere">{displayLocation}</span>
               </>
             )}
           </div>

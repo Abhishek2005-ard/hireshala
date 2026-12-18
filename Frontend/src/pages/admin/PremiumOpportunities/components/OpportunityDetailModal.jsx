@@ -14,12 +14,12 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
       />
       <div className="relative z-10 w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden my-6 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="px-6 py-4 sm:py-5 border-b border-slate-100 flex items-start justify-between bg-white shrink-0">
-          <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight">
+        <div className="px-6 py-4 sm:py-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-white shrink-0 min-w-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight wrap-anywhere">
               {opportunity.profile} · {opportunity.jobId}
             </h2>
-            <p className="text-xs text-[#64748B] mt-1">
+            <p className="text-xs text-[#64748B] mt-1 wrap-anywhere">
               {opportunity.companyName || "—"} · {opportunity.type}
             </p>
           </div>
@@ -34,24 +34,24 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
         </div>
 
         {/* Content */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 bg-white">
+        <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-5 flex-1 min-w-0 bg-white">
           {/* Section 1: Overview */}
-          <div className="border border-[#E2E8F0] rounded-xl overflow-hidden bg-white shadow-2xs">
+          <div className="border border-[#E2E8F0] rounded-xl overflow-hidden bg-white shadow-2xs min-w-0">
             <div className="bg-[#F8FAFC] px-5 py-3 border-b border-[#F1F5F9] font-bold text-xs text-[#0F172A]">
               1. Opportunity Details
             </div>
-            <div className="p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 min-w-0">
+              <div className="min-w-0">
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Job ID</span>
-                <p className="text-xs font-bold text-[#2563EB]">{opportunity.jobId}</p>
+                <p className="text-xs font-bold text-[#2563EB] wrap-anywhere">{opportunity.jobId}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Profile</span>
-                <p className="text-xs font-bold text-[#0F172A]">{opportunity.profile}</p>
+                <p className="text-xs font-bold text-[#0F172A] wrap-anywhere">{opportunity.profile}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Opportunity Type</span>
-                <p className="text-xs font-bold text-[#0F172A]">{opportunity.type}</p>
+                <p className="text-xs font-bold text-[#0F172A] wrap-anywhere">{opportunity.type}</p>
               </div>
               <div>
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Status</span>
@@ -67,13 +67,13 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Posted Date</span>
                 <p className="text-xs font-bold text-[#0F172A]">{opportunity.postedDate}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Location</span>
-                <p className="text-xs font-bold text-[#0F172A]">{opportunity.location || "—"}</p>
+                <p className="text-xs font-bold text-[#0F172A] wrap-anywhere">{opportunity.location || "—"}</p>
               </div>
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-3 min-w-0">
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Job Description</span>
-                <p className="text-xs text-[#475569] leading-relaxed">
+                <p className="text-xs text-[#475569] leading-relaxed wrap-anywhere">
                   {opportunity.description || "—"}
                 </p>
               </div>
