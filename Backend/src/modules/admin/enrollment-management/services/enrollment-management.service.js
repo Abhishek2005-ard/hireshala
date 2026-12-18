@@ -13,7 +13,9 @@ import {
   findEnrollmentByIdWithDetails,
 } from "../repositories/enrollment-management.repository.js";
 import Refund from "../models/refund.model.js";
-import InternshipEnrollment from "../models/internship-enrollment.model.js";
+import InternshipEnrollment, {
+  parseValidDurationDays,
+} from "../models/internship-enrollment.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import User from "../../../auth/models/user.model.js";
 import Payment, {
@@ -686,7 +688,6 @@ export const deleteLaunchpadOfflinePayment = async (
 // internship
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const INTERNSHIP_CYCLE_DAYS = 30;
 const IST_TIMEZONE = "Asia/Kolkata";
 const istDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: IST_TIMEZONE,
@@ -730,24 +731,32 @@ export const formatTimeCycleLabel = (remainingDays) =>
   remainingDays === 1 ? "1 Day" : `${remainingDays} Days`;
 
 /**
- * Computes 30-day internship countdown from a successful payment timestamp
- * using Asia/Kolkata (IST) calendar dates without clamping overdue values.
+ * Computes remaining internship time-cycle countdown from the enrollment start
+ * timestamp and saved duration snapshot using Asia/Kolkata (IST) calendar dates.
+ * Never returns negative remaining days or invents a fallback duration.
  */
 export const calculateInternshipTimeCycle = (
-  paymentTimestamp,
-  referenceNow = new Date()
+  enrollmentTimestamp,
+  referenceNow = new Date(),
+  durationDays = null
 ) => {
-  const paidDay = toISTDayNumber(paymentTimestamp);
-  const currentDay = toISTDayNumber(referenceNow);
-  if (paidDay === null || currentDay === null) {
+  const parsedDuration = parseValidDurationDays(durationDays);
+  if (parsedDuration === null) {
     return null;
   }
 
-  const elapsedDays = currentDay - paidDay;
-  const remainingDays = INTERNSHIP_CYCLE_DAYS - elapsedDays;
+  const startDay = toISTDayNumber(enrollmentTimestamp);
+  const currentDay = toISTDayNumber(referenceNow);
+  if (startDay === null || currentDay === null) {
+    return null;
+  }
+
+  const elapsedDays = Math.max(0, currentDay - startDay);
+  const remainingDays = Math.max(0, parsedDuration - elapsedDays);
   return {
     elapsedDays,
     remainingDays,
+    enrolledDurationDays: parsedDuration,
     timeCycle: formatTimeCycleLabel(remainingDays),
   };
 };
@@ -788,6 +797,47 @@ const buildInternshipPaymentMap = async (candidateIds) => {
   return paymentMap;
 };
 
+const resolveTimeCycleFields = (enrollment, paymentTimestamp, referenceNow) => {
+  const enrolledDurationDays = parseValidDurationDays(
+    enrollment?.enrolledDurationDays
+  );
+
+  if (enrolledDurationDays !== null) {
+    const startTimestamp =
+      paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
+    const computedCycle = startTimestamp
+      ? calculateInternshipTimeCycle(
+          startTimestamp,
+          referenceNow,
+          enrolledDurationDays
+        )
+      : null;
+
+    return {
+      enrolledDurationDays,
+      remainingDays: computedCycle ? computedCycle.remainingDays : null,
+      timeCycle: computedCycle ? computedCycle.timeCycle : "Not recorded",
+    };
+  }
+
+  // Legacy records created before duration snapshots: preserve explicit positive seeded values,
+  // and never substitute a hardcoded duration or live Pricing Management timeline.
+  const legacyDays = parseValidDurationDays(enrollment?.timeCycle);
+  if (legacyDays !== null) {
+    return {
+      enrolledDurationDays: null,
+      remainingDays: legacyDays,
+      timeCycle: formatTimeCycleLabel(legacyDays),
+    };
+  }
+
+  return {
+    enrolledDurationDays: null,
+    remainingDays: null,
+    timeCycle: "Not recorded",
+  };
+};
+
 const formatEnrollmentFields = (
   enrollment,
   payment = null,
@@ -814,28 +864,16 @@ const formatEnrollmentFields = (
   else if (displayStatus === "COMPLETED") displayStatus = "Completed";
 
   const paymentTimestamp = getSuccessfulPaymentTimestamp(payment);
-  const computedCycle = paymentTimestamp
-    ? calculateInternshipTimeCycle(paymentTimestamp, referenceNow)
-    : null;
-
-  let remainingDays;
-  let timeCycle;
-  if (computedCycle) {
-    remainingDays = computedCycle.remainingDays;
-    timeCycle = computedCycle.timeCycle;
-  } else {
-    const fallbackDays = Number.isFinite(Number(enrollment?.timeCycle))
-      ? Number(enrollment.timeCycle)
-      : 0;
-    remainingDays = fallbackDays;
-    timeCycle = `${fallbackDays.toString().padStart(2, "0")} Days`;
-  }
+  const { enrolledDurationDays, remainingDays, timeCycle } =
+    resolveTimeCycleFields(enrollment, paymentTimestamp, referenceNow);
 
   const feePaid = payment?.amount != null ? `₹${payment.amount.toLocaleString("en-IN")}` : null;
   const internshipProfile =
     enrollment.applicationId?.internshipProgramSelection?.internshipProgram ||
     enrollment.internshipId?.title ||
     "Internship Program";
+  const enrollmentDateSource =
+    parseValidDate(enrollment?.createdAt) ?? paymentTimestamp;
 
   return {
     name,
@@ -847,6 +885,7 @@ const formatEnrollmentFields = (
     rawStatus: enrollment.status || "PENDING",
     timeCycle,
     remainingDays,
+    enrolledDurationDays,
     paymentDate: paymentTimestamp ? paymentTimestamp.toISOString() : null,
     feePaid,
     internshipProfile,
@@ -857,11 +896,12 @@ const formatEnrollmentFields = (
     branch: candidate?.academics?.higherEducation?.stream || null,
     degree: candidate?.academics?.higherEducation?.degree || null,
     yearOfPassing: candidate?.academics?.higherEducation?.passingYear || null,
-    enrollmentDate: enrollment.createdAt
-      ? new Date(enrollment.createdAt).toLocaleDateString("en-GB", {
+    enrollmentDate: enrollmentDateSource
+      ? enrollmentDateSource.toLocaleDateString("en-GB", {
           day: "2-digit",
           month: "short",
           year: "numeric",
+          timeZone: IST_TIMEZONE,
         })
       : null,
     applicationId: enrollment.applicationId?._id || enrollment.applicationId || null,
@@ -1402,7 +1442,8 @@ export const reconcileEnrollmentsService = async ({
       } else {
         const result = await ensureEnrollmentAtomic(
           candidateId,
-          applicationId
+          applicationId,
+          { capturePricingSnapshot: false }
         );
 
         if (result.linkStatus === "CREATED") {

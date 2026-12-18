@@ -1,4 +1,5 @@
 
+import mongoose from "mongoose";
 import env from "../../../config/env.config.js";
 import paymentService from "../../payment/services/payment.service.js";
 import paymentRepository from "../../payment/repositories/payment.repository.js";
@@ -11,7 +12,9 @@ import PricingModel, {
 } from "../../admin/content-management/models/pricing-model.model.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
-import InternshipEnrollment from "../../admin/enrollment-management/models/internship-enrollment.model.js";
+import InternshipEnrollment, {
+  parseValidDurationDays,
+} from "../../admin/enrollment-management/models/internship-enrollment.model.js";
 import logger from "../../../config/logger.config.js";
 import Payment from "../../payment/models/payment.model.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
@@ -88,17 +91,48 @@ export const cleanInternshipSelection = (input = {}) => {
   };
 };
 
+const resolveSnapshotDurationDays = async (options = {}) => {
+  if (Object.prototype.hasOwnProperty.call(options, "enrolledDurationDays")) {
+    return parseValidDurationDays(options.enrolledDurationDays);
+  }
+  if (options.capturePricingSnapshot === false) {
+    return null;
+  }
+
+  const canQueryPricing =
+    mongoose.connection.readyState === 1 ||
+    PricingModel.findOne !== mongoose.Model.findOne;
+  if (!canQueryPricing) {
+    return null;
+  }
+
+  try {
+    const pricing = await PricingModel.findOne({
+      key: PRICING_KEYS.INTERNSHIP_PROGRAM,
+    }).lean();
+    return parseValidDurationDays(pricing?.selectionTimeline);
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Atomically ensures an InternshipEnrollment exists for a candidate
  * and safely links their PremiumApplication using conditional compare-and-set.
  *
  * @param {import("mongoose").Types.ObjectId|string} candidateId - Candidate ObjectId
  * @param {import("mongoose").Types.ObjectId|string|null} [applicationId=null] - PremiumApplication ObjectId
+ * @param {{ enrolledDurationDays?: number|null, capturePricingSnapshot?: boolean }} [options] - Optional snapshot controls
  * @returns {Promise<{ enrollment: import("mongoose").Document, linkStatus: "CREATED"|"LINKED"|"IDEMPOTENT"|"CONFLICT" }>}
  */
-export const ensureEnrollmentAtomic = async (candidateId, applicationId = null) => {
+export const ensureEnrollmentAtomic = async (
+  candidateId,
+  applicationId = null,
+  options = {}
+) => {
   let enrollment;
   let wasNewlyCreated = false;
+  const enrolledDurationDays = await resolveSnapshotDurationDays(options);
 
   try {
     const rawResult = await InternshipEnrollment.findOneAndUpdate(
@@ -108,6 +142,7 @@ export const ensureEnrollmentAtomic = async (candidateId, applicationId = null) 
           candidateId,
           status: "PENDING",
           timeCycle: 0,
+          enrolledDurationDays,
           internshipId: null,
           companyId: null,
           applicationId: applicationId || null,
@@ -307,23 +342,25 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     pricing = null;
   }
 
-  const commitmentDays =
-    Number.isInteger(Number(pricing?.selectionTimeline)) &&
-    Number(pricing.selectionTimeline) > 0
-      ? Number(pricing.selectionTimeline)
-      : 30;
+  const commitmentDays = parseValidDurationDays(enrollment?.enrolledDurationDays);
 
   const rawDate =
     payment.paymentDate || enrollment.createdAt || payment.createdAt || now;
   const enrollmentDate = new Date(rawDate);
-  const selectionDeadline = new Date(
-    enrollmentDate.getTime() + commitmentDays * DAY_MS
-  );
+  const selectionDeadline =
+    commitmentDays !== null
+      ? new Date(enrollmentDate.getTime() + commitmentDays * DAY_MS)
+      : null;
 
   const nowMs = new Date(now).getTime();
-  const elapsedDays = Math.floor((nowMs - enrollmentDate.getTime()) / DAY_MS);
-  const daysPassed = Math.min(commitmentDays, Math.max(0, elapsedDays));
-  const remainingDays = Math.max(0, commitmentDays - daysPassed);
+  const elapsedDays = Math.max(
+    0,
+    Math.floor((nowMs - enrollmentDate.getTime()) / DAY_MS)
+  );
+  const daysPassed =
+    commitmentDays !== null ? Math.min(commitmentDays, elapsedDays) : null;
+  const remainingDays =
+    commitmentDays !== null ? Math.max(0, commitmentDays - daysPassed) : null;
   const status = enrollment.status || "PENDING";
   const isExpired =
     remainingDays === 0 &&
@@ -338,7 +375,9 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     status,
     statusLabel: STATUS_LABELS[status] || status,
     enrollmentDate: enrollmentDate.toISOString(),
-    selectionDeadline: selectionDeadline.toISOString(),
+    selectionDeadline: selectionDeadline
+      ? selectionDeadline.toISOString()
+      : null,
     commitmentDays,
     daysPassed,
     remainingDays,
