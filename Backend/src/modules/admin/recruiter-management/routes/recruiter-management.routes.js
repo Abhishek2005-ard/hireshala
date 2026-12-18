@@ -7,7 +7,10 @@ import {
   exportRecruitersController,
   provisionManagedRecruiterController,
 } from "../controllers/recruiter-management.controller.js";
-import { getRecruiterOverviewController } from "../controllers/recruiter-overview.controller.js";
+import {
+  getRecruiterOverviewController,
+  updateRecruiterCompanyController,
+} from "../controllers/recruiter-overview.controller.js";
 import { updateRecruiterAccessController } from "../controllers/recruiter-access.controller.js";
 import {
   getRecruiterPlansController,
@@ -39,6 +42,7 @@ import { validateExportRecruitersQuery } from "../../recruiter-acc-status/valida
 import {
   validateManagedHrAccountsQuery,
   validateRecruiterPlansQuery,
+  validateUpdateRecruiterCompany,
 } from "../validations/recruiter-management.validation.js";
 
 const router = express.Router();
@@ -453,6 +457,13 @@ router.patch(
 router.get(
   "/:recruiterId/overview",
   getRecruiterOverviewController
+);
+
+/** Admin update of a recruiter's linked company details. */
+router.patch(
+  "/:recruiterId/company",
+  validateUpdateRecruiterCompany,
+  updateRecruiterCompanyController
 );
 
 /**
