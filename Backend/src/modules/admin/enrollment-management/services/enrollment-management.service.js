@@ -998,51 +998,94 @@ export const exportEnrollmentsCsvService = async ({ search, status, startDate, e
   return parser.parse(flatData);
 };
 
+const isDuplicateWriteError = (writeErr) =>
+  writeErr?.code === 11000 || writeErr?.err?.code === 11000;
+
+const isOnlyDuplicateKeyError = (err) => {
+  if (Array.isArray(err?.writeErrors) && err.writeErrors.length > 0) {
+    return err.writeErrors.every(isDuplicateWriteError);
+  }
+  return err?.code === 11000;
+};
+
 export const syncRefundRequests = async () => {
   const eligibleEnrollments = await InternshipEnrollment.find({
     timeCycle: { $gte: 30 },
-  }).populate("candidateId");
+  })
+    .select("_id candidateId")
+    .populate("candidateId", "_id userId")
+    .lean();
 
-  for (const enrollment of eligibleEnrollments) {
-    if (!enrollment.candidateId) continue;
+  if (!eligibleEnrollments.length) return;
 
-    const existingRefund = await Refund.findOne({ enrollmentId: enrollment._id });
-    if (existingRefund) continue;
+  const validEnrollments = eligibleEnrollments.filter(
+    (enrollment) => enrollment.candidateId && enrollment.candidateId.userId
+  );
+  if (!validEnrollments.length) return;
 
-    const candidateUserId = enrollment.candidateId.userId;
-    if (!candidateUserId) continue;
+  const enrollmentIds = validEnrollments.map((e) => e._id);
+  const candidateUserIds = [
+    ...new Set(validEnrollments.map((e) => String(e.candidateId.userId))),
+  ];
 
-    const payment = await Payment.findOne({
-      userId: candidateUserId,
+  const [existingRefunds, payments] = await Promise.all([
+    Refund.find({ enrollmentId: { $in: enrollmentIds } })
+      .select("enrollmentId")
+      .lean(),
+    Payment.find({
+      userId: { $in: candidateUserIds },
       moduleType: "InternshipProgram",
       paymentStatus: "SUCCESS",
-    });
+    })
+      .select("userId amount razorpayOrderId")
+      .lean(),
+  ]);
 
-    if (!payment || !payment.razorpayOrderId) {
-      continue;
+  const existingEnrollmentIds = new Set(
+    existingRefunds.map((refund) => String(refund.enrollmentId))
+  );
+
+  const paymentByUserId = new Map();
+  for (const payment of payments) {
+    const uid = String(payment.userId);
+    if (!paymentByUserId.has(uid) && payment.razorpayOrderId) {
+      paymentByUserId.set(uid, payment);
     }
+  }
 
-    const amount = payment.amount;
-    const orderId = payment.razorpayOrderId;
-    const count = await Refund.countDocuments();
-    const requestId = `REF${String(count + 10001)}_${Date.now().toString().slice(-4)}`;
+  const now = new Date();
+  const docsToInsert = [];
 
-    try {
-      await Refund.create({
-        requestId,
-        candidateId: enrollment.candidateId._id,
-        enrollmentId: enrollment._id,
-        orderId,
-        programName: "Premium Internship Program",
-        amount,
-        reason: "30 days cycle completed",
-        status: "PENDING",
-        requestedOn: new Date(),
-      });
-    } catch (err) {
-      if (err.code !== 11000) {
-        console.error("Error creating refund request during sync:", err);
-      }
+  for (const enrollment of validEnrollments) {
+    const enrollmentIdStr = String(enrollment._id);
+    if (existingEnrollmentIds.has(enrollmentIdStr)) continue;
+
+    const payment = paymentByUserId.get(String(enrollment.candidateId.userId));
+    if (!payment) continue;
+
+    existingEnrollmentIds.add(enrollmentIdStr);
+    docsToInsert.push({
+      // Deterministic per-enrollment idempotency key prevents cross-call requestId collisions.
+      requestId: `REF-${enrollmentIdStr.toUpperCase()}`,
+      candidateId: enrollment.candidateId._id,
+      enrollmentId: enrollment._id,
+      orderId: payment.razorpayOrderId,
+      programName: "Premium Internship Program",
+      amount: payment.amount,
+      reason: "30 days cycle completed",
+      status: "PENDING",
+      requestedOn: now,
+    });
+  }
+
+  if (!docsToInsert.length) return;
+
+  try {
+    await Refund.insertMany(docsToInsert, { ordered: false });
+  } catch (err) {
+    if (!isOnlyDuplicateKeyError(err)) {
+      console.error("Error creating refund request during sync:", err);
+      throw err;
     }
   }
 };

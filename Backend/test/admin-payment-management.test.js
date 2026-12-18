@@ -88,9 +88,19 @@ const mockRes = () => {
 
 const setupDbMocks = (t, fixture) => {
   t.mock.method(Payment, "find", () => makeChain(fixture.payments || []));
+  t.mock.method(Payment, "findById", (id) => ({
+    lean: async () =>
+      (fixture.payments || []).find((p) => String(p._id) === String(id)) || null,
+  }));
   t.mock.method(LaunchpadEnrollment, "find", (q) =>
     makeChain(q?.["payments.0"] ? fixture.offlineEnrollments || [] : fixture.launchpadEnrollments || [])
   );
+  t.mock.method(LaunchpadEnrollment, "findById", (id) => ({
+    select: () => ({
+      lean: async () =>
+        (fixture.offlineEnrollments || []).find((e) => String(e._id) === String(id)) || null,
+    }),
+  }));
   t.mock.method(Candidate, "find", () => makeChain(fixture.candidates || []));
   t.mock.method(Recruiter, "find", () => makeChain(fixture.recruiters || []));
   t.mock.method(CareerGuidance, "find", () => makeChain(fixture.careerGuidances || []));

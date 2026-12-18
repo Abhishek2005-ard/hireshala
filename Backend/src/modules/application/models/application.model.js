@@ -177,6 +177,11 @@ applicationSchema.index({
   createdAt: -1,
 });
 
+// Recruiter, admin & status-based application queries
+applicationSchema.index({ jobId: 1, status: 1, createdAt: -1 });
+applicationSchema.index({ internshipId: 1, status: 1, createdAt: -1 });
+applicationSchema.index({ status: 1, createdAt: -1 });
+
 applicationSchema.index(
   { applicationCode: 1 },
   {

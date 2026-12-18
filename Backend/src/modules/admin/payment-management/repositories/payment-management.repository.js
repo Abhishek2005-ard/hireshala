@@ -23,18 +23,7 @@ const indexById = (docs, key = "_id") => {
   return map;
 };
 
-/**
- * Fetches online Payment documents plus Corporate Launchpad offline installment entries,
- * batch-resolving linked User, Candidate, Recruiter, CareerGuidance, Enrollment, and Opportunity records.
- */
-export const loadAllEnrichedPayments = async () => {
-  const [onlinePayments, offlineEnrollments] = await Promise.all([
-    Payment.find({}).sort({ paymentDate: -1, createdAt: -1 }).lean(),
-    LaunchpadEnrollment.find({ "payments.0": { $exists: true } })
-      .select("_id enrollmentId candidateId completedAt createdAt payments")
-      .lean(),
-  ]);
-
+const enrichPaymentCollections = async (onlinePayments = [], offlineEnrollments = []) => {
   const userIds = toIdStrings(onlinePayments.map((p) => p.userId));
   const candidateRefIds = toIdStrings([
     ...onlinePayments
@@ -68,14 +57,16 @@ export const loadAllEnrichedPayments = async () => {
     internships,
     launchpadEnrollments,
   ] = await Promise.all([
-    Candidate.find({
-      $or: [
-        ...(userIds.length ? [{ userId: { $in: userIds } }] : []),
-        ...(candidateRefIds.length ? [{ _id: { $in: candidateRefIds } }] : []),
-      ],
-    })
-      .select("_id userId firstName lastName uniqueId personal.contactNumber personal.whatsappNumber")
-      .lean(),
+    userIds.length || candidateRefIds.length
+      ? Candidate.find({
+          $or: [
+            ...(userIds.length ? [{ userId: { $in: userIds } }] : []),
+            ...(candidateRefIds.length ? [{ _id: { $in: candidateRefIds } }] : []),
+          ],
+        })
+          .select("_id userId firstName lastName uniqueId personal.contactNumber personal.whatsappNumber")
+          .lean()
+      : [],
     userIds.length
       ? Recruiter.find({ userId: { $in: userIds } })
           .select("_id userId firstName lastName companyName personalEmail companyEmail contactNumber whatsappNumber")
@@ -96,11 +87,11 @@ export const loadAllEnrichedPayments = async () => {
           .select("_id recruiterId applicationDeadline")
           .lean()
       : [],
-    candidateRefIds.length
+    onlinePayments.length && candidateRefIds.length
       ? LaunchpadEnrollment.find({ candidateId: { $in: candidateRefIds } })
           .select("_id enrollmentId candidateId completedAt")
           .lean()
-      : [],
+      : offlineEnrollments,
   ]);
 
   const oppRecruiterIds = toIdStrings([
@@ -135,7 +126,7 @@ export const loadAllEnrichedPayments = async () => {
     opportunitiesById: indexById([...jobs, ...internships]),
   };
 
-  const normalized = [
+  return [
     ...onlinePayments.map((payment) => normalizeOnlinePayment(payment, lookups)),
     ...offlineEnrollments.flatMap((enrollment) =>
       (enrollment.payments || [])
@@ -143,7 +134,21 @@ export const loadAllEnrichedPayments = async () => {
         .map((entry) => normalizeOfflineLaunchpadEntry(enrollment, entry, lookups))
     ),
   ];
+};
 
+/**
+ * Fetches online Payment documents plus Corporate Launchpad offline installment entries,
+ * batch-resolving linked User, Candidate, Recruiter, CareerGuidance, Enrollment, and Opportunity records.
+ */
+export const loadAllEnrichedPayments = async () => {
+  const [onlinePayments, offlineEnrollments] = await Promise.all([
+    Payment.find({}).sort({ paymentDate: -1, createdAt: -1 }).lean(),
+    LaunchpadEnrollment.find({ "payments.0": { $exists: true } })
+      .select("_id enrollmentId candidateId completedAt createdAt payments")
+      .lean(),
+  ]);
+
+  const normalized = await enrichPaymentCollections(onlinePayments, offlineEnrollments);
   normalized.sort((a, b) => (b.paidAtMs || 0) - (a.paidAtMs || 0));
   return normalized;
 };
@@ -155,12 +160,31 @@ export const findEnrichedPaymentById = async (id) => {
   const idStr = String(id || "").trim();
   const offlineMatch = /^lp_([0-9a-fA-F]{24})_([0-9a-fA-F]{24})$/.exec(idStr);
 
-  if (!offlineMatch && !mongoose.Types.ObjectId.isValid(idStr)) {
+  if (offlineMatch) {
+    const [, enrollmentId, entryId] = offlineMatch;
+    const enrollment = await LaunchpadEnrollment.findById(enrollmentId)
+      .select("_id enrollmentId candidateId completedAt createdAt payments")
+      .lean();
+    if (!enrollment) return null;
+
+    const matchedEntry = (enrollment.payments || []).find(
+      (entry) => entry && entry.isOffline !== false && String(entry._id) === entryId
+    );
+    if (!matchedEntry) return null;
+
+    const enriched = await enrichPaymentCollections([], [{ ...enrollment, payments: [matchedEntry] }]);
+    return enriched[0] || null;
+  }
+
+  if (!mongoose.Types.ObjectId.isValid(idStr)) {
     return null;
   }
 
-  const all = await loadAllEnrichedPayments();
-  return all.find((row) => row.id === idStr) || null;
+  const payment = await Payment.findById(idStr).lean();
+  if (!payment) return null;
+
+  const enriched = await enrichPaymentCollections([payment], []);
+  return enriched[0] || null;
 };
 
 export { PAYMENT_MODULES, PAYMENT_STATUSES };
