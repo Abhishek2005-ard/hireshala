@@ -38,63 +38,73 @@ vi.mock("../CandidateLogin/components/BackButton", () => ({
   default: () => <button type="button">Back</button>,
 }));
 
+const fillBaseFields = ({ company, email = "name@amazon.com" } = {}) => {
+  fireEvent.change(screen.getByPlaceholderText("John"), {
+    target: { value: "Asha" },
+  });
+  fireEvent.change(screen.getByPlaceholderText("Doe"), {
+    target: { value: "Rao" },
+  });
+  if (company !== undefined) {
+    fireEvent.change(screen.getByPlaceholderText("Enter Company Name"), {
+      target: { value: company },
+    });
+  }
+  fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
+    target: { value: email },
+  });
+  const passwords = screen.getAllByPlaceholderText("••••••••");
+  fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
+  fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
+};
+
+const setupSignupTest = (companies = []) => {
+  vi.clearAllMocks();
+  sessionStorage.clear();
+  localStorage.clear();
+  h.getCompanyDirectory.mockResolvedValue({
+    success: true,
+    data: { data: { companies } },
+  });
+  h.recruiterSignup.mockResolvedValue({ success: true });
+};
+
+const assertSignupSubmitted = async (expectedPayload) => {
+  await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
+  expect(h.recruiterSignup).toHaveBeenCalledWith(
+    expect.objectContaining(expectedPayload)
+  );
+  expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
+};
+
 describe("RecruiterSignup company selection", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    sessionStorage.clear();
-    localStorage.clear();
-    h.getCompanyDirectory.mockResolvedValue({
-      success: true,
-      data: {
-        data: {
-          companies: [
-            {
-              _id: "65b2a1f8c1234567890abcde",
-              organizationName: "Acme Inc",
-              companyType: "Private",
-            },
-          ],
-        },
+    setupSignupTest([
+      {
+        _id: "65b2a1f8c1234567890abcde",
+        organizationName: "Acme Inc",
+        companyType: "Private",
       },
-    });
-    h.recruiterSignup.mockResolvedValue({ success: true });
+    ]);
   });
 
   it("submits the selected directory company id directly and never stores passwords in sessionStorage", async () => {
     render(<RecruiterSignup />);
 
-    fireEvent.change(screen.getByPlaceholderText("John"), {
-      target: { value: "Asha" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Doe"), {
-      target: { value: "Rao" },
-    });
-
     const companyInput = screen.getByPlaceholderText("Enter Company Name");
     fireEvent.focus(companyInput);
-    const option = await screen.findByText("Acme Inc");
-    fireEvent.mouseDown(option);
+    fireEvent.mouseDown(await screen.findByText("Acme Inc"));
 
     expect(companyInput.value).toBe("Acme Inc");
     expect(h.getCompanyDirectory).toHaveBeenCalledWith({ search: "", limit: 20 });
 
-    fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
-      target: { value: "asha@acme.com" },
-    });
-    const passwords = screen.getAllByPlaceholderText("••••••••");
-    fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
-    fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
-
+    fillBaseFields({ email: "asha@acme.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-    await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
-    expect(h.recruiterSignup).toHaveBeenCalledWith(
-      expect.objectContaining({
-        companyId: "65b2a1f8c1234567890abcde",
-        email: "asha@acme.com",
-      })
-    );
-    expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
+    await assertSignupSubmitted({
+      companyId: "65b2a1f8c1234567890abcde",
+      email: "asha@acme.com",
+    });
     expect(h.navigate).toHaveBeenCalledWith("/recruiter-email-verification", {
       state: { email: "asha@acme.com", fromSignup: true },
     });
@@ -109,66 +119,26 @@ describe("RecruiterSignup company selection", () => {
     fireEvent.change(companyInput, { target: { value: "Acme" } });
 
     // Submitting with an unlisted company should not carry a directory id.
-    fireEvent.change(screen.getByPlaceholderText("John"), {
-      target: { value: "Asha" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Doe"), {
-      target: { value: "Rao" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
-      target: { value: "asha@newco.com" },
-    });
-    const passwords = screen.getAllByPlaceholderText("••••••••");
-    fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
-    fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
+    fillBaseFields({ email: "asha@newco.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-    await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
-    expect(h.recruiterSignup).toHaveBeenCalledWith(
-      expect.objectContaining({
-        companyId: null,
-        email: "asha@newco.com",
-      })
-    );
-    expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
+    await assertSignupSubmitted({
+      companyId: null,
+      email: "asha@newco.com",
+    });
   });
 });
 
 describe("RecruiterSignup company name and email validation", () => {
-  const fillValidBaseFields = ({ company = "Amazon", email = "name@amazon.com" } = {}) => {
-    fireEvent.change(screen.getByPlaceholderText("John"), {
-      target: { value: "Asha" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Doe"), {
-      target: { value: "Rao" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Enter Company Name"), {
-      target: { value: company },
-    });
-    fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
-      target: { value: email },
-    });
-    const passwords = screen.getAllByPlaceholderText("••••••••");
-    fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
-    fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
-  };
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    sessionStorage.clear();
-    localStorage.clear();
-    h.getCompanyDirectory.mockResolvedValue({
-      success: true,
-      data: { data: { companies: [] } },
-    });
-    h.recruiterSignup.mockResolvedValue({ success: true });
+    setupSignupTest();
   });
 
   it("accepts valid alphabetic and alphanumeric company names", async () => {
     for (const company of ["Amazon", "Google123", "Acme & Co."]) {
       vi.clearAllMocks();
       const { unmount } = render(<RecruiterSignup />);
-      fillValidBaseFields({ company, email: "name@amazon.com" });
+      fillBaseFields({ company, email: "name@amazon.com" });
       fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
       await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
@@ -179,7 +149,7 @@ describe("RecruiterSignup company name and email validation", () => {
 
   it("rejects numeric-only and empty company names and clears error when corrected", async () => {
     render(<RecruiterSignup />);
-    fillValidBaseFields({ company: "12345", email: "name@amazon.com" });
+    fillBaseFields({ company: "12345", email: "name@amazon.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     expect(await screen.findByText("Please enter a valid company name.")).toBeInTheDocument();
@@ -212,7 +182,7 @@ describe("RecruiterSignup company name and email validation", () => {
     ]) {
       vi.clearAllMocks();
       const { unmount } = render(<RecruiterSignup />);
-      fillValidBaseFields({ company: "Amazon", email });
+      fillBaseFields({ company: "Amazon", email });
       fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
       await waitFor(() =>
@@ -239,7 +209,7 @@ describe("RecruiterSignup company name and email validation", () => {
     ];
 
     render(<RecruiterSignup />);
-    fillValidBaseFields({ company: "Amazon", email: invalidEmails[0] });
+    fillBaseFields({ company: "Amazon", email: invalidEmails[0] });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     expect(
@@ -278,7 +248,7 @@ describe("RecruiterSignup company name and email validation", () => {
     });
 
     render(<RecruiterSignup />);
-    fillValidBaseFields({ company: "Amazon", email: "Existing@Amazon.com" });
+    fillBaseFields({ company: "Amazon", email: "Existing@Amazon.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     await waitFor(() =>
