@@ -3,6 +3,7 @@ import logger from "../config/logger.config.js";
 import otpTemplate from "../templates/emails/otp.template.js";
 import welcomeTemplate from "../templates/emails/welcome.template.js";
 import enrollmentConfirmationTemplate from "../templates/emails/enrollment-confirmation.template.js";
+import applicationStatusUpdatedTemplate from "../templates/emails/application-status-updated.template.js";
 
 export const sendMail = async ({ to, subject, html, text, attachments = [] }) => {
   const mail = {
@@ -61,9 +62,22 @@ export const sendEnrollmentConfirmationEmail = async ({
   });
 };
 
+export const sendApplicationStatusUpdatedEmail = async ({
+  to,
+  ...details
+}) => {
+  const template = applicationStatusUpdatedTemplate(details);
+
+  return sendMail({
+    to,
+    ...template,
+  });
+};
+
 export default {
   sendMail,
   sendOtpEmail,
   sendWelcomeEmail,
   sendEnrollmentConfirmationEmail,
+  sendApplicationStatusUpdatedEmail,
 };
