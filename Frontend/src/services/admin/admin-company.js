@@ -49,6 +49,21 @@ export async function promoteCompany(id, promotionData = {}) {
 }
 
 /**
+ * Create a new verified company directly in the Partner Companies directory
+ * Endpoint: POST /api/v1/companies/admin
+ * @param {Object} companyData - Company details (organizationName, website, companyIcon, companyType, etc.)
+ */
+export async function createDirectoryCompany(companyData = {}) {
+  try {
+    const response = await PrivateApi.post("/companies/admin", companyData);
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    console.error("Failed to create directory company:", error);
+    return ApiResponseMessage.err(error);
+  }
+}
+
+/**
  * Delete a pending company record
  * Endpoint: DELETE /api/v1/companies/:id
  * @param {string} id - MongoDB ObjectId of the pending company
