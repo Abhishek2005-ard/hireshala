@@ -1614,10 +1614,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       {candidateName}
                     </h3>
                     <p className="text-xs text-slate-500 font-normal mt-1">
-                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> Â· Candidate Â· {city}, {state}
+                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> · Candidate · {city}, {state}
                     </p>
                     <p className="text-xs text-slate-400 font-normal mt-0.5">
-                      Account created: {accountCreated} Â· Last login: {lastLogin}
+                      Account created: {accountCreated} · Last login: {lastLogin}
                     </p>
 
                     {/* Status Badges */}
