@@ -497,7 +497,7 @@ describe('RecruiterAccountDetails - access badges', () => {
   });
 });
 
-describe('RecruiterAccountDetails - Plan & Posting Limits persistence', () => {
+describe('RecruiterAccountDetails - dynamic Plan Limits & company persistence', () => {
   const customPlanRecruiter = (planOverrides = {}) =>
     fullRecruiter({
       plan: {
@@ -521,151 +521,88 @@ describe('RecruiterAccountDetails - Plan & Posting Limits persistence', () => {
       },
     });
 
-  it('renders persisted Custom Credit Plan from backend recruiter.plan on mount (refresh/reopen)', () => {
+  it('removes Plan & Posting Limits and Expiry Settings cards and shows dynamic Custom Plan Limits', () => {
     renderPage(customPlanRecruiter());
 
+    expect(screen.queryByText('Plan & Posting Limits')).not.toBeInTheDocument();
+    expect(screen.queryByText('Expiry Settings')).not.toBeInTheDocument();
+    expect(screen.getByText('Custom Plan Limits')).toBeInTheDocument();
     expect(screen.getByText('Custom Plan')).toBeInTheDocument();
     expect(screen.getByText('₹4,999')).toBeInTheDocument();
-    expect(screen.getByText('18')).toBeInTheDocument();
-    expect(screen.getByText('150')).toBeInTheDocument();
+    expect(screen.getByText('18 posts')).toBeInTheDocument();
+    expect(screen.getByText('150 applications')).toBeInTheDocument();
     expect(screen.getByText('45 days')).toBeInTheDocument();
     expect(screen.getByText('2027-06-30')).toBeInTheDocument();
-    expect(screen.getByText('3/5 posts used')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Use Free Plan' })).not.toBeDisabled();
   });
 
-  it('displays ₹0 properly when customPlanPrice is 0', () => {
-    renderPage(customPlanRecruiter({ customPlanPrice: 0 }));
-
-    const customCard = screen.getByText('Custom Credit Plan').closest('div.rounded-xl');
-    expect(within(customCard).getByText('₹0')).toBeInTheDocument();
-  });
-
-  it('submits updated Custom Credit Plan values via onUpdatePlan and keeps them after remount', async () => {
-    const savedPlan = {
-      planType: 'Custom',
-      customFreeLimit: 25,
-      customAppLimitType: 'Number',
-      customAppLimitNumber: 250,
-      customVisibilityDays: 60,
-      customPlanPrice: 7999,
-      customValidFrom: '2026-12-05',
-      customValidTo: '2027-08-31',
-      customStatusText: 'Active',
-      autoDowngrade: true,
-      hasCustomPlan: true,
-      defaultFreeLimit: 5,
-      defaultAppLimit: 50,
-      defaultVisibilityDays: 30,
-      defaultPlanPrice: 0,
-      freeJobsUsedThisMonth: 1,
-    };
-    const onUpdatePlan = vi.fn().mockResolvedValue({ success: true, data: savedPlan });
-    const { rerender, unmount } = renderPage(
-      fullRecruiter({ plan: { planType: 'Default', hasCustomPlan: false, freeJobsUsedThisMonth: 1 } }),
-      { onUpdatePlan }
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Custom Plan' }));
-
-    fireEvent.change(screen.getByLabelText('Monthly Job Post Limit'), { target: { value: '25' } });
-    fireEvent.change(screen.getByLabelText('Applications Per Job'), { target: { value: '250' } });
-    fireEvent.change(screen.getByLabelText('Website Visibility (Days)'), { target: { value: '60' } });
-    fireEvent.change(screen.getByLabelText('Plan Price (₹)'), { target: { value: '7999' } });
-    fireEvent.change(screen.getByLabelText('Plan Start Date'), { target: { value: '2026-12-05' } });
-    fireEvent.change(screen.getByLabelText('Plan Expiry Date'), { target: { value: '2027-08-31' } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save Custom Plan' }));
-
-    await waitFor(() =>
-      expect(onUpdatePlan).toHaveBeenCalledWith('rec1', {
-        planType: 'Custom',
-        customFreeLimit: 25,
-        customAppLimitType: 'Number',
-        customAppLimitNumber: 250,
-        customVisibilityDays: 60,
-        customPlanPrice: 7999,
-        customValidFrom: '2026-12-05',
-        customValidTo: '2027-08-31',
-        customStatus: 'Active',
-        autoDowngrade: true,
+  it('shows Default Free Plan Limits when on Free Plan and ₹0 when customPlanPrice is 0', () => {
+    const { rerender } = renderPage(
+      fullRecruiter({
+        plan: {
+          planType: 'Default',
+          hasCustomPlan: false,
+          defaultFreeLimit: 5,
+          defaultAppLimit: 50,
+          defaultVisibilityDays: 30,
+          defaultPlanPrice: 0,
+        },
       })
     );
 
-    // Parent updates recruiter prop with backend response; modal closes
+    expect(screen.getByText('Default Free Plan Limits')).toBeInTheDocument();
+    expect(screen.getByText('Free Plan')).toBeInTheDocument();
+    expect(screen.getByText('5 posts')).toBeInTheDocument();
+    expect(screen.getByText('50 applications')).toBeInTheDocument();
+    expect(screen.getByText('30 days')).toBeInTheDocument();
+    expect(screen.getByText('₹0')).toBeInTheDocument();
+
     rerender(
       <RecruiterAccountDetails
-        recruiter={fullRecruiter({ plan: savedPlan })}
+        recruiter={customPlanRecruiter({ customPlanPrice: 0, customAppLimitType: 'Unlimited' })}
         onBack={vi.fn()}
-        onUpdatePlan={onUpdatePlan}
       />
     );
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Save Custom Plan' })).not.toBeInTheDocument()
-    );
-    expect(screen.getByText('₹7,999')).toBeInTheDocument();
-    expect(screen.getByText('25')).toBeInTheDocument();
-    expect(screen.getByText('250')).toBeInTheDocument();
-    expect(screen.getByText('60 days')).toBeInTheDocument();
-
-    // Unmount and remount (simulate refresh / navigation / new login)
-    unmount();
-    renderPage(fullRecruiter({ plan: savedPlan }));
-    expect(screen.getByText('Custom Plan')).toBeInTheDocument();
-    expect(screen.getByText('₹7,999')).toBeInTheDocument();
-    expect(screen.getByText('25')).toBeInTheDocument();
+    expect(screen.getByText('Custom Plan Limits')).toBeInTheDocument();
+    expect(screen.getByText('Unlimited')).toBeInTheDocument();
+    expect(screen.getByText('₹0')).toBeInTheDocument();
   });
 
-  it('rejects inverted dates without calling onUpdatePlan', () => {
-    const onUpdatePlan = vi.fn();
-    renderPage(fullRecruiter(), { onUpdatePlan });
+  it('persists Edit Company changes via onUpdateCompany and closes modal on success', async () => {
+    const onUpdateCompany = vi.fn().mockResolvedValue({ success: true });
+    renderPage(fullRecruiter(), { onUpdateCompany });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Custom Plan' }));
-    fireEvent.change(screen.getByLabelText('Plan Start Date'), { target: { value: '2027-05-10' } });
-    fireEvent.change(screen.getByLabelText('Plan Expiry Date'), { target: { value: '2027-05-01' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Custom Plan' }));
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Plan Expiry Date must be on or after the Plan Start Date.'
-    );
-    expect(onUpdatePlan).not.toHaveBeenCalled();
-  });
-
-  it('keeps modal open and shows error without switching plan when save fails', async () => {
-    const onUpdatePlan = vi
-      .fn()
-      .mockResolvedValue({ success: false, message: 'Database write failed' });
-    renderPage(fullRecruiter({ plan: { planType: 'Default', hasCustomPlan: false } }), {
-      onUpdatePlan,
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Custom Plan' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Custom Plan' }));
+    fireEvent.click(screen.getByText('Edit Company'));
+    fireEvent.change(screen.getByDisplayValue('Edunova'), { target: { value: 'Edunova Labs' } });
+    fireEvent.change(screen.getByDisplayValue('111222'), { target: { value: '999000' } });
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Database write failed')
+      expect(onUpdateCompany).toHaveBeenCalledWith(
+        'rec1',
+        expect.objectContaining({
+          organizationName: 'Edunova Labs',
+          officialEmail: 'hr@edunova.com',
+          contactNumber: '999000',
+        })
+      )
     );
-    expect(screen.getByRole('button', { name: 'Save Custom Plan' })).toBeInTheDocument();
-    expect(screen.getByText('Free Plan', { selector: 'span.rounded-full' })).toBeInTheDocument();
-  });
-
-  it('persists switching back to Free Plan via Use Free Plan and Reset Account to Free Plan', async () => {
-    const onUpdatePlan = vi
-      .fn()
-      .mockResolvedValue({ success: true, data: { planType: 'Default', hasCustomPlan: true } });
-    renderPage(customPlanRecruiter(), { onUpdatePlan });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Use Free Plan' }));
-
     await waitFor(() =>
-      expect(onUpdatePlan).toHaveBeenCalledWith('rec1', {
-        planType: 'Default',
-        autoDowngrade: true,
-      })
+      expect(screen.queryByText('Edit Company Information')).not.toBeInTheDocument()
     );
   });
 
-  it('preserves Custom Credit Plan after unrelated profile edits', () => {
+  it('keeps Edit Company modal open when onUpdateCompany fails', async () => {
+    const onUpdateCompany = vi.fn().mockResolvedValue({ success: false, message: 'Save failed' });
+    renderPage(fullRecruiter(), { onUpdateCompany });
+
+    fireEvent.click(screen.getByText('Edit Company'));
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(onUpdateCompany).toHaveBeenCalled());
+    expect(screen.getByText('Edit Company Information')).toBeInTheDocument();
+  });
+
+  it('preserves Custom Plan Limits after unrelated profile edits', () => {
     const onUpdateRecruiter = vi.fn();
     renderPage(customPlanRecruiter(), { onUpdateRecruiter });
 
@@ -674,6 +611,6 @@ describe('RecruiterAccountDetails - Plan & Posting Limits persistence', () => {
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
     expect(onUpdateRecruiter.mock.calls[0][0].plan.planType).toBe('Custom');
-    expect(screen.getByText('Custom Plan')).toBeInTheDocument();
+    expect(screen.getByText('Custom Plan Limits')).toBeInTheDocument();
   });
 });

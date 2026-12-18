@@ -16,6 +16,7 @@ import {
   getAdminRecruiterOverview,
   updateAdminRecruiterStatus,
   updateAdminRecruiterAccess,
+  updateAdminRecruiterCompany,
 } from '../../../services/admin/admin-recruiters';
 import { updateAdminRecruiterPlan } from '../../../services/admin/admin-recruiter-plans';
 import {
@@ -253,6 +254,47 @@ export default function RecruiterAccountStatus() {
     setSelectedRecruiter(updatedRecruiter);
   };
 
+  const handleUpdateCompany = async (recruiterId, payload) => {
+    const res = await updateAdminRecruiterCompany(recruiterId, payload);
+    if (!res?.success) {
+      const message =
+        res?.fieldErrors?.[0]?.message ||
+        res?.message ||
+        'Failed to update company details';
+      toast.error(message);
+      return { success: false, message };
+    }
+
+    const saved = res.data?.data?.company || res.data?.company || {};
+    const applyCompany = (rec) => ({
+      ...rec,
+      company: saved.name ?? rec.company,
+      officialEmail: saved.officialEmail ?? rec.officialEmail,
+      companyContactNumber: saved.contactNumber ?? rec.companyContactNumber,
+      companyWhatsapp: saved.whatsappNumber ?? rec.companyWhatsapp,
+      website: saved.website ?? rec.website,
+      websiteUrl: saved.website ?? rec.websiteUrl,
+      linkedinCompanyPage: saved.linkedin ?? rec.linkedinCompanyPage,
+      instagramProfile: saved.instagram ?? rec.instagramProfile,
+      registrationNumber: saved.registrationNumber ?? rec.registrationNumber,
+      cinNumber: saved.cinNumber ?? rec.cinNumber,
+      yearFounded: saved.yearFounded ?? rec.yearFounded,
+      companySize: saved.companySize ?? rec.companySize,
+      industry: saved.industry ?? rec.industry,
+      headquarters: saved.headquarters ?? rec.headquarters,
+      fullAddress: saved.fullAddress ?? rec.fullAddress,
+    });
+
+    setData((prev) =>
+      prev.map((r) => (r.id === recruiterId ? applyCompany(r) : r))
+    );
+    setSelectedRecruiter((prev) =>
+      prev && prev.id === recruiterId ? applyCompany(prev) : prev
+    );
+    toast.success('Company details updated successfully');
+    return { success: true, company: saved };
+  };
+
   const handleDeleteRecruiter = (id, reason) => handleAccessAction(id, 'delete', reason);
 
   const handleUpdatePlan = async (recruiterId, payload) => {
@@ -390,6 +432,7 @@ export default function RecruiterAccountStatus() {
           onUpdateStatus={handleUpdateStatus}
           onAccessAction={handleAccessAction}
           onUpdateRecruiter={handleUpdateRecruiter}
+          onUpdateCompany={handleUpdateCompany}
           onUpdatePlan={handleUpdatePlan}
           onDelete={handleDeleteRecruiter}
         />
