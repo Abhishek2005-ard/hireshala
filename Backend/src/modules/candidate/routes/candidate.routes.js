@@ -394,12 +394,9 @@ router.patch(
 // Resume
 const optionalResumeUpload = (req, res, next) => {
   if (req.is("multipart/form-data")) {
-    return uploadRateLimiter(req, res, (err) => {
-      if (err) return next(err);
-      return uploadSingle("resume")(req, res, (uploadErr) => {
-        if (uploadErr) return next(uploadErr);
-        return rejectNoSqlOperators(req, res, next);
-      });
+    return uploadSingle("resume")(req, res, (uploadErr) => {
+      if (uploadErr) return next(uploadErr);
+      return rejectNoSqlOperators(req, res, next);
     });
   }
   next();
@@ -416,6 +413,7 @@ router.post(
   "/profile/resume",
   authMiddleware,
   requireCandidate,
+  uploadRateLimiter,
   optionalResumeUpload,
   candidateController.updateResume,
 );

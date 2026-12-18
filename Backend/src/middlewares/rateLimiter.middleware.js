@@ -52,17 +52,27 @@ const consumeMemoryWindow = (store, key, windowMs, now) => {
  * Creates a Redis-backed fixed-window rate limiter middleware with an
  * in-memory fallback when Redis is disabled or temporarily unavailable.
  */
+const getUserOrIpKey = (req) => {
+  const userId = req.user?.id || req.user?._id;
+  return userId ? String(userId) : getClientIp(req);
+};
+
 export const createRateLimiter = ({
   keyPrefix = "rl",
   windowMs = DEFAULT_WINDOW_MS,
   max = 10,
   message = "Too many requests. Please try again later.",
   keyGenerator = (req) => getClientIp(req),
+  skip = null,
   redisClientProvider = getRedisClient,
 } = {}) => {
   const memoryStore = new Map();
 
   return async (req, res, next) => {
+    if (skip?.(req)) {
+      return next();
+    }
+
     const identifier = String(keyGenerator(req) || getClientIp(req));
     const redisKey = `${keyPrefix}:${identifier}`;
     let count;
@@ -146,10 +156,7 @@ export const uploadRateLimiter = createRateLimiter({
   windowMs: 20 * 60 * 1000,
   max: 15,
   message: "Too many file upload requests. Please try again in 20 minutes.",
-  keyGenerator: (req) => {
-    const userId = req.user?.id || req.user?._id;
-    return userId ? String(userId) : getClientIp(req);
-  },
+  keyGenerator: getUserOrIpKey,
 });
 
 export const signupRateLimiter = createRateLimiter({
@@ -166,4 +173,56 @@ export const recruiterEnquiryRateLimiter = createRateLimiter({
   max: 10,
   message: "Too many recruiter enquiries. Please try again later.",
   keyGenerator: getClientIp,
+});
+
+export const globalApiRateLimiter = createRateLimiter({
+  keyPrefix: "rl:global:api",
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  message: "Too many requests from this IP. Please try again later.",
+  keyGenerator: getClientIp,
+  skip: (req) => {
+    const path = req.path || "";
+    return path.endsWith("/events/stream") || path.endsWith("/session-events");
+  },
+});
+
+export const googleLoginRateLimiter = createRateLimiter({
+  keyPrefix: "rl:auth:google",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many Google login attempts. Please try again in 15 minutes.",
+  keyGenerator: getClientIp,
+});
+
+export const credentialMutationRateLimiter = createRateLimiter({
+  keyPrefix: "rl:auth:credential",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many credential update attempts. Please try again in 15 minutes.",
+  keyGenerator: (req) => `${getUserOrIpKey(req)}:${req.path || ""}`,
+});
+
+export const publicEnquiryRateLimiter = createRateLimiter({
+  keyPrefix: "rl:public:enquiry",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many enquiry submissions. Please try again later.",
+  keyGenerator: (req) => `${getUserOrIpKey(req)}:${req.baseUrl || ""}${req.path || ""}`,
+});
+
+export const jobEventRateLimiter = createRateLimiter({
+  keyPrefix: "rl:analytics:job-events",
+  windowMs: 60 * 1000,
+  max: 300,
+  message: "Too many event tracking requests. Please try again shortly.",
+  keyGenerator: getClientIp,
+});
+
+export const publicReadRateLimiter = createRateLimiter({
+  keyPrefix: "rl:public:read",
+  windowMs: 60 * 1000,
+  max: 120,
+  message: "Too many requests. Please try again shortly.",
+  keyGenerator: (req) => `${getClientIp(req)}:${req.baseUrl || ""}`,
 });
