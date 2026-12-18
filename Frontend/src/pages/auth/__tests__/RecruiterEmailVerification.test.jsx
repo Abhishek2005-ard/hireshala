@@ -54,12 +54,18 @@ describe("RecruiterEmailVerification", () => {
     h.verifyOtpHandler.mockResolvedValue({ success: true });
   });
 
-  it("returns to signup when pending registration data is missing", async () => {
+  it("verifies OTP without sessionStorage signup payload and redirects to recruiter login", async () => {
     render(<RecruiterEmailVerification />);
     fireEvent.click(screen.getByRole("button", { name: "Verify Email" }));
 
     await waitFor(() =>
-      expect(h.navigate).toHaveBeenCalledWith("/recruiter-signup")
+      expect(h.navigate).toHaveBeenCalledWith("/recruiter-login", {
+        state: {
+          email: "asha@acme.com",
+          verified: true,
+          message: "Your account has been verified. Please login to continue.",
+        },
+      })
     );
   });
 });

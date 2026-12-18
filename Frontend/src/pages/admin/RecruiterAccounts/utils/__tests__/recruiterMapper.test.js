@@ -71,6 +71,15 @@ describe('mapBackendRecruiter', () => {
     expect(r.accountCreationDate).toMatch(/^2026-11-1[789]$/);
   });
 
+  it('uses explicit recruiterId and preserves standardized managed IDs', () => {
+    expect(
+      mapBackendRecruiter(row({ recruiterId: 'hsmr123456', isManaged: true })).uniqueId
+    ).toBe('HSMR123456');
+    expect(
+      mapBackendRecruiter(row({ recruiterCode: 'HSR009999' })).uniqueId
+    ).toBe('HSR009999');
+  });
+
   it('falls back to the personal email when there is no company email', () => {
     expect(mapBackendRecruiter(row({ companyEmail: null })).email).toBe('asha@gmail.com');
   });

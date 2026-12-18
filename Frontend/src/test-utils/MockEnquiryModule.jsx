@@ -1,7 +1,14 @@
-export default function MockEnquiryModule({ initialData, exportFilename, categoryColumn, searchPlaceholder }) {
+export default function MockEnquiryModule({
+  initialData,
+  exportFilename,
+  categoryColumn,
+  searchPlaceholder,
+  uniqueIdLabel,
+}) {
   return (
     <div data-testid="mock-enquiry-module">
       <span data-testid="export-filename">{exportFilename}</span>
+      <span data-testid="unique-id-label">{uniqueIdLabel}</span>
       <span data-testid="category-column-key">{categoryColumn.key}</span>
       <span data-testid="category-column-label">{categoryColumn.label}</span>
       <span data-testid="search-placeholder">{searchPlaceholder}</span>

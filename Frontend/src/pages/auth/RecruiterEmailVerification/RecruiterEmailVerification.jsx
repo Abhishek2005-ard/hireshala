@@ -9,7 +9,6 @@ import { setAuthMeta } from "../utils/authValidators";
 import {
   sendOtpHandler,
   verifyOtpHandler,
-  recruiterSignup,
 } from "../../../services/recruiter/recruiter-auth";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
@@ -115,57 +114,18 @@ export default function RecruiterEmailVerification() {
       const result = await verifyOtpHandler(email, otpCode, "REGISTER");
 
       if (result.success) {
-        // Get pending signup data from sessionStorage
-        const pendingSignupData = sessionStorage.getItem('pendingRecruiterSignup');
-        
-        if (pendingSignupData) {
-          const signupData = JSON.parse(pendingSignupData);
-          if (signupData.companyName) {
-            localStorage.setItem("recruiterSelectedCompany", signupData.companyName);
-            localStorage.setItem("recruiter-company", signupData.companyName);
-          }
-          
-          // Now call the actual signup API after OTP verification
-          const signupResult = await recruiterSignup(signupData);
-          
-          if (signupResult.success) {
-            if (signupData.companyName) {
-              localStorage.setItem("recruiterSelectedCompany", signupData.companyName);
-              localStorage.setItem("recruiter-company", signupData.companyName);
-            }
-            
-            // Clear temporary data
-            sessionStorage.removeItem('pendingRecruiterSignup');
-            tokenStorage.clearRecruiterSignupInfo?.();
-            
-            toast.success("Account created successfully! You can now login.");
-            
-            // Redirect to login page
-            setTimeout(() => {
-              navigate("/recruiter-login", { 
-                state: { 
-                  email,
-                  verified: true,
-                  message: "Your account has been created successfully. Please login to continue." 
-                } 
-              });
-            }, 1500);
-          } else {
-            console.error("❌ [EMAIL VERIFICATION] Signup failed:", signupResult.message);
-            toast.error(signupResult.message || "Failed to create account. Please try signing up again.");
-            
-            // Clear data and redirect back to signup
-            sessionStorage.removeItem('pendingRecruiterSignup');
-            setTimeout(() => {
-              navigate("/recruiter-signup");
-            }, 2000);
-          }
-        } else {
-          // Registration data is gone (refresh/new tab), so no account was created.
-          toast.error("Your signup session expired. Please start again.");
-          tokenStorage.clearRecruiterSignupInfo?.();
-          navigate("/recruiter-signup");
-        }
+        sessionStorage.removeItem('pendingRecruiterSignup');
+        tokenStorage.clearRecruiterSignupInfo?.();
+
+        toast.success("Account verified successfully! You can now login.");
+
+        navigate("/recruiter-login", {
+          state: {
+            email,
+            verified: true,
+            message: "Your account has been verified. Please login to continue.",
+          },
+        });
       } else {
         console.error(
           "❌ [EMAIL VERIFICATION] OTP verification failed:",

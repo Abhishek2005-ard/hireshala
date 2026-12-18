@@ -6,8 +6,6 @@ import CandidateVerification from "../CandidateSignup/CandidateVerification";
 const mocks = vi.hoisted(() => ({
   sendOtpHandler: vi.fn(),
   verifyOtpHandler: vi.fn(),
-  candidateSignup: vi.fn(),
-  candidateLogin: vi.fn(),
   navigate: vi.fn(),
 }));
 
@@ -25,10 +23,6 @@ vi.mock("../../../services/constants/constantServices", () => ({
   sendOtpHandler: mocks.sendOtpHandler,
   verifyOtpHandler: mocks.verifyOtpHandler,
 }));
-vi.mock("../../../services/candidate/candidate-auth/candidate-authentication", () => ({
-  candidateSignup: mocks.candidateSignup,
-  candidateLogin: mocks.candidateLogin,
-}));
 vi.mock("../CandidateLogin/components/LeftPanel", () => ({
   default: ({ children }) => <div>{children}</div>,
 }));
@@ -37,22 +31,10 @@ describe("candidate verification signup handoff", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    sessionStorage.setItem(
-      "pendingCandidateSignup",
-      JSON.stringify({
-        firstName: "Asha",
-        lastName: "Rao",
-        email: "asha@example.com",
-        password: "Strong@123",
-        confirmPassword: "Strong@123",
-      })
-    );
     mocks.verifyOtpHandler.mockResolvedValue({ success: true });
-    mocks.candidateSignup.mockResolvedValue({ success: true });
-    mocks.candidateLogin.mockResolvedValue({ success: true });
   });
 
-  it("requests candidate-only storage cleanup for the post-signup login", async () => {
+  it("verifies OTP without reading plaintext password from sessionStorage and redirects to login", async () => {
     render(
       <MemoryRouter
         initialEntries={[
@@ -72,12 +54,15 @@ describe("candidate verification signup handoff", () => {
     fireEvent.click(screen.getByRole("button", { name: "Verify Email" }));
 
     await waitFor(() =>
-      expect(mocks.candidateLogin).toHaveBeenCalledWith({
-        email: "asha@example.com",
-        password: "Strong@123",
-        preserveUnrelatedAuthStorage: true,
-      })
+      expect(mocks.verifyOtpHandler).toHaveBeenCalledWith(
+        "asha@example.com",
+        "123456",
+        "REGISTER"
+      )
     );
+    expect(mocks.navigate).toHaveBeenCalledWith("/candidate-login", {
+      state: { email: "asha@example.com", verified: true },
+    });
     expect(sessionStorage.getItem("pendingCandidateSignup")).toBeNull();
   });
 });

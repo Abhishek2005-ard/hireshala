@@ -106,6 +106,7 @@ describe('CorporateLaunchpad Component (Admin Enquiries)', () => {
 
       expectEnquiryTextValues([
         ['export-filename', 'corporate_launchpad_enquiries'],
+        ['unique-id-label', 'Enquiry ID'],
         ['category-column-key', 'topic'],
         ['category-column-label', 'Topic'],
         ['search-placeholder', 'Search by name, ID, email or mobile...'],

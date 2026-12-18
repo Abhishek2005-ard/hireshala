@@ -163,7 +163,9 @@ export default function SelectionTracker() {
     const amount = Number(stats.avgOfferedAmount) || 0;
     const basis = stats.avgOfferedBasis === "stipend"
       ? "Average monthly stipend"
-      : "Average annual CTC";
+      : stats.avgOfferedBasis === "annualized"
+        ? "Average annualized offer"
+        : "Average annual CTC";
     return {
       totalUnique: stats.totalUnique || 0,
       todayUnique: stats.todayUnique || 0,
