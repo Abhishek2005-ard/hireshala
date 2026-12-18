@@ -97,6 +97,7 @@ describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
       });
 
       expect(screen.getByTestId('export-filename').textContent).toBe('internship_program_enquiries');
+      expect(screen.getByTestId('unique-id-label').textContent).toBe('Enquiry ID');
       expect(screen.getByTestId('category-column-key').textContent).toBe('internshipProfile');
       expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890ef01').textContent).toBe('PIP-90EF01');
       expect(screen.getByTestId('mobile-6735a1b2c3d4e5f67890ef01').textContent).toBe('9123456780');

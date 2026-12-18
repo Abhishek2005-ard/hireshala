@@ -10,6 +10,7 @@ export default function AdminEnquiryView({
   categoryColumn,
   exportFilename,
   formatEnquiries,
+  uniqueIdLabel = 'Unique ID',
   searchPlaceholder = 'Search by name, ID, email or mobile...',
 }) {
   const [enquiries, setEnquiries] = useState([]);
@@ -72,6 +73,7 @@ export default function AdminEnquiryView({
       key={moduleKey}
       initialData={enquiries}
       categoryColumn={categoryColumn}
+      uniqueIdLabel={uniqueIdLabel}
       exportFilename={exportFilename}
       searchPlaceholder={searchPlaceholder}
       onStatusChange={async (id, status) => {
