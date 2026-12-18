@@ -238,45 +238,48 @@ export default function ProfileCompletionCard({
   const strokeDashoffset = circumference - (displayPercentage / 100) * circumference;
   const isComplete = profileCompleted || displayPercentage >= 100;
 
-  const [cycleState, setCycleState] = useState({
-    isMonthlyReminder: false,
-    isDismissedForCycle: false,
-  });
+  const [mountTimestamp] = useState(() => Date.now());
+  const [dismissedInSession, setDismissedInSession] = useState(false);
 
-  useEffect(() => {
+  const getCycleFlags = () => {
     try {
-      if (!isComplete) {
-        localStorage.removeItem("profileCompletedAt");
-        localStorage.removeItem("profileCardDismissedAt");
-        setCycleState({ isMonthlyReminder: false, isDismissedForCycle: false });
-        return;
-      }
-
-      const now = Date.now();
+      const now = mountTimestamp;
       const completedAtRaw = localStorage.getItem("profileCompletedAt");
       const dismissedAtRaw = localStorage.getItem("profileCardDismissedAt");
-
-      if (!completedAtRaw) {
-        localStorage.setItem("profileCompletedAt", String(now));
-      }
 
       const completedAt = completedAtRaw ? Number(completedAtRaw) : now;
       const dismissedAt = dismissedAtRaw ? Number(dismissedAtRaw) : null;
 
-      const monthlyDue = Number.isFinite(completedAt) && now - completedAt >= THIRTY_DAYS_MS;
+      const monthlyDue =
+        isComplete && Number.isFinite(completedAt) && now - completedAt >= THIRTY_DAYS_MS;
       const dismissedRecently =
-        dismissedAt !== null && Number.isFinite(dismissedAt) && now - dismissedAt < THIRTY_DAYS_MS;
+        dismissedInSession ||
+        (dismissedAt !== null && Number.isFinite(dismissedAt) && now - dismissedAt < THIRTY_DAYS_MS);
 
-      setCycleState({
+      return {
         isMonthlyReminder: monthlyDue,
         isDismissedForCycle: dismissedRecently,
-      });
+      };
     } catch {
-      setCycleState({ isMonthlyReminder: false, isDismissedForCycle: false });
+      return {
+        isMonthlyReminder: false,
+        isDismissedForCycle: dismissedInSession,
+      };
+    }
+  };
+
+  useEffect(() => {
+    if (!isComplete) return;
+    try {
+      if (!localStorage.getItem("profileCompletedAt")) {
+        localStorage.setItem("profileCompletedAt", String(Date.now()));
+      }
+    } catch {
+      // Ignore storage errors
     }
   }, [isComplete]);
 
-  const { isMonthlyReminder, isDismissedForCycle } = cycleState;
+  const { isMonthlyReminder, isDismissedForCycle } = getCycleFlags();
 
   const handleDismissCard = () => {
     try {
@@ -288,10 +291,12 @@ export default function ProfileCompletionCard({
     } catch {
       // Ignore storage errors
     }
-    setCycleState((prev) => ({ ...prev, isDismissedForCycle: true }));
+    setDismissedInSession(true);
   };
 
-  if (isComplete && isDismissedForCycle) {
+  const isWaitingForDashboard = propDashboardData == null && (propPercentage == null || propPercentage === 0);
+
+  if (isDismissedForCycle && (isComplete || isWaitingForDashboard)) {
     return null;
   }
 
