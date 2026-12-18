@@ -224,6 +224,8 @@ export default function AdminHeader({ toggleSidebar }) {
           <img
             src={logoImg}
             alt="Hireshala Logo"
+            width={344}
+            height={40}
             className="h-auto w-[280px] object-contain lg:w-[280px] xl:w-[300px]"
           />
         </div>
@@ -261,6 +263,8 @@ export default function AdminHeader({ toggleSidebar }) {
               <img
                 src={logoImg}
                 alt="Hireshala Logo"
+                width={344}
+                height={40}
                 className="h-auto w-[150px] max-w-full object-contain min-[360px]:w-[220px] min-[400px]:w-[220px] min-[480px]:w-[260px] min-[600px]:w-[280px] min-[700px]:w-[280px]"
               />
             </div>
@@ -278,6 +282,9 @@ export default function AdminHeader({ toggleSidebar }) {
               <button
                 type="button"
                 onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
+                aria-label={`${headerRoleLabel} profile menu`}
+                aria-haspopup="menu"
+                aria-expanded={isProfileDropdownOpen}
                 className="flex h-[46px] items-center justify-center gap-1 rounded-full bg-[#FFFFFF1A] px-2 transition sm:h-[48px] sm:gap-2 sm:px-3 md:h-[44px] md:w-[164px] md:justify-between md:border md:border-[#C9D1DF] md:bg-[#F1F4F9] md:px-3 lg:h-[44px] lg:w-[164px]"
               >
                 <div className="flex shrink-0 items-center justify-center">
