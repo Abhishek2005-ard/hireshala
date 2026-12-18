@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
+import { INDIAN_STATES as statesList } from "../../../constants/indianStates";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 // import {
 //   INITIAL_COLLEGE_STATS,
@@ -9,7 +11,7 @@ import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import CollegeStatsCards from "./components/CollegeStatsCards";
 import CollegeEnquiriesTable from "./components/CollegeEnquiriesTable";
 import CollegeDetailModal from "./components/CollegeDetailModal";
-import CollegeEnquiryModal from "../../../services/admin/CollegeEnquiryModal";
+import CollegeEnquiryModal from "./components/CollegeEnquiryModal";
 import {
   getAllCollegeEnquiries,
   updateCollegeEnquiry,
@@ -140,46 +142,6 @@ export default function CollegeEnquiries() {
   const [stateFilter, setStateFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(5);
-
-  const [statesList] = useState([
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chhattisgarh",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  // Union Territories
-  "Andaman and Nicobar Islands",
-  "Chandigarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Jammu and Kashmir",
-  "Ladakh",
-  "Lakshadweep",
-  "Puducherry",
-]);
   const requirementsList = useMemo(
     () =>
       [
@@ -195,6 +157,7 @@ export default function CollegeEnquiries() {
 
   // Modals state
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("college-tpo-enquiries");
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Filtered enquiries
@@ -252,12 +215,24 @@ export default function CollegeEnquiries() {
   const handleOpenDetailModal = useCallback((enquiry) => {
     setSelectedEnquiry(enquiry);
     setIsDetailModalOpen(true);
-  }, []);
+    openRouteId(enquiry?.id);
+  }, [openRouteId]);
 
   const handleCloseDetailModal = useCallback(() => {
     setIsDetailModalOpen(false);
     setSelectedEnquiry(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedEnquiry = useMemo(
+    () =>
+      routeId
+        ? enquiries.find((e) => String(e.id) === String(routeId)) || null
+        : null,
+    [routeId, enquiries]
+  );
+  const activeEnquiry = selectedEnquiry || routeMatchedEnquiry;
+  const effectiveDetailOpen = isDetailModalOpen || Boolean(routeMatchedEnquiry);
 
   const handleUpdateStatus = useCallback(async (id, newStatus, newNotes) => {
     const status = ENQUIRY_STATUS_VALUES[newStatus];
@@ -415,9 +390,9 @@ const handleRowsPerPageChange = useCallback((newSize) => {
 
       {/* DETAIL MODAL */}
       <CollegeDetailModal
-        isOpen={isDetailModalOpen}
+        isOpen={effectiveDetailOpen}
         onClose={handleCloseDetailModal}
-        enquiry={selectedEnquiry}
+        enquiry={activeEnquiry}
         onUpdateStatus={handleUpdateStatus}
       />
       <CollegeEnquiryModal

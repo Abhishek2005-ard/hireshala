@@ -1,16 +1,22 @@
-import { useState, Suspense } from "react";
-import { Outlet } from "react-router-dom";
+import { useState, useCallback, Suspense } from "react";
+import { Outlet, useNavigate } from "react-router-dom";
+import { AdminNavigationContext } from "../components/admin/common/useRouteModalId";
 
 import AdminHeader from "../components/layout/TopHeader/AdminHeader";
 import AdminSidebar from "../components/layout/Sidebar/AdminSidebar";
 import Loader from "../components/Common_ui/Loader/Loader";
 
 export default function AdminLayout() {
+  const navigate = useNavigate();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  const toggleSidebar = () => {
+  const toggleSidebar = useCallback(() => {
     setIsMobileSidebarOpen((prev) => !prev);
-  };
+  }, []);
+
+  const closeSidebar = useCallback(() => {
+    setIsMobileSidebarOpen(false);
+  }, []);
 
   return (
     <div className="h-screen w-full flex flex-col relative overflow-hidden bg-[#F3F4F6] font-inter">
@@ -34,7 +40,9 @@ export default function AdminLayout() {
               </div>
             }
           >
-            <Outlet />
+            <AdminNavigationContext.Provider value={navigate}>
+              <Outlet />
+            </AdminNavigationContext.Provider>
           </Suspense>
         </main>
       </div>
@@ -47,14 +55,14 @@ export default function AdminLayout() {
           <button
             type="button"
             className="fixed inset-0 w-full h-full bg-black/50 cursor-default"
-            onClick={() => setIsMobileSidebarOpen(false)}
+            onClick={closeSidebar}
             aria-label="Close sidebar overlay"
           />
 
           {/* Sidebar Drawer */}
           <div className="relative z-10 w-[304px] h-full bg-white shadow-xl animate-in slide-in-from-left duration-300">
             <AdminSidebar
-              closeSidebar={() => setIsMobileSidebarOpen(false)}
+              closeSidebar={closeSidebar}
             />
           </div>
         </div>

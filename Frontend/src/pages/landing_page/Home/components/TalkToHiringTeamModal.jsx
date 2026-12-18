@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { X, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
-import { submitManagedHiring } from "../../../../services/recuriter/managedHiring";
+import { submitManagedHiring } from "../../../../services/recruiter/managedHiring";
 import Select from "../../../../components/Common_ui/Select/Select";
 import MultiSelect from "../../../../components/Common_ui/Select/MultiSelect";
 

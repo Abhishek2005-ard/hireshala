@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import RecuriterNavbar from "../pages/recruiter-manage-hiring/Navbar/RecuriterNavbar";
+import RecruiterNavbar from "../pages/recruiter-manage-hiring/Navbar/RecruiterNavbar";
 import RecruiterManageHiringSidebar from "../components/layout/Sidebar/RecruiterManageHiringSidebar";
 import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
 
@@ -43,7 +43,7 @@ export default function RecruiterManageHiringLayout() {
 
   return (
     <div className="h-screen overflow-hidden bg-[#F8FAFC] font-inter w-full flex flex-col relative">
-      <RecuriterNavbar
+      <RecruiterNavbar
         toggleSidebar={handleNavbarToggle}
         isSidebarCollapsed={isCollapsed}
       />

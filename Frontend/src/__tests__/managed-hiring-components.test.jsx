@@ -13,13 +13,13 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
-vi.mock("../services/recuriter/recruiter-job", () => ({
+vi.mock("../services/recruiter/recruiter-job", () => ({
   getRecruiterPostedJobs: vi.fn(),
   updateJob: vi.fn(),
   deleteJob: vi.fn(),
 }));
 
-vi.mock("../services/recuriter/recruiter-internship", () => ({
+vi.mock("../services/recruiter/recruiter-internship", () => ({
   getRecruiterPostedInternships: vi.fn(),
   updateInternship: vi.fn(),
   deleteInternship: vi.fn(),
@@ -54,8 +54,8 @@ import CompanyEnquiriesFilter from "../pages/admin/ManagedHiringEnquiries/compon
 import CompanyEnquiriesTable from "../pages/admin/ManagedHiringEnquiries/components/CompanyEnquiriesTable";
 import { tokenStorage } from "../utils/helper/tokenStorage";
 import CompanyDetailModal from "../pages/admin/ManagedHiringEnquiries/components/CompanyDetailModal";
-import * as recruiterJobService from "../services/recuriter/recruiter-job";
-import * as recruiterInternshipService from "../services/recuriter/recruiter-internship";
+import * as recruiterJobService from "../services/recruiter/recruiter-job";
+import * as recruiterInternshipService from "../services/recruiter/recruiter-internship";
 import PostOpportunity from "../pages/recruiter-manage-hiring/PostOpportunity/PostOpportunity";
 import {
   getRecruiterBasePath,

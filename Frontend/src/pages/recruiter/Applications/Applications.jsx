@@ -8,7 +8,7 @@ import {
   getRecruiterApplications,
   getCandidateApplicationProfile,
   updateRecruiterApplicationStatus,
-} from "../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../services/recruiter/recruiter-candidate&interview";
 import ApplicationHeader from "./ApplicationHeader";
 import ApplicationStats from "./ApplicationStats";
 import ApplicationFilters from "./ApplicationFilters";

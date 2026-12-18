@@ -1,9 +1,9 @@
 ﻿import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, waitFor, act } from "@testing-library/react";
-import RecuriterDashboard from "../RecuriterDashboard";
-import { getRecruiterPostedJobs } from "../../../../../services/recuriter/recruiter-job";
-import { getRecruiterPostedInternships } from "../../../../../services/recuriter/recruiter-internship";
-import { getRecruiterApplicationStats } from "../../../../../services/recuriter/recruiter-candidate&interview";
+import RecruiterDashboard from "../RecruiterDashboard";
+import { getRecruiterPostedJobs } from "../../../../../services/recruiter/recruiter-job";
+import { getRecruiterPostedInternships } from "../../../../../services/recruiter/recruiter-internship";
+import { getRecruiterApplicationStats } from "../../../../../services/recruiter/recruiter-candidate&interview";
 import toast from "react-hot-toast";
 
 const navigate = vi.fn();
@@ -16,19 +16,19 @@ vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("../../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-job", () => ({
   getRecruiterPostedJobs: vi.fn(),
   updateJob: vi.fn(),
   deleteJob: vi.fn(),
 }));
 
-vi.mock("../../../../../services/recuriter/recruiter-internship", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-internship", () => ({
   getRecruiterPostedInternships: vi.fn(),
   updateInternship: vi.fn(),
   deleteInternship: vi.fn(),
 }));
 
-vi.mock("../../../../../services/recuriter/recruiter-candidate&interview", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-candidate&interview", () => ({
   getRecruiterApplicationStats: vi.fn(),
 }));
 
@@ -80,7 +80,7 @@ describe("Premium recruiter (manage-hiring) dashboard", () => {
     getRecruiterPostedInternships.mockResolvedValue(ok({ data: { internships: [] } }));
 
     await act(async () => {
-      render(<RecuriterDashboard />);
+      render(<RecruiterDashboard />);
     });
     await waitFor(() => expect(recent.loading).toBe(false));
 
@@ -104,7 +104,7 @@ describe("Premium recruiter (manage-hiring) dashboard", () => {
     );
 
     await act(async () => {
-      render(<RecuriterDashboard />);
+      render(<RecruiterDashboard />);
     });
     await waitFor(() => expect(recent.loading).toBe(false));
 
@@ -119,7 +119,7 @@ describe("Premium recruiter (manage-hiring) dashboard", () => {
     getRecruiterPostedInternships.mockResolvedValue(ok({ data: { internships: [] } }));
 
     await act(async () => {
-      render(<RecuriterDashboard />);
+      render(<RecruiterDashboard />);
     });
     await waitFor(() => expect(recent.opportunities?.[0]?.applicationsCount).toBe(0));
 
@@ -150,7 +150,7 @@ describe("Premium recruiter (manage-hiring) dashboard", () => {
     getRecruiterPostedInternships.mockResolvedValue(ok({ data: { internships: [] } }));
 
     await act(async () => {
-      render(<RecuriterDashboard />);
+      render(<RecruiterDashboard />);
     });
     await waitFor(() => expect(recent.loading).toBe(false));
 

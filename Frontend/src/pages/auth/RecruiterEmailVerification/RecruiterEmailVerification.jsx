@@ -10,7 +10,7 @@ import {
   sendOtpHandler,
   verifyOtpHandler,
   recruiterSignup,
-} from "../../../services/recuriter/recruiter-auth";
+} from "../../../services/recruiter/recruiter-auth";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 import { Clock, ChevronLeft } from "lucide-react";

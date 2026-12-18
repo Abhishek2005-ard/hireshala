@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Calendar as CalendarIcon, AlertCircle } from "lucide-react";
 import PaymentDetailModal from "./PaymentDetailModal";
+import { useRouteModalId } from "../../../../components/admin/common/useRouteModalId";
 import {
   ViewButton,
   CommonPagination,
@@ -103,6 +104,7 @@ const PaymentTable = ({
   const [isExporting, setIsExporting] = useState(false);
 
   const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("payment-management");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
@@ -196,6 +198,7 @@ const PaymentTable = ({
     const serialNo = (currentPage - 1) * rowsPerPage + idx + 1;
     setSelectedTransaction(mapPaymentRowToModal(item, item.sNo || serialNo));
     setIsModalOpen(true);
+    openRouteId(item?.id || item?._id || item?.transactionId);
   };
 
   const renderTableBody = () => {
@@ -489,6 +492,7 @@ const PaymentTable = ({
           onClose={() => {
             setIsModalOpen(false);
             setSelectedTransaction(null);
+            closeRouteId();
           }}
           transaction={selectedTransaction}
         />

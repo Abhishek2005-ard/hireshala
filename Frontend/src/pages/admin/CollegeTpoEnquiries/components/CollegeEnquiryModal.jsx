@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { createCollegeEnquiry } from "../college/collegeEnquiry";
+import { createCollegeEnquiry } from "../../../../services/college/collegeEnquiry";
+import { INDIAN_STATES as STATES } from "../../../../constants/indianStates";
 
 const STYLES = `
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
@@ -167,12 +168,6 @@ const STYLES = `
 }
 `;
 
-const STATES = [
-  "Andhra Pradesh", "Bihar", "Chhattisgarh", "Delhi", "Gujarat", "Haryana",
-  "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra",
-  "Odisha", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana",
-  "Uttar Pradesh", "Uttarakhand", "West Bengal",
-];
 const COURSES = ["B.Tech", "MBA", "BCA", "MCA", "BBA", "B.Com", "M.Tech", "Other"];
 const REQUIREMENTS = ["Campus Placement", "Internship", "Industry Workshop", "Career Program", "Other"];
 
@@ -250,10 +245,16 @@ export default function CollegeEnquiryModal({ isOpen, onClose, onSuccess }) {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  useEffect(() => {
-    if (isOpen) { setForm(EMPTY_FORM); setErrors({}); setServerError(""); }
-  }, [isOpen]);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setForm(EMPTY_FORM);
+      setErrors({});
+      setServerError("");
+    }
+  }
 
   useEffect(() => {
     if (!isOpen) return;

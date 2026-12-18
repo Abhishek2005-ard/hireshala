@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   getRecruiterQuota,
   getRecruiterPlans,
-} from "../services/recuriter/recruiter-profile";
+} from "../services/recruiter/recruiter-profile";
 
 const pickNumber = (...candidates) => {
   for (const value of candidates) {

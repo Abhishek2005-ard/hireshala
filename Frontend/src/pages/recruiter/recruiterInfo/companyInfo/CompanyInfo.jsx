@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import RecuriterNavbar from "../../Navbar/RecuriterNavbar";
+import RecruiterNavbar from "../../Navbar/RecruiterNavbar";
 import BackgroundDesign from "../recruiterInfo/BackgroundDesign";
 import CompanyForm from "./CompanyForm";
 import { CheckCircle2, Check } from "lucide-react";
@@ -40,7 +40,7 @@ const CompanyInfo = () => {
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col font-inter relative bg-[#F8FAFC] text-[#101828] selection:bg-blue-100">
       {/* Recruiter Navbar */}
-      <RecuriterNavbar />
+      <RecruiterNavbar />
 
       {/* Abstract Background Artwork */}
       <BackgroundDesign />

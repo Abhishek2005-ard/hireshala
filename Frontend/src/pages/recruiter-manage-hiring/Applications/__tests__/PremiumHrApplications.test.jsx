@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("../../../../services/recuriter/recruiter-candidate&interview", () => ({
+vi.mock("../../../../services/recruiter/recruiter-candidate&interview", () => ({
   getRecruiterApplicationStats: vi.fn(),
   getRecruiterApplications: vi.fn(),
   getCandidateApplicationProfile: vi.fn(),
@@ -18,7 +18,7 @@ import {
   getRecruiterApplicationStats,
   getRecruiterApplications,
   updateRecruiterApplicationStatus,
-} from "../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../services/recruiter/recruiter-candidate&interview";
 import PremiumHrApplications from "../Applications";
 
 const mockApplicationsPayload = [

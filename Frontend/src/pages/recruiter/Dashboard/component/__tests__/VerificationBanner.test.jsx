@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import VerificationBanner from "../VerificationBanner";
-import { recruiterProfile } from "../../../../../services/recuriter/recruiter-profile";
+import { recruiterProfile } from "../../../../../services/recruiter/recruiter-profile";
 
-vi.mock("../../../../../services/recuriter/recruiter-profile", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-profile", () => ({
   recruiterProfile: vi.fn(),
 }));
 

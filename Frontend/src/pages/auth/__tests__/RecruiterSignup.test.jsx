@@ -19,7 +19,7 @@ vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("../../../services/recuriter/recruiter-auth", () => ({
+vi.mock("../../../services/recruiter/recruiter-auth", () => ({
   getCompanyDirectory: h.getCompanyDirectory,
   sendOtpHandler: h.sendOtpHandler,
   recruiterSignup: vi.fn(),

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import {
   getAllManagedHiringEnquiries,
@@ -258,6 +259,7 @@ export default function CompanyEnquiries() {
   const pollInFlightRef = useRef(false);
 
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("managed-hiring-enquiries");
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
@@ -462,6 +464,7 @@ export default function CompanyEnquiries() {
   const handleViewDetails = useCallback(async (enquiry) => {
     setSelectedEnquiry(enquiry);
     setIsDetailModalOpen(true);
+    openRouteId(enquiry?.id);
     setDetailError("");
 
     if (!enquiry?.id) {
@@ -489,7 +492,7 @@ export default function CompanyEnquiries() {
     } finally {
       setIsDetailLoading(false);
     }
-  }, []);
+  }, [openRouteId]);
 
   const handleRetryDetails = useCallback(() => {
     if (selectedEnquiry) handleViewDetails(selectedEnquiry);
@@ -703,7 +706,10 @@ export default function CompanyEnquiries() {
       {/* DETAIL MODAL */}
       <CompanyDetailModal
         isOpen={isDetailModalOpen}
-        onClose={() => setIsDetailModalOpen(false)}
+        onClose={() => {
+          setIsDetailModalOpen(false);
+          closeRouteId();
+        }}
         enquiry={selectedEnquiry}
         isLoading={isDetailLoading}
         error={detailError}

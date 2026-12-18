@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import RecuriterNavbar from "../Navbar/RecuriterNavbar";
+import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import RichTextArea from "./components/RichTextArea";
 import CustomSelect from "./components/CustomSelect";
 import BackButton from "./components/BackButton";
@@ -29,13 +29,13 @@ import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
   verifyRecruiterPayment,
-} from "../../../services/recuriter/recruiter-payment";
+} from "../../../services/recruiter/recruiter-payment";
 
 import {
   createJob,
   getRecruiterPostedJobById,
   updateJob,
-} from "../../../services/recuriter/recruiter-job";
+} from "../../../services/recruiter/recruiter-job";
 import usePostingQuota from "../../../hooks/usePostingQuota";
 import {
   EXPERIENCE_LEVEL_OPTIONS,
@@ -684,7 +684,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center pb-20 text-slate-800 antialiased overflow-x-hidden bg-[#F8FAFC]">
-      <RecuriterNavbar toggleSidebar={() => {}} />
+      <RecruiterNavbar toggleSidebar={() => {}} />
 
       <div className="w-full">
         <BackButton to={isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs"} />

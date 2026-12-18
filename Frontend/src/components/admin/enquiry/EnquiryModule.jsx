@@ -4,6 +4,7 @@ import EnquiryStats from './EnquiryStats.jsx';
 import EnquiryToolbar from './EnquiryToolbar.jsx';
 import EnquiryTable from './EnquiryTable.jsx';
 import { AdminPageHeader, CommonPagination, exportToCsv } from '../common';
+import { useRouteModalId } from '../common/useRouteModalId';
 import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
 import EnquiryModal from './EnquiryModal.jsx';
 
@@ -24,6 +25,7 @@ export default function EnquiryModule({
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId();
   const [sortConfig, setSortConfig] = useState({ key: 'sNo', direction: 'asc' });
 
   // Dynamic live stats calculation
@@ -231,7 +233,10 @@ export default function EnquiryModule({
         <EnquiryTable
           columns={columns}
           enquiries={pageEnquiries}
-          onViewProfile={(item) => setSelectedEnquiry(item)}
+          onViewProfile={(item) => {
+            setSelectedEnquiry(item);
+            openRouteId(item?.id || item?.uniqueId);
+          }}
           sortConfig={sortConfig}
           onSort={handleSort}
         />
@@ -253,7 +258,10 @@ export default function EnquiryModule({
       {selectedEnquiry && (
         <EnquiryModal
           enquiry={selectedEnquiry}
-          onClose={() => setSelectedEnquiry(null)}
+          onClose={() => {
+            setSelectedEnquiry(null);
+            closeRouteId();
+          }}
           onStatusChange={handleStatusUpdate}
           categoryLabel={categoryColumn.label}
           categoryKey={categoryColumn.key}

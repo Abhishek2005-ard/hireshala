@@ -8,13 +8,13 @@ import {
   updateJob,
   deleteJob,
   RecruiterDashboardStats,
-} from "../../../../services/recuriter/recruiter-job";
+} from "../../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../../services/recuriter/recruiter-internship";
-import { getRecruiterApplicationStats } from "../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../services/recruiter/recruiter-internship";
+import { getRecruiterApplicationStats } from "../../../../services/recruiter/recruiter-candidate&interview";
 
 import DashboardHeader from "./DashboardHeader";
 import VerificationBanner from "./VerificationBanner";
@@ -98,7 +98,7 @@ const buildDashboardStats = (opportunities, appStats, dashboardStats) => ({
   deletedOpportunities: dashboardStats?.deletedOpportunities ?? 0,
 });
 
-const RecuriterDashboard = () => {
+const RecruiterDashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
@@ -418,4 +418,4 @@ const RecuriterDashboard = () => {
   );
 };
 
-export default RecuriterDashboard;
+export default RecruiterDashboard;

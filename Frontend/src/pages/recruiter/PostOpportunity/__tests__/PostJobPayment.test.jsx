@@ -13,11 +13,11 @@ const [createJobMock, updateJobMock, createOrderMock, verifyPaymentMock] = vi.ho
   vi.fn(),
 ]);
 
-vi.mock("../../Navbar/RecuriterNavbar", () => ({ default: () => <nav aria-label="Recruiter Navbar" /> }));
+vi.mock("../../Navbar/RecruiterNavbar", () => ({ default: () => <nav aria-label="Recruiter Navbar" /> }));
 vi.mock("../../../../hooks/usePostingQuota", () => ({
   default: () => ({ total: 5, used: 1, remaining: 4, paidPrice: "₹2,999", isQuotaDisabled: false, appsPerPost: "Unlimited" }),
 }));
-vi.mock("../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../services/recruiter/recruiter-job", () => ({
   createJob: createJobMock,
   updateJob: updateJobMock,
 }));
@@ -26,7 +26,7 @@ vi.mock("../components/RichTextArea", () => ({
     <textarea aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
-vi.mock("../../../../services/recuriter/recruiter-payment", () => ({
+vi.mock("../../../../services/recruiter/recruiter-payment", () => ({
   createRecruiterPaymentOrder: createOrderMock,
   verifyRecruiterPayment: verifyPaymentMock,
 }));

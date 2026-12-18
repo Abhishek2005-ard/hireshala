@@ -6,21 +6,21 @@ import {
   getRecruiterPostedJobs,
   updateJob,
   deleteJob,
-} from "../../../../services/recuriter/recruiter-job";
+} from "../../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../../services/recuriter/recruiter-internship";
+} from "../../../../services/recruiter/recruiter-internship";
 import toast from "react-hot-toast";
 
-vi.mock("../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../services/recruiter/recruiter-job", () => ({
   getRecruiterPostedJobs: vi.fn(),
   updateJob: vi.fn(),
   deleteJob: vi.fn(),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-internship", () => ({
+vi.mock("../../../../services/recruiter/recruiter-internship", () => ({
   getRecruiterPostedInternships: vi.fn(),
   updateInternship: vi.fn(),
   deleteInternship: vi.fn(),

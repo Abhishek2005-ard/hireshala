@@ -5,8 +5,8 @@ import DeletePostModal from '../../../../components/admin/common/DeletePostModal
 import DeletedOpportunitiesBanner from '../../../recruiter/common/DeletedOpportunitiesBanner';
 import ListingsTable from '../../../recruiter/PostOpportunity/ListingsTable';
 import PostOpportunity from '../../../recruiter/PostOpportunity/PostOpportunity';
-import * as recruiterJobSvc from '../../../../services/recuriter/recruiter-job';
-import * as recruiterInternshipSvc from '../../../../services/recuriter/recruiter-internship';
+import * as recruiterJobSvc from '../../../../services/recruiter/recruiter-job';
+import * as recruiterInternshipSvc from '../../../../services/recruiter/recruiter-internship';
 import { useOpportunities } from '../../../../hooks/useOpportunities';
 
 const sseListeners = new Map();

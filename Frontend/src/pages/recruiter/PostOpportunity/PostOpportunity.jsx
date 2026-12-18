@@ -9,12 +9,12 @@ import {
   getRecruiterPostedJobs,
   updateJob,
   deleteJob,
-} from "../../../services/recuriter/recruiter-job";
+} from "../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../services/recuriter/recruiter-internship";
+} from "../../../services/recruiter/recruiter-internship";
 
 import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {

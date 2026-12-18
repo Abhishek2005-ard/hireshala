@@ -8,7 +8,7 @@ import {
   isManagedHiringPortalPath,
 } from "../utils/helper/recruiterBasePath";
 import { tokenStorage } from "../utils/helper/tokenStorage";
-import { logoutHandler as recruiterLogoutHandler } from "../services/recuriter/recruiter-auth";
+import { logoutHandler as recruiterLogoutHandler } from "../services/recruiter/recruiter-auth";
 import { logoutHandler as candidateLogoutHandler } from "../services/constants/constantServices";
 
 const LOGOUT_CONFIGS = {

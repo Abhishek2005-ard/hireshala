@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 const mockGetUnreadCount = vi.fn();
 
-vi.mock("../../../../services/recuriter/recruiter-notification", () => ({
+vi.mock("../../../../services/recruiter/recruiter-notification", () => ({
   getRecruiterNotifications: vi.fn().mockResolvedValue({
     success: true,
     data: { data: { notifications: [], pagination: { total: 0 } } },
@@ -15,7 +15,7 @@ vi.mock("../../../../services/recuriter/recruiter-notification", () => ({
   markRecruiterAllNotificationsAsRead: vi.fn().mockResolvedValue({ success: true }),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-profile", () => ({
+vi.mock("../../../../services/recruiter/recruiter-profile", () => ({
   recruiterProfile: vi.fn().mockResolvedValue({
     success: true,
     data: { data: { firstName: "Priya", lastName: "Sharma", email: "priya@hireshala.com" } },
@@ -53,12 +53,12 @@ vi.mock("../../../../layouts/RecruiterManageHiringLayout", async () => {
   return { default: () => <Outlet /> };
 });
 
-vi.mock("../../Dashboard/component/RecuriterDashboard", () => ({
+vi.mock("../../Dashboard/component/RecruiterDashboard", () => ({
   default: () => <div>Premium Dashboard</div>,
 }));
 
-import ManagedRecruiterNavbar from "../RecuriterNavbar";
-import SharedRecruiterNavbar from "../../../recruiter/Navbar/RecuriterNavbar";
+import ManagedRecruiterNavbar from "../RecruiterNavbar";
+import SharedRecruiterNavbar from "../../../recruiter/Navbar/RecruiterNavbar";
 import RecruiterManageHiringRoute from "../../../../routes/RecruiterManageHiringRoute";
 
 function LocationDisplay() {
