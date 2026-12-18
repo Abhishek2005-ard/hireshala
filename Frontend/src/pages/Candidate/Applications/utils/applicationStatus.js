@@ -40,7 +40,7 @@ const STATUS_META = {
     dotClassName: "bg-[#10B981]",
   },
   ACCEPTED: {
-    label: "Accepted",
+    label: "Selected",
     className: "bg-[#ECFDF5] text-[#047857] ring-1 ring-inset ring-[#A7F3D0]",
     dotClassName: "bg-[#10B981]",
   },
