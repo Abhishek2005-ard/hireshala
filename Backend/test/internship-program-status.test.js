@@ -156,7 +156,7 @@ test("status: successful payment with missing enrollment self-heals without crea
   assert.equal(upsertCalls, 1);
   assert.equal(createOrderCalls, 0);
   assert.equal(res.enrolled, true);
-  assert.equal(res.enrollmentId, "HS-INT-2026-0000E1");
+  assert.equal(res.enrollmentId, "INT-2026-0000E1");
   assert.equal(res.selectedRole, "Full-Stack Developer");
   assert.equal(res.selectedCandidateType, "Student");
   assert.equal(res.daysPassed, 5);
@@ -234,7 +234,7 @@ test("status: repeated status requests are deterministic and handle duplicate ke
   const second = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
 
   assert.deepEqual(first, second);
-  assert.equal(first.enrollmentId, "HS-INT-2026-0000E1");
+  assert.equal(first.enrollmentId, "INT-2026-0000E1");
 });
 
 test("verifyPayment: fails with 500 ENROLLMENT_CREATION_FAILED if enrollment persistence fails, then recovers on retry", async (t) => {
