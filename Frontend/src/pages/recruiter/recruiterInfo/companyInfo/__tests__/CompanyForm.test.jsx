@@ -5,7 +5,7 @@ import CompanyForm from "../CompanyForm";
 const h = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn() }));
 
 vi.mock("../../../../../utils/privateApi", () => ({ default: { get: h.get } }));
-vi.mock("../../../../../services/recuriter/recruiter-profile", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-profile", () => ({
   companyInfo: h.save,
 }));
 

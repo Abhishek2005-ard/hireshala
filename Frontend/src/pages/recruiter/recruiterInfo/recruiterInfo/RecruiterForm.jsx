@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { ArrowRight, Loader2, Lock, Eye, EyeOff } from "lucide-react";
-import { recruiterProfileInfo } from "../../../../services/recuriter/recruiter-profile";
+import { recruiterProfileInfo } from "../../../../services/recruiter/recruiter-profile";
 import {
   formatGovernmentIdInput,
   getGovernmentIdMeta,

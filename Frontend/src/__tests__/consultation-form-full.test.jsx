@@ -147,7 +147,7 @@ describe("ConsultationForm full coverage", () => {
 
   it("accepts any digits in mobile input and shows validation error on submit", () => {
     render(<ConsultationForm />);
-    const phoneInput = screen.getByLabelText(/mobile number/i);
+    const phoneInput = screen.getAllByLabelText(/mobile number/i).find((el) => el.tagName === "INPUT");
     fireEvent.change(phoneInput, { target: { name: "mobile", value: "123" } });
     expect(phoneInput.value).toBe("123");
 
@@ -192,10 +192,10 @@ describe("ConsultationForm full coverage", () => {
 
   it("shows mobile validation error for too-short number", () => {
     render(<ConsultationForm />);
-    const phoneInput = screen.getByPlaceholderText("9876543210");
+    const phoneInput = screen.getAllByLabelText(/mobile number/i).find((el) => el.tagName === "INPUT");
     fireEvent.change(phoneInput, { target: { name: "mobile", value: "123" } });
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
-    expect(screen.getByText(/mobile number/i)).toBeInTheDocument();
+    expect(screen.getByText(/valid.*mobile|10-digit/i)).toBeInTheDocument();
   });
 
   it("requires a selected plan before starting payment", async () => {

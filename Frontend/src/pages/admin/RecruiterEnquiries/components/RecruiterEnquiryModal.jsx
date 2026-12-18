@@ -1,5 +1,6 @@
 import { memo } from "react";
-import { X, Mail, Phone, Building, Briefcase, Calendar, Tag, CheckCircle2, Clock } from "lucide-react";
+import { Mail, Phone, Building, Briefcase, Calendar, Tag, CheckCircle2, Clock } from "lucide-react";
+import AdminModal from "../../../../components/admin/common/AdminModal";
 
 const RecruiterEnquiryModal = ({ isOpen, onClose, enquiry, onToggleStatus }) => {
   if (!isOpen || !enquiry) return null;
@@ -7,46 +8,74 @@ const RecruiterEnquiryModal = ({ isOpen, onClose, enquiry, onToggleStatus }) => 
   const isPending = enquiry.status === "Pending";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-900">
-                {enquiry.uniqueId}
-              </span>
+    <AdminModal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="max-w-lg"
+      className="border-slate-200"
+      headerClassName="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50"
+      bodyClassName="px-6 py-5 space-y-4 overflow-y-auto"
+      footerClassName="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 bg-slate-50/50"
+      headerSlot={
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-slate-900">
+              {enquiry.uniqueId}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                isPending
+                  ? "bg-amber-50 text-amber-700 border-amber-200/80"
+                  : "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+              }`}
+            >
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                  isPending
-                    ? "bg-amber-50 text-amber-700 border-amber-200/80"
-                    : "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isPending ? "bg-amber-500" : "bg-emerald-500"
                 }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isPending ? "bg-amber-500" : "bg-emerald-500"
-                  }`}
-                />
-                {enquiry.status}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Enquiry Details & Management
-            </p>
+              />
+              {enquiry.status}
+            </span>
           </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Enquiry Details & Management
+          </p>
+        </div>
+      }
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={() => onToggleStatus(enquiry.id)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+              isPending
+                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                : "bg-amber-600 hover:bg-amber-700 text-white"
+            }`}
+          >
+            {isPending ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Mark as Resolved</span>
+              </>
+            ) : (
+              <>
+                <Clock className="w-3.5 h-3.5" />
+                <span>Mark as Pending</span>
+              </>
+            )}
+          </button>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+            className="px-4 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            Close
           </button>
-        </div>
-
-        {/* Content Body */}
-        <div className="px-6 py-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        </>
+      }
+    >
           {/* Recruiter & Company Summary */}
           <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
@@ -127,42 +156,7 @@ const RecruiterEnquiryModal = ({ isOpen, onClose, enquiry, onToggleStatus }) => 
               {enquiry.message || "No additional message provided."}
             </div>
           </div>
-        </div>
-
-        {/* Footer Actions */}
-        <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 bg-slate-50/50">
-          <button
-            type="button"
-            onClick={() => onToggleStatus(enquiry.id)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-              isPending
-                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                : "bg-amber-600 hover:bg-amber-700 text-white"
-            }`}
-          >
-            {isPending ? (
-              <>
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Mark as Resolved</span>
-              </>
-            ) : (
-              <>
-                <Clock className="w-3.5 h-3.5" />
-                <span>Mark as Pending</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </AdminModal>
   );
 };
 

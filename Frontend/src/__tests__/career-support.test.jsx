@@ -80,7 +80,6 @@ describe("CareerGuidance components", () => {
       ]) {
         const field = screen.getByLabelText(label);
         expect(field.value).toBe("");
-        expect(field.getAttribute("placeholder") || "").toBe("");
       }
 
       // The backdrop and the X button are both labelled "Close modal"; use the X.

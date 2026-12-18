@@ -4,7 +4,7 @@ import { Eye, CheckCircle, XCircle } from "lucide-react";
 import {
   getShortlistedCandidates,
   updateRecruiterApplicationStatus,
-} from "../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../services/recruiter/recruiter-candidate&interview";
 import {
   RecruiterPageHeader,
   RecruiterStatsCards,

@@ -18,8 +18,8 @@ const PostInternshipOpportunity = lazy(
 const PostOpportunity = lazy(
   () => import("../pages/recruiter-manage-hiring/PostOpportunity/PostOpportunity"),
 );
-const RecuriterDashboard = lazy(
-  () => import("../pages/recruiter-manage-hiring/Dashboard/component/RecuriterDashboard"),
+const RecruiterDashboard = lazy(
+  () => import("../pages/recruiter-manage-hiring/Dashboard/component/RecruiterDashboard"),
 );
 const Applications = lazy(
   () => import("../pages/recruiter-manage-hiring/Applications/Applications"),
@@ -77,7 +77,7 @@ const RecruiterManageHiringRoute = () => {
           <Route element={<RecruiterManageHiringLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="profile" element={<RecruiterProfile />} />
-            <Route path="dashboard" element={<RecuriterDashboard />} />
+            <Route path="dashboard" element={<RecruiterDashboard />} />
             <Route path="jobs" element={<PostOpportunity listType="all" />} />
             <Route path="jobs/details" element={<JobDetails />} />
 

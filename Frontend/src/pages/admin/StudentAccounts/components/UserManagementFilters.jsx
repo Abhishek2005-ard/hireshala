@@ -11,6 +11,7 @@ import {
   FileText,
 } from "lucide-react";
 import DateRangePickerPopover from "../../../../components/admin/common/DateRangePickerPopover";
+import { INDIAN_STATES as ALL_INDIAN_STATES } from "../../../../constants/indianStates";
 import { RECENT_LOGIN_ALL, RECENT_LOGIN_OPTIONS } from "../utils/studentAccountUtils";
 
 /**
@@ -200,45 +201,6 @@ export const FilterSelect = React.memo(function FilterSelect({
     </div>
   );
 });
-
-const ALL_INDIAN_STATES = [
-  "Andaman and Nicobar Islands",
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chandigarh",
-  "Chhattisgarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jammu and Kashmir",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Ladakh",
-  "Lakshadweep",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Puducherry",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-];
 
 const STANDARD_PASSING_YEARS = [
   "2030",

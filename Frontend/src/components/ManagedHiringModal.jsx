@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
-import { reqEnq } from "../services/recuriter/recruiter-enq";
+import { reqEnq } from "../services/recruiter/recruiter-enq";
 
 export default function ManagedHiringModal({ isOpen, onClose }) {
   const [formData, setFormData] = useState({

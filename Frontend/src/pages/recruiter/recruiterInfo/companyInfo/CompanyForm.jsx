@@ -8,7 +8,7 @@ import {
   HEADQUARTERS_LOCATION_REGEX,
   ERROR_CLASS as ERROR_CLASSES,
 } from "../formConstants";
-import { companyInfo } from "../../../../services/recuriter/recruiter-profile";
+import { companyInfo } from "../../../../services/recruiter/recruiter-profile";
 import { INITIAL_COMPANY_DIRECTORY } from "../../../admin/PartnerCompanies/data/mockCompanyDirectoryData";
 import { isCompanyFilled } from "./utils/companyLock";
 

@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import EnrollStatsCards from "./Components/EnrollStatsCards";
 import EnrollFilterTabs from "./Components/EnrollFilterTabs";
@@ -189,6 +190,7 @@ export default function EnrollInternshipProgram() {
 
   // Modal state
   const [selectedCandidate, setSelectedCandidate] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("internship-program-enrollments");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Fetch Dashboard Statistics
@@ -333,6 +335,7 @@ export default function EnrollInternshipProgram() {
     setIsModalOpen(true);
 
     const enrollmentId = candidate.id || candidate._id;
+    openRouteId(enrollmentId);
     if (!enrollmentId) return;
 
     try {
@@ -344,7 +347,7 @@ export default function EnrollInternshipProgram() {
     } catch {
       // Fallback gracefully to list candidate row data already set
     }
-  }, []);
+  }, [openRouteId]);
 
   const handleUpdateStatus = useCallback(
     async (id, nextStatus) => {
@@ -495,7 +498,10 @@ export default function EnrollInternshipProgram() {
       <CandidateDetailModal
         candidate={selectedCandidate}
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          closeRouteId();
+        }}
         onUpdateStatus={handleUpdateStatus}
         isUpdating={isUpdatingStatus}
       />
