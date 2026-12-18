@@ -1246,9 +1246,6 @@ export const getDirectoryCompanies = async ({
 
   const pipeline = [
     { $match: matchStage },
-    { $sort: { organizationName: 1 } },
-    { $skip: (page - 1) * limit },
-    { $limit: limit },
 
     // Calculate totalRecruiters
     {
@@ -1299,7 +1296,6 @@ export const getDirectoryCompanies = async ({
               },
             },
           },
-          { $project: { _id: 1 } },
         ],
         as: "jobsList",
       },
@@ -1322,7 +1318,6 @@ export const getDirectoryCompanies = async ({
               },
             },
           },
-          { $project: { _id: 1 } },
         ],
         as: "internshipsList",
       },
@@ -1367,6 +1362,10 @@ export const getDirectoryCompanies = async ({
         },
       },
     },
+
+    { $sort: { organizationName: 1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
 
     // Project public fields
     {
@@ -1464,9 +1463,6 @@ export const getNotListedCompanies = async ({
 
   const pipeline = [
     { $match: matchStage },
-    { $sort: { createdAt: -1 } },
-    { $skip: (page - 1) * limit },
-    { $limit: limit },
 
     // Lookup recruiter submitter
     {
@@ -1496,6 +1492,10 @@ export const getNotListedCompanies = async ({
         recruiter: { $arrayElemAt: ["$recruiterDoc", 0] },
       },
     },
+
+    { $sort: { createdAt: -1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
 
     {
       $project: {
