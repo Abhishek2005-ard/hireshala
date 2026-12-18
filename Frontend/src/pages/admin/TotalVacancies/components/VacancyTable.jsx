@@ -2,7 +2,7 @@ import { memo } from "react";
 import { ExternalLink } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
-import { formatRecruiterId } from "../../../../utils/helper/adminMapperUtils";
+import { resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
 import { resolvePublicJobUrl } from "../utils/jobUrl";
 
 const VacancyTable = ({
@@ -154,7 +154,7 @@ const VacancyTable = ({
                       {item.recruiterName}
                     </td>
                     <td className="py-3.5 px-3.5 text-xs text-[#64748B] font-normal whitespace-nowrap">
-                      {formatRecruiterId(item.recruiterId, { managed: item.category === "Premium Opportunity" })}
+                      {resolveRecruiterDisplay(item)}
                     </td>
                     <td className="py-3.5 px-3.5 text-xs text-[#334155] font-medium whitespace-nowrap">
                       {item.profile}
