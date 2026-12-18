@@ -182,10 +182,7 @@ const VacancyTable = ({
               <ExternalLink className="w-3 h-3 stroke-[2.2]" />
             </a>
           ) : (
-            <span
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-400"
-            >
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
               Invalid URL
             </span>
           );

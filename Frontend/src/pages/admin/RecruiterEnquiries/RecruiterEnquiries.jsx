@@ -117,37 +117,17 @@ export default function RecruiterEnquiries() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const init = async () => {
-      try {
-        const res = await fetchRecruiterEnquiryTickets({ limit: 100 });
-        if (!isMounted) return;
-        if (res?.success) {
-          const rawList =
-            res.data?.data?.tickets ||
-            res.data?.tickets ||
-            (Array.isArray(res.data) ? res.data : []);
-
-          if (Array.isArray(rawList) && rawList.length > 0) {
-            setEnquiries(rawList.map((t, index) => formatRecruiterTicket(t, index)));
-            return;
-          }
-        }
-        setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
-      } catch (err) {
-        if (isMounted) {
-          console.warn("Failed to fetch live recruiter enquiries:", err);
-          setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
-        }
-      } finally {
-        if (isMounted) setIsLoading(false);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        return loadLiveEnquiries(false);
       }
-    };
-    void init();
+      return undefined;
+    });
     return () => {
-      isMounted = false;
+      cancelled = true;
     };
-  }, []);
+  }, [loadLiveEnquiries]);
 
   // Live Stats
   const stats = useMemo(() => {

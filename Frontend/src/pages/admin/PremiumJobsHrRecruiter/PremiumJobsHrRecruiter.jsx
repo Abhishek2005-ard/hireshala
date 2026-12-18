@@ -66,48 +66,17 @@ export default function ManagedHiring() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const init = async () => {
-      try {
-        const token = tokenStorage.getToken();
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-        const [accountsRes, activityRes] = await Promise.allSettled([
-          API.get("/admin/recruiter-management/managed-hr/accounts", { headers }),
-          API.get("/admin/recruiter-management/managed-hr/activity", { headers }),
-        ]);
-
-        if (!isMounted) return;
-
-        if (
-          accountsRes.status === "fulfilled" &&
-          accountsRes.value?.data?.success &&
-          Array.isArray(accountsRes.value.data.data)
-        ) {
-          setHrAccounts(accountsRes.value.data.data);
-          saveStoredHrAccounts(accountsRes.value.data.data);
-        }
-
-        if (
-          activityRes.status === "fulfilled" &&
-          activityRes.value?.data?.success &&
-          Array.isArray(activityRes.value.data.data)
-        ) {
-          setPaidActivity(activityRes.value.data.data);
-        } else {
-          setPaidActivity([]);
-        }
-      } catch (err) {
-        if (isMounted) console.warn("Backend managed-hr accounts fetch error:", err.message);
-      } finally {
-        if (isMounted) setIsLoading(false);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        return fetchAccounts(false);
       }
-    };
-    void init();
+      return undefined;
+    });
     return () => {
-      isMounted = false;
+      cancelled = true;
     };
-  }, []);
+  }, [fetchAccounts]);
 
   // View mode: 'list' (main dashboard) or 'create' (Create HR Account page, Screenshot 5)
   const [viewMode, setViewMode] = useState("list");
