@@ -12,6 +12,7 @@ export default function EnquiryModule({
   subtitle,
   initialData = [],
   categoryColumn = { key: 'internshipProfile', label: 'Internship Profile' },
+  uniqueIdLabel = 'Unique ID',
   exportFilename = 'enquiries',
   searchPlaceholder = 'Search by name, ID, email or mobile...',
   onStatusChange,
@@ -39,7 +40,7 @@ export default function EnquiryModule({
     return [
       { key: 'sNo', label: 'S.No.' },
       { key: 'studentId', label: 'Student ID' },
-      { key: 'uniqueId', label: 'Unique ID' },
+      { key: 'uniqueId', label: uniqueIdLabel },
       { key: 'name', label: 'Name' },
       { key: 'email', label: 'Email ID' },
       { key: 'mobile', label: 'Mobile No.' },
@@ -47,7 +48,7 @@ export default function EnquiryModule({
       { key: 'enquiryDate', label: 'Enquiry Date' },
       { key: 'status', label: 'Status' },
     ];
-  }, [categoryColumn]);
+  }, [categoryColumn, uniqueIdLabel]);
 
   // Handle column sorting toggle
   const handleSort = (key) => {
@@ -136,7 +137,7 @@ export default function EnquiryModule({
     const headers = [
       'S.No.',
       'Student ID',
-      'Unique ID',
+      uniqueIdLabel,
       'Name',
       'Email ID',
       'Mobile No.',
@@ -257,6 +258,7 @@ export default function EnquiryModule({
           onStatusChange={handleStatusUpdate}
           categoryLabel={categoryColumn.label}
           categoryKey={categoryColumn.key}
+          uniqueIdLabel={uniqueIdLabel}
         />
       )}
     </div>

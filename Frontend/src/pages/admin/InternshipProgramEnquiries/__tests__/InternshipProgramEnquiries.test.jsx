@@ -13,6 +13,7 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
   default: (props) => (
     <div data-testid="mock-enquiry-module">
       <span data-testid="export-filename">{props.exportFilename}</span>
+      <span data-testid="unique-id-label">{props.uniqueIdLabel}</span>
       <span data-testid="category-column-key">{props.categoryColumn.key}</span>
       <span data-testid="category-column-label">{props.categoryColumn.label}</span>
       <span data-testid="search-placeholder">{props.searchPlaceholder}</span>
@@ -135,6 +136,9 @@ describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
       // Module-level props
       expect(screen.getByTestId('export-filename').textContent).toBe(
         'internship_program_enquiries'
+      );
+      expect(screen.getByTestId('unique-id-label').textContent).toBe(
+        'Enquiry ID'
       );
       expect(screen.getByTestId('category-column-key').textContent).toBe(
         'internshipProfile'

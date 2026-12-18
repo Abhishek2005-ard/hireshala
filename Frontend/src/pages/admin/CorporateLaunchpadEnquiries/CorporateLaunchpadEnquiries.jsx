@@ -40,6 +40,7 @@ export default function CorporateLaunchpad() {
       loadErrorMessage={LOAD_ERROR_MESSAGE}
       loadingMessage="Loading Corporate Launchpad enquiries…"
       categoryColumn={CATEGORY_COLUMN}
+      uniqueIdLabel="Enquiry ID"
       exportFilename="corporate_launchpad_enquiries"
       formatEnquiries={formatEnquiries}
     />
