@@ -238,6 +238,50 @@ describe("CandidateViewModal", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders Account created, Last login, and Unique ID separators without mojibake across multiple profiles", async () => {
+    const { rerender } = render(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          uniqueId: "STU-101",
+          city: "Bengaluru",
+          state: "Karnataka",
+          createdAt: "12 Oct 2026",
+          lastLogin: "17 Dec 2026",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByText(/Account created: 12 Oct 2026 · Last login: 17 Dec 2026/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Candidate · Bhopal, Madhya Pradesh/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Â");
+
+    rerender(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-2",
+          candidateId: "cand-2",
+          uniqueId: "STU-102",
+          createdAt: "",
+          createdDate: "05 Nov 2026",
+          lastLogin: "",
+          lastActive: "",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByText(/Account created: 05 Nov 2026 · Last login: Never/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Candidate · Bhopal, Madhya Pradesh/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Â");
+  });
+
   it("renders a single top-level Edit button without Profile text and edits only the active section", async () => {
     const onUpdateUser = vi.fn();
     apiMocks.patch.mockResolvedValueOnce({
