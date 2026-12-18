@@ -30,7 +30,7 @@ const LIVE_ROWS = [
     companyName: "Real Corp",
     companyType: "Startup",
     recruiterName: "Asha Rao",
-    recruiterId: "EMP-10",
+    recruiterId: "507f1f77bcf86cd799439011",
     profile: "Platform Engineer",
     freshersOrExperienced: "Only experienced",
     minExperience: "2-4 Years",
@@ -48,22 +48,22 @@ const LIVE_ROWS = [
     workMode: "Hybrid",
     jobUrl: "",
     description: "Real live backend role",
-    qualification: "—",
+    qualification: "-",
     skills: "Node.js",
     recruiterEmail: "asha@realcorp.example",
-    recruiterMobile: "—",
-    recruiterWhatsApp: "—",
+    recruiterMobile: "-",
+    recruiterWhatsApp: "-",
     recruiterDesignation: "HR Lead",
     employeeId: "EMP-10",
     recruiterLocation: "Pune",
-    companyEmail: "—",
-    companyContact: "—",
+    companyEmail: "-",
+    companyContact: "-",
     companyWebsite: "",
     companyLinkedIn: "",
     companyInstagram: "",
-    yearFounded: "—",
+    yearFounded: "-",
     headquarters: "Pune",
-    companyAddress: "—",
+    companyAddress: "-",
   },
   {
     id: "prem-1",
@@ -73,7 +73,7 @@ const LIVE_ROWS = [
     companyName: "Managed Co",
     companyType: "Enterprise",
     recruiterName: "Vikram Sen",
-    recruiterId: "EMP-11",
+    recruiterId: "507f1f77bcf86cd799439022",
     profile: "Solutions Architect",
     freshersOrExperienced: "Only experienced",
     minExperience: "5+ Years",
@@ -91,22 +91,22 @@ const LIVE_ROWS = [
     workMode: "Remote",
     jobUrl: "",
     description: "Managed premium role",
-    qualification: "—",
+    qualification: "-",
     skills: "System Design",
-    recruiterEmail: "—",
-    recruiterMobile: "—",
-    recruiterWhatsApp: "—",
-    recruiterDesignation: "—",
-    employeeId: "—",
+    recruiterEmail: "-",
+    recruiterMobile: "-",
+    recruiterWhatsApp: "-",
+    recruiterDesignation: "-",
+    employeeId: "-",
     recruiterLocation: "Remote",
-    companyEmail: "—",
-    companyContact: "—",
+    companyEmail: "-",
+    companyContact: "-",
     companyWebsite: "",
     companyLinkedIn: "",
     companyInstagram: "",
-    yearFounded: "—",
+    yearFounded: "-",
     headquarters: "Bengaluru",
-    companyAddress: "—",
+    companyAddress: "-",
   },
 ];
 
@@ -143,6 +143,9 @@ describe("TotalVacancies live integration", () => {
 
     expect(await screen.findByText("JOB-LIVE-101")).toBeInTheDocument();
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
+    expect(screen.getByText("HSR439011")).toBeInTheDocument();
+    expect(screen.getByText("HSMR439022")).toBeInTheDocument();
+    expect(screen.queryByText("507f1f77bcf86cd799439011")).not.toBeInTheDocument();
     expect(screen.queryByText("Tech Mahindra")).not.toBeInTheDocument();
     expect(screen.queryByText("Infosys")).not.toBeInTheDocument();
 
@@ -153,13 +156,17 @@ describe("TotalVacancies live integration", () => {
     expect(screen.queryByText("JOB-LIVE-101")).not.toBeInTheDocument();
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
 
+    fireEvent.change(screen.getByPlaceholderText("Job ID, company, recruiter..."), {
+      target: { value: "HSMR439022" },
+    });
+    expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "View Details" }));
 
     expect(
       screen.getByText("1. Basic Vacancy Information")
     ).toBeInTheDocument();
-    expect(screen.queryByText("1986")).not.toBeInTheDocument();
-    expect(screen.queryByText("+91 98765 21001")).not.toBeInTheDocument();
+    expect(screen.getAllByText("HSMR439022").length).toBeGreaterThan(0);
   });
 
   it("shows empty zero counts when backend returns no active vacancies", async () => {

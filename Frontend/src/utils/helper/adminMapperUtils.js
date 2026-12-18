@@ -137,6 +137,7 @@ const isManagedRecruiter = (item, { checkRole = false } = {}) =>
     item?.isManaged ||
       item?.isManagedRecruiter ||
       item?.recruiter?.isManaged ||
+      item?.category === "Premium Opportunity" ||
       (checkRole && String(item?.recruiterRole || "").toLowerCase().includes("managed")) ||
       (checkRole && String(item?.recruiter?.role || "").toLowerCase().includes("managed")) ||
       (item?.recruiterID && String(item.recruiterID).toUpperCase().includes("HSMR")) ||
