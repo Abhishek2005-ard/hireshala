@@ -19,7 +19,7 @@ import {
 const throwIfEmailAlreadyRegistered = (purpose, user) => {
   if (!user) return;
 
-  if (purpose === OTP_PURPOSE.REGISTER) {
+  if (purpose === OTP_PURPOSE.REGISTER && user.isEmailVerified) {
     throw new ApiError(409, "Email already exists");
   }
 
