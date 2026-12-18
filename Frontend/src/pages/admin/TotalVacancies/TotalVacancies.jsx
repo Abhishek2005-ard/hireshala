@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
-import { formatRecruiterId } from "../../../utils/helper/adminMapperUtils";
+import { resolveRecruiterDisplay } from "../../../utils/helper/adminMapperUtils";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { getAdminVacancies, getAdminVacanciesSummary } from "../../../services/admin/admin-vacancies";
 import VacancyStatsCards from "./components/VacancyStatsCards";
@@ -181,13 +181,15 @@ export default function TotalVacancies() {
       // 1. Search (Job ID, company name, recruiter name, recruiter ID, profile)
       if (search.trim()) {
         const query = search.toLowerCase().trim();
+        const formattedRecruiterId = resolveRecruiterDisplay(item).toLowerCase();
         const matchesJobId = item.jobId?.toLowerCase().includes(query);
         const matchesCompany = item.companyName?.toLowerCase().includes(query);
         const matchesRecruiter = item.recruiterName?.toLowerCase().includes(query);
         const matchesRecruiterId = item.recruiterId?.toLowerCase().includes(query);
+        const matchesFormattedRecruiterId = formattedRecruiterId.includes(query);
         const matchesProfile = item.profile?.toLowerCase().includes(query);
 
-        if (!matchesJobId && !matchesCompany && !matchesRecruiter && !matchesRecruiterId && !matchesProfile) {
+        if (!matchesJobId && !matchesCompany && !matchesRecruiter && !matchesRecruiterId && !matchesFormattedRecruiterId && !matchesProfile) {
           return false;
         }
       }
@@ -371,7 +373,7 @@ export default function TotalVacancies() {
       v.companyName,
       v.companyType,
       v.recruiterName,
-      formatRecruiterId(v.recruiterId, { managed: v.category === "Premium Opportunity" }),
+      resolveRecruiterDisplay(v),
       v.profile,
       v.freshersOrExperienced,
       v.minExperience,
