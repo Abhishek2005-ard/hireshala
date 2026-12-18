@@ -29,6 +29,7 @@ import SkillsSection from './components/SkillsSection';
 import FormFooter from './components/FormFooter';
 import UnderReviewModal from './components/UnderReviewModal';
 import PublishingPlanModal from './components/PublishingPlanModal';
+import OpeningsInput from './components/OpeningsInput';
 import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
@@ -50,6 +51,10 @@ import {
   cleanSingleText,
   formatDeadlineDate,
   INDIAN_CITIES,
+  MAX_OPENINGS,
+  MAX_OPENINGS_ERROR,
+  getOpeningsError,
+  normalizeOpeningsPayload,
 } from './postingHelpers';
 
 // Perks list specified for internships
@@ -182,7 +187,7 @@ const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'fre
   return {
     title: formData.title.trim() || 'Internship Opportunity',
     workMode: mode,
-    numberOfOpenings: Math.max(1, Number(formData.openings) || 1),
+    numberOfOpenings: normalizeOpeningsPayload(formData.openings),
     internshipDuration: formData.duration || (isDraft ? '' : '3 Months'),
     department: department || (isDraft ? '' : 'Engineering'),
     category: department || (isDraft ? '' : 'Engineering'),
@@ -434,6 +439,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error('Please enter an Internship Title (at least 3 characters) to save a draft.');
       return;
     }
+    if (formData.openings && Number(formData.openings) > MAX_OPENINGS) {
+      toast.error(MAX_OPENINGS_ERROR);
+      return;
+    }
     if (isSavingDraft || submitting) return;
     setIsSavingDraft(true);
     const payload = formatPayload('DRAFT');
@@ -469,8 +478,9 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error('Please enter the Location.');
       return false;
     }
-    if (!formData.openings || Number(formData.openings) <= 0) {
-      toast.error('Number of Openings must be at least 1.');
+    const openingsError = getOpeningsError(formData.openings);
+    if (openingsError) {
+      toast.error(openingsError);
       return false;
     }
     if (!cleanSingleText(formData.aboutRole)) {
@@ -815,24 +825,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                   </fieldset>
 
                   {/* Number of Openings * */}
-                  <div>
-                    <label htmlFor="openings" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Number of Openings <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="openings"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="e.g. 5"
-                      value={formData.openings}
-                      onChange={(e) => {
-                        const sanitized = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
-                        handleInputChange('openings', sanitized);
-                      }}
-                      className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
-                      required
-                    />
-                  </div>
+                  <OpeningsInput
+                    value={formData.openings}
+                    onChange={(val) => handleInputChange('openings', val)}
+                  />
 
                   {/* Internship Type * */}
                   <div>

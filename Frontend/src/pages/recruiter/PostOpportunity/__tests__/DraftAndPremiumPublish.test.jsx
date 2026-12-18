@@ -664,4 +664,29 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.click(screen.getByRole("button", { name: /Yes, Delete/i }));
     expect(onDeleteJob).toHaveBeenCalledWith("65f000000000000000000088", true);
   });
+
+  it.each([
+    ["PostJob", PostJob, /Profile \/ Role/i, /Backend Engineer/i, () => h.createJob],
+    ["PostInternship", PostInternship, /Profile \/ Role/i, /Product Intern/i, () => h.createInternship],
+  ])("%s caps openings input and blocks saving above 100000", async (_name, Component, titleRegex, sampleTitle, getCreateMock) => {
+    render(
+      <MemoryRouter>
+        <Component />
+      </MemoryRouter>
+    );
+
+    const openingsInput = screen.getByLabelText(/Number of Openings/i);
+    fireEvent.change(screen.getByLabelText(titleRegex), {
+      target: { value: sampleTitle.source },
+    });
+    fireEvent.change(openingsInput, { target: { value: "1111111111111111" } });
+    expect(openingsInput).toHaveValue("111111");
+    expect(screen.getByRole("alert")).toHaveTextContent("Number of Openings cannot exceed 100,000.");
+
+    fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("Number of Openings cannot exceed 100,000.")
+    );
+    expect(getCreateMock()).not.toHaveBeenCalled();
+  });
 });

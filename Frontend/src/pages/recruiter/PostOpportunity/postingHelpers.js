@@ -323,3 +323,29 @@ export const resolveJobObjectId = (editingJobId, rawData = {}) => {
   }
   return candidates.find((val) => typeof val === "string" && val.trim() !== "")?.trim() || null;
 };
+
+export const MAX_OPENINGS = 100000;
+export const MAX_OPENINGS_LENGTH = String(MAX_OPENINGS).length;
+export const MAX_OPENINGS_ERROR = "Number of Openings cannot exceed 100,000.";
+
+export const sanitizeOpeningsInput = (value) =>
+  String(value ?? "")
+    .replace(/\D/g, "")
+    .replace(/^0+/, "")
+    .slice(0, MAX_OPENINGS_LENGTH);
+
+export const getOpeningsError = (value) => {
+  if (!value || Number(value) <= 0) {
+    return "Number of Openings must be at least 1.";
+  }
+  if (!Number.isInteger(Number(value)) || Number(value) > MAX_OPENINGS) {
+    return MAX_OPENINGS_ERROR;
+  }
+  return "";
+};
+
+export const normalizeOpeningsPayload = (value) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(MAX_OPENINGS, Math.trunc(parsed));
+};

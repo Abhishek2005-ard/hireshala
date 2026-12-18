@@ -25,6 +25,7 @@ import SkillsSection from "./components/SkillsSection";
 import FormFooter from "./components/FormFooter";
 import UnderReviewModal from "./components/UnderReviewModal";
 import PublishingPlanModal from "./components/PublishingPlanModal";
+import OpeningsInput from "./components/OpeningsInput";
 import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
@@ -55,6 +56,10 @@ import {
   formatDeadlineDate,
   INDIAN_CITIES,
   resolveJobObjectId,
+  MAX_OPENINGS,
+  MAX_OPENINGS_ERROR,
+  getOpeningsError,
+  normalizeOpeningsPayload,
 } from "./postingHelpers";
 
 const WORK_MODE_OPTIONS = [
@@ -399,7 +404,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const payload = {
       title: formData.jobTitle.trim(),
       employmentType: empType,
-      numberOfOpenings: Math.max(1, Number(formData.openings) || 1),
+      numberOfOpenings: normalizeOpeningsPayload(formData.openings),
       experience: formData.experienceLevel || "Fresher",
       category: formData.department || formData.jobCategory || "Engineering",
       department: formData.department || formData.jobCategory || "Engineering",
@@ -456,6 +461,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Please enter at least a Job Title to save a draft.");
       return;
     }
+    if (formData.openings && Number(formData.openings) > MAX_OPENINGS) {
+      toast.error(MAX_OPENINGS_ERROR);
+      return;
+    }
     if (isSavingDraft || isSubmitting) return;
 
     setIsSavingDraft(true);
@@ -490,8 +499,9 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Please select a Work Mode.");
       return false;
     }
-    if (!formData.openings || Number(formData.openings) <= 0) {
-      toast.error("Number of Openings must be at least 1.");
+    const openingsError = getOpeningsError(formData.openings);
+    if (openingsError) {
+      toast.error(openingsError);
       return false;
     }
     if (ctcToggle === "offered" && (!formData.ctcMin || Number(formData.ctcMin) <= 0)) {
@@ -787,24 +797,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                   </fieldset>
 
                   {/* Number of Openings * */}
-                  <div>
-                    <label htmlFor="openings" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Number of Openings <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="openings"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="e.g. 5"
-                      value={formData.openings}
-                      onChange={(e) => {
-                        const sanitized = e.target.value.replace(/\D/g, "").replace(/^0+/, "");
-                        handleInputChange("openings", sanitized);
-                      }}
-                      className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
-                      required
-                    />
-                  </div>
+                  <OpeningsInput
+                    value={formData.openings}
+                    onChange={(val) => handleInputChange("openings", val)}
+                  />
 
                   {/* Experience Level */}
                   <div>
