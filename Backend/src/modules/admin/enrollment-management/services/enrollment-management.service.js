@@ -23,6 +23,7 @@ import Payment, {
 import PremiumApplication from "../../../premium/models/premiumApplication.model.js";
 import { ensureEnrollmentAtomic } from "../../../premium/services/internshipProgramPayment.service.js";
 import logger from "../../../../config/logger.config.js";
+import formatInternshipEnrollmentId from "../utils/internshipEnrollmentId.util.js";
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
@@ -825,6 +826,7 @@ const formatEnrollmentFields = (
     "Internship Program";
 
   return {
+    enrollmentId: formatInternshipEnrollmentId(enrollment),
     name,
     email,
     phone,
