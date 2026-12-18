@@ -227,7 +227,7 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
 
         {/* Main Details Container */}
         <div
-          className="w-full border border-[#B4D5FF] rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-10 shadow-sm relative mt-2"
+          className="w-full min-w-0 border border-[#B4D5FF] rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-10 shadow-sm relative mt-2"
           style={{ background: 'linear-gradient(180deg, #BFDBFE 0%, #C4DEFE 7.14%, #C8E0FE 14.29%, #CDE3FE 21.43%, #D1E5FF 28.57%, #D6E8FF 35.71%, #DAEBFF 42.86%, #DFEDFF 50%, #E3F0FF 57.14%, #E8F2FF 64.29%, #EDF5FF 71.43%, #F1F7FF 78.57%, #F6FAFF 85.71%, #FAFCFF 92.86%, #FFFFFF 100%)' }}
         >
           <HeroSection
@@ -240,8 +240,8 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
             onShareClick={() => setIsShareApplyModalOpen(true)}
           />
 
-          <div className="flex flex-col lg:flex-row items-stretch gap-5 mt-1 sm:mt-0">
-            <div className="lg:w-[80%]">
+          <div className="flex flex-col lg:flex-row items-stretch gap-5 mt-1 sm:mt-0 min-w-0">
+            <div className="lg:w-[80%] min-w-0">
               <MetaInformation
                 labelDurationOrExperience={labelDurationOrExperience}
                 durationOrExperience={durationOrExperience}
@@ -315,7 +315,7 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
           </div>
 
           {/* Desktop Content Details */}
-          <div className="hidden sm:block mt-8">
+          <div className="hidden sm:block mt-8 min-w-0">
             <DescriptionSection
               description={description}
               responsibilities={responsibilities}
@@ -352,7 +352,7 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
         </div>
 
         {/* Mobile Content Details (White background) */}
-        <div className="sm:hidden w-full px-1 mt-4">
+        <div className="sm:hidden w-full min-w-0 px-1 mt-4">
           <DescriptionSection
             description={description}
             responsibilities={responsibilities}

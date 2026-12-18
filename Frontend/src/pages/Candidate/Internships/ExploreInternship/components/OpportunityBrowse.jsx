@@ -753,7 +753,7 @@ export default function OpportunityBrowse({
             />
           </div>
 
-          <div className={`lg:h-full lg:min-h-0 ${mobileTab === "list" ? "hidden lg:block" : "block"}`}>
+          <div className={`min-w-0 lg:h-full lg:min-h-0 ${mobileTab === "list" ? "hidden lg:block" : "block"}`}>
             <OpportunityDetailPanel
               item={itemToDisplay}
               isEmpty={isEmptyResults}
