@@ -132,29 +132,17 @@ export const findTicketsByRecruiterId = async (
   }
 
 
-  const tickets = await query
-    .sort({
-      createdAt: -1,
-    })
-    .skip(skip)
-    .limit(currentLimit);
-
-
-
   let countQuery = Ticket.find()
     .where("recruiterId")
     .equals(recruiterId);
 
-
   if (status) {
-
     const allowedStatuses = [
       "OPEN",
       "PENDING",
       "RESOLVED",
       "CLOSED",
     ];
-
 
     if (allowedStatuses.includes(status)) {
       countQuery = countQuery
@@ -163,8 +151,16 @@ export const findTicketsByRecruiterId = async (
     }
   }
 
-
-  const total = await countQuery.countDocuments();
+  const [tickets, total] = await Promise.all([
+    query
+      .sort({
+        createdAt: -1,
+      })
+      .skip(skip)
+      .limit(currentLimit)
+      .lean(),
+    countQuery.countDocuments(),
+  ]);
 
 
   return {
@@ -209,8 +205,8 @@ export const findTicketByNumber = async (
     .where("ticketNumber")
     .equals(sanitizedTicketNumber)
     .where("recruiterId")
-    .equals(sanitizedRecruiterId);
-
+    .equals(sanitizedRecruiterId)
+    .lean();
 
   return ticket;
 };
@@ -222,29 +218,23 @@ export const findTicketByNumber = async (
 export const getTicketStatsByRecruiterId = async (
   recruiterId
 ) => {
-
-  const total = await Ticket.countDocuments({
-    recruiterId,
-  });
-
-
-  const open = await Ticket.countDocuments({
-    recruiterId,
-    status: "OPEN",
-  });
-
-
-  const resolved = await Ticket.countDocuments({
-    recruiterId,
-    status: "RESOLVED",
-  });
-
-
-  const pending = await Ticket.countDocuments({
-    recruiterId,
-    status: "PENDING",
-  });
-
+  const [total, open, resolved, pending] = await Promise.all([
+    Ticket.countDocuments({
+      recruiterId,
+    }),
+    Ticket.countDocuments({
+      recruiterId,
+      status: "OPEN",
+    }),
+    Ticket.countDocuments({
+      recruiterId,
+      status: "RESOLVED",
+    }),
+    Ticket.countDocuments({
+      recruiterId,
+      status: "PENDING",
+    }),
+  ]);
 
   return {
     total,

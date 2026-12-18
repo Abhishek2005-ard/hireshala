@@ -99,10 +99,26 @@ const activeStatus = (record, type) => {
   return "Active";
 };
 
+const PREMIUM_RECRUITER_SELECT =
+  "isManagedHiringHr isAdminManaged managedHiringHrId governmentIdType idProofType idNumber recruiterUniqueId employeeId firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo companyEmail personalEmail";
+const PREMIUM_JOB_SELECT =
+  "_id isManaged badge postedByType postingPlan plan status applicationEndDate publishedAt createdAt title location package numberOfOpenings aboutTheRole recruiterId companyId";
+const PREMIUM_INTERNSHIP_SELECT =
+  "_id isManaged badge postedByType postingPlan plan status applicationDeadline publishedAt createdAt title location stipend numberOfOpenings aboutRole recruiterId companyId";
+
+const withOptionalSelect = (query, fields) =>
+  query && typeof query.select === "function" ? query.select(fields) : query;
+
 export const getPremiumOpportunitiesService = async (query = {}) => {
   const [jobs, internships] = await Promise.all([
-    Job.find({}).populate("recruiterId").populate("companyId").lean(),
-    Internship.find({}).populate("recruiterId").populate("companyId").lean(),
+    withOptionalSelect(Job.find({}), PREMIUM_JOB_SELECT)
+      .populate("recruiterId", PREMIUM_RECRUITER_SELECT)
+      .populate("companyId", "organizationName")
+      .lean(),
+    withOptionalSelect(Internship.find({}), PREMIUM_INTERNSHIP_SELECT)
+      .populate("recruiterId", PREMIUM_RECRUITER_SELECT)
+      .populate("companyId", "organizationName")
+      .lean(),
   ]);
 
   const records = [];
