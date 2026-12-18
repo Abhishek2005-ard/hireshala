@@ -7,6 +7,7 @@ export default function EnquiryModal({
   onStatusChange,
   categoryLabel = 'Profile / Topic',
   categoryKey = 'internshipProfile',
+  uniqueIdLabel = 'Unique ID',
 }) {
   const dialogRef = useRef(null);
 
@@ -92,7 +93,7 @@ export default function EnquiryModal({
               <span className="text-slate-700 font-medium">{enquiry.studentId || '—'}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500 font-normal">Unique ID</span>
+              <span className="text-slate-500 font-normal">{uniqueIdLabel}</span>
               <span className="text-slate-700 font-medium">{enquiry.uniqueId}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
