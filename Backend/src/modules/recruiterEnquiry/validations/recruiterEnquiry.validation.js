@@ -33,6 +33,7 @@ export const createRecruiterEnquirySchema = z
   officialEmail: z
     .string()
     .trim()
+    .max(254, "Official email cannot exceed 254 characters")
     .email("Invalid official email")
     .transform((value) => value.toLowerCase()),
 }).strict();

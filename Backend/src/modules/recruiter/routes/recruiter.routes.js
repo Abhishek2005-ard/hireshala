@@ -29,6 +29,7 @@ import {
 
 import {
   createTicketSchema,
+  validateRecruiterTicketsQuery,
 } from "../validations/ticket.validation.js";
 
 import { validate } from "../../../middlewares/validate.middleware.js";
@@ -513,6 +514,7 @@ router.get(
   "/tickets",
   authMiddleware,
   requireRecruiter,
+  validateRecruiterTicketsQuery,
   getTickets
 );
 

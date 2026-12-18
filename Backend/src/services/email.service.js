@@ -4,12 +4,14 @@ import otpTemplate from "../templates/emails/otp.template.js";
 import welcomeTemplate from "../templates/emails/welcome.template.js";
 import enrollmentConfirmationTemplate from "../templates/emails/enrollment-confirmation.template.js";
 import applicationStatusUpdatedTemplate from "../templates/emails/application-status-updated.template.js";
+import { stripHeaderNewlines } from "../utils/html.util.js";
 
 export const sendMail = async ({ to, subject, html, text, attachments = [] }) => {
+  const safeSubject = stripHeaderNewlines(subject);
   const mail = {
     from: mailFrom,
     to,
-    subject,
+    subject: safeSubject,
     html,
     text,
     attachments,
@@ -19,7 +21,7 @@ export const sendMail = async ({ to, subject, html, text, attachments = [] }) =>
 
   if (!isMailerConfigured) {
     logger.info("Email generated without configured SMTP transport", {
-      subject,
+      subject: safeSubject,
     });
   }
 

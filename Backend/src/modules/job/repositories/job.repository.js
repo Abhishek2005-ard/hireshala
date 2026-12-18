@@ -5,6 +5,7 @@ import Application from "../../application/models/application.model.js";
 import {
   buildRecruiterStatusFilter,
   applyRecruiterStatusFilter,
+  applyDeletedByRoleFilter,
 } from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
 
@@ -33,6 +34,7 @@ const CandidateJobBaseSelect = `
 
 const CandidateJobDetailSelect = `
   ${CandidateJobBaseSelect}
+  createdAt
   employmentType
   numberOfOpenings
   category
@@ -50,6 +52,12 @@ const CandidateJobDetailSelect = `
   additionalEmployeeBenefits
   hiringHighlights
   publishedAt
+`;
+
+const CandidateJobListSelect = `
+  ${CandidateJobBaseSelect}
+  publishedAt
+  createdAt
 `;
 
 const RecruiterJobBaseSelect = `
@@ -90,8 +98,13 @@ const RecruiterJobBaseSelect = `
   isPaid
   deletionReason
   deletedAt
+  isDeleted
+  deletedBy
+  deletedByRole
   rejectionReason
   rejectedAt
+  recheckReason
+  recheckedAt
 `;
 
 const RecruiterJobDetailSelect = `
@@ -105,8 +118,13 @@ const RecruiterJobDetailSelect = `
   isPaid
   deletionReason
   deletedAt
+  isDeleted
+  deletedBy
+  deletedByRole
   rejectionReason
   rejectedAt
+  recheckReason
+  recheckedAt
 `;
 
 /* -------------------------------------------------------------------------- */
@@ -216,13 +234,15 @@ const buildPublicJobSort = (sort, search) => {
 /*                        Build Recruiter Job Query                            */
 /* -------------------------------------------------------------------------- */
 
-const buildRecruiterJobQuery = ({
+const buildRecruiterJobQuery = async ({
   search,
   workMode,
   status,
   recruiterId,
 } = {}) => {
-  const query = {};
+  const query = {
+    deletedByRole: { $ne: "RECRUITER" },
+  };
 
   if (search) {
     query.$text = { $search: search };
@@ -238,6 +258,7 @@ const buildRecruiterJobQuery = ({
     allStatuses: Object.values(JOB_STATUS),
   });
   applyRecruiterStatusFilter(query, statusFilter);
+  await applyDeletedByRoleFilter(query, status);
 
   if (recruiterId) {
     query.recruiterId = recruiterId;
@@ -259,7 +280,21 @@ const populateJobRelations = (query) =>
     .populate({
       path: "recruiterId",
       select: "firstName lastName userId companyName",
+    })
+    .populate({
+      path: "deletedBy",
+      select: "role",
     });
+
+const mapPublicJob = (job, { includePublishedAt = false } = {}) => {
+  const { publishedAt, createdAt, ...jobFields } = job;
+
+  return {
+    ...jobFields,
+    ...(includePublishedAt ? { publishedAt } : {}),
+    postedAt: publishedAt || createdAt,
+  };
+};
 
 /* -------------------------------------------------------------------------- */
 /*                           Find Public Jobs                                  */
@@ -293,13 +328,15 @@ export const findPublicJobs = async ({
     postedByType,
   });
 
-  return await populateJobRelations(
+  const jobs = await populateJobRelations(
     Job.find(query)
       .sort(buildPublicJobSort(sort, search))
       .skip((page - 1) * limit)
       .limit(limit)
-      .select(CandidateJobBaseSelect),
+      .select(CandidateJobListSelect),
   ).lean();
+
+  return jobs.map((job) => mapPublicJob(job));
 };
 
 /* -------------------------------------------------------------------------- */
@@ -517,7 +554,7 @@ export const countRecruiterPostedJobs = async (
   recruiterId,
   { search, workMode, status } = {},
 ) => {
-  const query = buildRecruiterJobQuery({
+  const query = await buildRecruiterJobQuery({
     search,
     workMode,
     status,
@@ -532,12 +569,14 @@ export const countRecruiterPostedJobs = async (
 /* -------------------------------------------------------------------------- */
 
 export const findPublicJobById = async (id) => {
-  return await populateJobRelations(
+  const job = await populateJobRelations(
     Job.findOne({
       _id: id,
       ...buildPublicJobQuery(),
     }).select(CandidateJobDetailSelect),
   ).lean();
+
+  return job ? mapPublicJob(job, { includePublishedAt: true }) : job;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -581,8 +620,24 @@ export const updateJob = async (jobId, updateData) => {
 /*                              Delete Job                                     */
 /* -------------------------------------------------------------------------- */
 
-export const deleteJob = async (jobId) => {
-  return await Job.findByIdAndDelete(jobId);
+export const deleteJob = async (
+  jobId,
+  { deletedBy = null, deletedByRole = "RECRUITER" } = {},
+) => {
+  return await Job.findByIdAndUpdate(
+    jobId,
+    {
+      $set: {
+        status: JOB_STATUS.DELETED,
+        isDeleted: true,
+        deletedAt: new Date(),
+        deletedBy,
+        deletedByRole,
+        publishedAt: null,
+      },
+    },
+    { new: true },
+  );
 };
 
 /* -------------------------------------------------------------------------- */
@@ -607,7 +662,7 @@ export const findRecruiterPostedJobs = async (
   recruiterId,
   { page = 1, limit = 10, search, workMode, status } = {},
 ) => {
-  const query = buildRecruiterJobQuery({
+  const query = await buildRecruiterJobQuery({
     search,
     workMode,
     status,
@@ -637,6 +692,16 @@ export const findRecruiterPostedJobs = async (
   }));
 };
 
+export const getRecruiterJobIds = async (recruiterId) => {
+  const rows = await Job.find({ recruiterId }).select("_id").lean();
+  return rows.map((row) => row._id);
+};
+
+export const getRecruiterJobTitleById = async (recruiterId, jobId) => {
+  const doc = await Job.findOne({ _id: jobId, recruiterId }).select("title").lean();
+  return doc?.title || null;
+};
+
 /* -------------------------------------------------------------------------- */
 /*                  Find Recruiter Posted Job By ID                            */
 /* -------------------------------------------------------------------------- */
@@ -646,6 +711,7 @@ export const findRecruiterPostedJobById = async (recruiterId, jobId) => {
     Job.findOne({
       _id: jobId,
       recruiterId: recruiterId,
+      deletedByRole: { $ne: "RECRUITER" },
     }).select(RecruiterJobDetailSelect),
   ).lean();
 };
@@ -661,6 +727,7 @@ export const getStats = async (recruiterId = null) => {
     pipeline.push({
       $match: {
         recruiterId: new mongoose.Types.ObjectId(recruiterId),
+        deletedByRole: { $ne: "RECRUITER" },
       },
     });
   }

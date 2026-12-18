@@ -6,6 +6,7 @@ import { ROLES } from "../../../constants/roles.constant.js";
 import Company, { COMPANY_VERIFICATION_STATUS } from "../models/company.model.js";
 import { validateWebsiteLogoPayload } from "../utils/websiteLogo.validation.js";
 import { calculateCompanyCompletion } from "../../recruiter/helper/profileCompletion.helper.js";
+import { escapeRegExp } from "../../../utils/regex.util.js";
 
 import {
   /* ------------------------------------------------------------------------ */
@@ -245,6 +246,12 @@ export const normalizeCompanyPayload = (companyData) => {
   if (!payload.officialEmail && (payload.contactEmail || payload.workEmail)) {
     payload.officialEmail = (payload.contactEmail || payload.workEmail).trim().toLowerCase();
   }
+  if (!payload.contactNumber && payload.mobileNo) {
+    payload.contactNumber = String(payload.mobileNo).trim();
+  }
+  if (!payload.yearFounded && payload.establishedYear) {
+    payload.yearFounded = String(payload.establishedYear).trim();
+  }
   return payload;
 };
 
@@ -296,8 +303,9 @@ export const rollbackCompany = async (companyId, logMessage) => {
 };
 
 export const createAndLinkPendingCompany = async ({ Recruiter, recruiter, payload, nameRegex }) => {
+  const safePayload = pickKeys(withoutKeys(payload, PROTECTED_COMPANY_FIELDS), RECRUITER_CREATABLE_COMPANY_FIELDS);
   const created = await createCompany({
-    ...payload,
+    ...safePayload,
     verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
     createdBy: recruiter._id,
     createdByModel: "Recruiter",
@@ -380,11 +388,33 @@ const FILLABLE_COMPANY_FIELDS = [
   "facebook",
 ];
 
-// Fields a typed payload may never set: status and ownership are controlled by the server.
-const PROTECTED_COMPANY_FIELDS = ["verificationStatus", "createdBy", "createdByModel", "recruiterId"];
+// Fields a typed payload may never set: status, visibility, and ownership are controlled by the server.
+const PROTECTED_COMPANY_FIELDS = [
+  "verificationStatus",
+  "createdBy",
+  "createdByModel",
+  "recruiterId",
+  "showInDirectory",
+  "showOnWebsite",
+  "isWebsiteLogo",
+  "isEmailVerified",
+  "logoKey",
+];
+
+const RECRUITER_CREATABLE_COMPANY_FIELDS = [
+  ...FILLABLE_COMPANY_FIELDS,
+  "organizationName",
+  "logo",
+  "registrationDate",
+];
 
 const withoutKeys = (source, keys) =>
-  Object.fromEntries(Object.entries(source).filter(([key]) => !keys.includes(key)));
+  Object.fromEntries(Object.entries(source || {}).filter(([key]) => !keys.includes(key)));
+
+const pickKeys = (source, keys) =>
+  Object.fromEntries(
+    Object.entries(source || {}).filter(([key, value]) => keys.includes(key) && value !== undefined),
+  );
 
 // Value the signup flow stores before a recruiter has entered the real one.
 const PLACEHOLDER_VALUES = { contactNumber: "0000000000" };
@@ -488,8 +518,9 @@ export const findExistingCompanyByName = async (name) => {
   if (!normalized) return null;
 
   const escapedWords = normalized
+    .slice(0, 200)
     .split(" ")
-    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    .map((word) => escapeRegExp(word));
   const organizationName = { $regex: new RegExp(`^${escapedWords.join(String.raw`\s+`)}$`, "i") };
 
   const verified = await Company.findOne({
@@ -506,10 +537,7 @@ export const findExistingCompanyByName = async (name) => {
 
 export const resolveUnlistedCompany = async ({ Recruiter, recruiter, payload, normalizedName }) =>
   withNormalizedNameLock(normalizedName, async () => {
-    const escaped = normalizedName.replace(
-      String.raw`/[.*+?^\${}()|[\]\\]/g`,
-      String.raw`\$&`,
-    );
+    const escaped = escapeRegExp(String(normalizedName || "").slice(0, 200));
     const nameRegex = new RegExp(`^${escaped}$`, "i");
 
     const existingVerified = await Company.findOne({
@@ -599,8 +627,9 @@ export const createCompanyService = async (companyData, recruiterId) => {
       return formatCompanyDetails(updated);
     }
 
+    const safePayload = pickKeys(withoutKeys(payload, PROTECTED_COMPANY_FIELDS), RECRUITER_CREATABLE_COMPANY_FIELDS);
     const created = await createCompany({
-      ...payload,
+      ...safePayload,
       verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
       createdBy: recruiter._id,
       createdByModel: "Recruiter",
@@ -687,10 +716,24 @@ export const updateCompanyService = async (
       );
     }
 
+    const attemptedProtectedField = Object.keys(updateData || {}).find((key) =>
+      PROTECTED_COMPANY_FIELDS.includes(key),
+    );
+    if (attemptedProtectedField) {
+      throw new ApiError(
+        403,
+        "Recruiters cannot modify company verification or public visibility settings.",
+        "COMPANY_PROTECTED_FIELD",
+      );
+    }
+
+    const normalizedUpdate = normalizeCompanyPayload(updateData || {});
+    const allowedUpdate = pickKeys(normalizedUpdate, RECRUITER_CREATABLE_COMPANY_FIELDS);
+
     /*
-     * Ownership verify hone ke baad update.
+     * Ownership verify hone ke baad allowlisted profile update.
      */
-    return await updateCompany(companyId, updateData);
+    return await updateCompany(companyId, allowedUpdate);
   } catch (error) {
     logger.error("Failed to update company", {
       message: error.message,
@@ -828,7 +871,7 @@ export const promoteCompanyService = async (companyId, promotionData = {}, admin
 
     // Check duplicate verified company with identical normalized name (excluding this company._id)
     const normalizedTarget = normalizeCompanyName(targetName);
-    const escaped = normalizedTarget.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escaped = escapeRegExp(normalizedTarget.slice(0, 200));
     const duplicateVerified = await Company.findOne({
       _id: { $ne: company._id },
       organizationName: { $regex: new RegExp(`^${escaped}$`, "i") },

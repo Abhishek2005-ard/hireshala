@@ -34,9 +34,6 @@
    * POST /api/v1/recruiter/signup
    */
   export const signupRecruiter = asyncHandler(async (req, res) => {
-    console.log("Controller Hit");
-      console.log(req.body);
-
     const recruiter = await registerRecruiter(req.body);
 
     return res.status(201).json(
@@ -129,12 +126,12 @@
    * GET /api/v1/recruiter/tickets
    */
   export const getTickets = asyncHandler(async (req, res) => {
-
+    const query = req.validatedQuery || req.query;
     const filters = {
-      search: req.query.search,
-      status: req.query.status,
-      page: req.query.page,
-      limit: req.query.limit,
+      search: query.search,
+      status: query.status,
+      page: query.page,
+      limit: query.limit,
     };
 
 
@@ -349,6 +346,7 @@ export const getQuota = asyncHandler(async (req, res) => {
         plan: { $ne: "PREMIUM" },
         isPaid: { $ne: true },
         status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+        deletedByRole: { $ne: "RECRUITER" },
       }),
       Internship.countDocuments({
         recruiterId: recruiter._id,
@@ -356,6 +354,7 @@ export const getQuota = asyncHandler(async (req, res) => {
         plan: { $ne: "PREMIUM" },
         isPaid: { $ne: true },
         status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+        deletedByRole: { $ne: "RECRUITER" },
       }),
     ]);
     usedCount =

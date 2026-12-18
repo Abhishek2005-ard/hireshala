@@ -6,31 +6,14 @@ import {
 } from "../repositories/recruiter.repository.js";
 
 import ApiError from "../../../utils/apiError.util.js";
+import { escapeRegExp } from "../../../utils/regex.util.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
-import { getOtp, deleteOtp } from "../../../utils/otpRedis.util.js";
+import { sendOtp } from "../../auth/services/otp.service.js";
+import { ROLES } from "../../../constants/roles.constant.js";
 
 export const isRegistrationVerified = (otpRecord) =>
   Boolean(otpRecord?.isVerified);
-
-/**
- * Registration OTP is preserved after verification because no user exists yet.
- * Consume it here so signup cannot be completed without passing OTP verification.
- */
-export const assertRegistrationVerified = async (email) => {
-  const otpRecord = await getOtp(email, OTP_PURPOSE.REGISTER);
-
-  if (!isRegistrationVerified(otpRecord)) {
-    throw new ApiError(
-      400,
-      "Please verify your email address before creating an account.",
-      "EMAIL_NOT_VERIFIED",
-    );
-  }
-
-  return otpRecord;
-};
-
 
 export const registerRecruiter = async(data)=>{
 
@@ -43,24 +26,41 @@ export const registerRecruiter = async(data)=>{
         password
     } = data;
 
-
+    const normalizedEmail = String(email || "").trim().toLowerCase();
 
     // Check existing email
     const existingUser = await User.findOne({
-        email
+        email: normalizedEmail
     });
 
+    if (existingUser) {
+      const isUnverifiedRecruiter =
+        !existingUser.isEmailVerified &&
+        existingUser.role === ROLES.RECRUITER;
 
-    if(existingUser){
+      if (!isUnverifiedRecruiter) {
+        throw new ApiError(409, "Email already exists");
+      }
 
-        throw new ApiError(
-            409,
-            "Email already exists"
-        );
+      existingUser.password = password;
+      await existingUser.save();
 
+      const Recruiter = (await import("../models/recruiter.model.js")).default;
+      const existingRecruiter = await Recruiter.findOne({ userId: existingUser._id });
+
+      await sendOtp({ email: normalizedEmail, purpose: OTP_PURPOSE.REGISTER });
+
+      return {
+        user: {
+          id: existingUser._id,
+          email: existingUser.email,
+          role: existingUser.role,
+          isEmailVerified: existingUser.isEmailVerified,
+          isActive: existingUser.isActive,
+        },
+        recruiter: existingRecruiter,
+      };
     }
-
-    await assertRegistrationVerified(email);
 
 
 
@@ -102,10 +102,10 @@ export const registerRecruiter = async(data)=>{
     }
 
     const createdUser = await User.create({
-    email,
+    email: normalizedEmail,
     password,
     role: "recruiter",
-    isEmailVerified: true
+    isEmailVerified: false
 });
 
 
@@ -133,7 +133,7 @@ export const registerRecruiter = async(data)=>{
 
         const unlistedTrimmed = companyName.trim();
         const norm = normalizeCompanyName(unlistedTrimmed);
-        const escaped = (norm || unlistedTrimmed).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const escaped = escapeRegExp(String(norm || unlistedTrimmed).slice(0, 200));
         const nameRegex = new RegExp(`^${escaped}$`, "i");
 
         let existingComp = await Company.findOne({
@@ -168,10 +168,8 @@ export const registerRecruiter = async(data)=>{
         console.error("Failed to auto-create pending company on signup:", compErr);
       }
     }
+ await sendOtp({ email: normalizedEmail, purpose: OTP_PURPOSE.REGISTER });
  await createWelcomeNotification(createdUser, { source: "recruiter-signup" });
-
- // Verification is single-use; consuming the key prevents replaying signup.
- await deleteOtp(email, OTP_PURPOSE.REGISTER);
 
 
     return {

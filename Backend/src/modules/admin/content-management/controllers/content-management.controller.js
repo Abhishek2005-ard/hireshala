@@ -230,7 +230,7 @@ export const getPricingModelByIdController = asyncHandler(async (req, res) => {
 });
 
 export const createPricingModelController = asyncHandler(async (req, res) => {
-  const newPricingModel = await PricingModel.create(req.body);
+  const newPricingModel = await PricingModel.create(req.validatedBody);
 
   return res.status(201).json(
     new ApiResponse(201, newPricingModel, "Pricing model created successfully.")

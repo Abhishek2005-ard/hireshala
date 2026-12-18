@@ -90,6 +90,20 @@ const getEnquiries = async (program, page = 1, limit = 10, filters = {}) => {
   };
 };
 
+const attachStudentIds = async (enquiries) => {
+  const studentAccounts = await premiumManagementRepository.findStudentIdsByEmails(
+    enquiries.map((enquiry) => enquiry.email)
+  );
+  const studentIdByEmail = new Map(
+    studentAccounts.map(({ email, studentId }) => [String(email).toLowerCase(), studentId])
+  );
+
+  return enquiries.map((enquiry) => ({
+    ...enquiry,
+    studentId: studentIdByEmail.get(String(enquiry.email || "").toLowerCase()) || "",
+  }));
+};
+
 const getEnquiryById = async (program, enquiryId, programName) => {
   const enquiry =
     await premiumManagementRepository.findEnquiryById(
@@ -192,12 +206,13 @@ const getPremiumInternshipEnquiries = async (
   limit = 10,
   filters = {}
 ) => {
-  return getEnquiries(
+  const result = await getEnquiries(
     PROGRAMS.PREMIUM_INTERNSHIP,
     page,
     limit,
     filters
   );
+  return { ...result, enquiries: await attachStudentIds(result.enquiries) };
 };
 
 const getPremiumInternshipEnquiryById = async (enquiryId) => {
@@ -234,6 +249,7 @@ const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value));
 // Old (PremiumEnquiry) and new (LaunchpadHelpEnquiry) records, in the shape the admin page reads.
 const fromLegacyEnquiry = (item) => ({
   _id: item._id,
+  statusId: item.enquiryId,
   enquiryId: item.enquiryId,
   fullName: item.fullName,
   email: item.email,
@@ -246,6 +262,7 @@ const fromLegacyEnquiry = (item) => ({
 
 const fromHelpEnquiry = (item) => ({
   ...item,
+  statusId: item._id,
   enquiryId: `CLP-${String(item._id).slice(-6).toUpperCase()}`,
   // The help form starts at NEW; admins know that state as PENDING.
   status: item.status === "NEW" ? "PENDING" : item.status,
@@ -277,9 +294,10 @@ const getCorporateLaunchpadEnquiries = async (page = 1, limit = 10) => {
     .sort(byNewest)
     .slice((page - 1) * limit, upTo);
   const total = legacy.total + helpTotal;
+  const enquiries = await attachStudentIds(merged);
 
   return {
-    enquiries: merged,
+    enquiries,
     pagination: { page, limit, totalRecords: total, totalPages: Math.ceil(total / limit) },
   };
 };

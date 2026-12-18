@@ -302,10 +302,17 @@ const applyForOpportunity = async (
   });
 
   const resumeData = normalizeResumeData(data, candidateProfile);
+  const jobTitle = targetOpportunity?.title || null;
+  const companyName =
+    targetOpportunity?.companyId?.organizationName ||
+    targetOpportunity?.companyName ||
+    null;
 
   const application = await applicationRepository.createApplication({
     candidateId,
     ...data,
+    ...(jobTitle ? { jobTitle } : {}),
+    ...(companyName ? { companyName } : {}),
     ...(resumeData
       ? { resume: resumeData, resumeId: resumeData.url || resumeData._id || resumeData }
       : {}),
@@ -432,62 +439,96 @@ const resolveRecruiterDocId = async (recruiterIdOrUserId) => {
   return recruiter ? recruiter._id : recruiterIdOrUserId;
 };
 
+const resolveRecruiterOpportunityIds = async (recruiterIdOrUserId) => {
+  const recruiterDocId = await resolveRecruiterDocId(recruiterIdOrUserId);
+  const [jobIds, internshipIds] = await Promise.all([
+    JobRepository.getRecruiterJobIds(recruiterDocId),
+    InternshipRepository.getRecruiterInternshipIds(recruiterDocId),
+  ]);
+  return { recruiterDocId, jobIds, internshipIds };
+};
+
+const buildRecruiterStatsResponse = (statsMap = {}, opportunityTitle = null) => {
+  const totalApplicant = Object.values(statsMap).reduce((total, count) => total + count, 0);
+  const pendingInterview =
+    (statsMap[Status.APPLIED] || 0) +
+    (statsMap[Status.UNDER_REVIEW] || 0) +
+    (statsMap[Status.INTERVIEW_SCHEDULED] || 0);
+
+  return {
+    totalApplicant,
+    totalApplications: totalApplicant,
+    total: totalApplicant,
+    newApplicant: statsMap[Status.APPLIED] || 0,
+    applied: statsMap[Status.APPLIED] || 0,
+    pendingInterview,
+    shortlisted: statsMap[Status.SHORTLISTED] || 0,
+    interview: statsMap[Status.INTERVIEW_SCHEDULED] || 0,
+    selected:
+      (statsMap[Status.SELECTED] || 0) +
+      (statsMap[Status.ACCEPTED] || 0) +
+      (statsMap[Status.JOINING_PENDING] || 0) +
+      (statsMap[Status.OFFER_ACCEPTED] || 0) +
+      (statsMap[Status.JOINED] || 0),
+    accepted: (statsMap[Status.ACCEPTED] || 0) + (statsMap[Status.SELECTED] || 0),
+    rejected: statsMap[Status.REJECTED] || 0,
+    ...(opportunityTitle ? { opportunityTitle } : {}),
+  };
+};
+
 // --------------------------------------------------- //
 //         Recruiter Application Stats                 //
 // --------------------------------------------------- //
-const getRecruiterApplicationStats = async (recruiterIdOrUserId) => {
-    const recruiterDocId = await resolveRecruiterDocId(recruiterIdOrUserId);
-    const recruiterJobs = await JobRepository.findRecruiterPostedJobs(recruiterDocId);
-    // all of the recruiter's internships (the normal list is paged to 10)
-    const recruiterInternshipIds = await InternshipRepository.getRecruiterInternshipIds(recruiterDocId);
+const getRecruiterApplicationStats = async (recruiterIdOrUserId, filters = {}) => {
+  const {
+    recruiterDocId,
+    jobIds: allJobIds,
+    internshipIds: allInternshipIds,
+  } = await resolveRecruiterOpportunityIds(recruiterIdOrUserId);
 
-    const jobIds = recruiterJobs.map(job => job._id);
-    const internshipIds = recruiterInternshipIds;
+  let jobIds = allJobIds;
+  let internshipIds = allInternshipIds;
 
-    if(jobIds.length === 0 && internshipIds.length === 0){
-        return {
-            totalApplicant: 0,
-            totalApplications: 0,
-            total: 0,
-            newApplicant : 0,
-            applied: 0,
-            shortlisted : 0,
-            interview : 0,
-            selected: 0,
-            accepted: 0,
-            rejected: 0,
-        }
+  const { jobId, internshipId, applicationType } = filters || {};
+  const targetPostId = jobId || internshipId;
+  const normalizedType = applicationType ? String(applicationType).toUpperCase() : "";
+
+  if (normalizedType === "JOB") {
+    internshipIds = [];
+  } else if (normalizedType === "INTERNSHIP") {
+    jobIds = [];
+  }
+
+  let opportunityTitle = null;
+  if (targetPostId) {
+    const targetStr = String(targetPostId);
+    jobIds = jobIds.filter((id) => String(id) === targetStr);
+    internshipIds = internshipIds.filter((id) => String(id) === targetStr);
+
+    if (jobIds.length > 0 && typeof JobRepository.getRecruiterJobTitleById === "function") {
+      opportunityTitle = await JobRepository.getRecruiterJobTitleById(recruiterDocId, jobIds[0]);
+    } else if (
+      internshipIds.length > 0 &&
+      typeof InternshipRepository.getRecruiterInternshipTitleById === "function"
+    ) {
+      opportunityTitle = await InternshipRepository.getRecruiterInternshipTitleById(
+        recruiterDocId,
+        internshipIds[0]
+      );
     }
+  }
 
+  if (jobIds.length === 0 && internshipIds.length === 0) {
+    return buildRecruiterStatsResponse({}, opportunityTitle);
+  }
 
-    const stats =  await applicationRepository.getRecruiterApplicationStats(jobIds, internshipIds);
+  const stats = await applicationRepository.getRecruiterApplicationStats(jobIds, internshipIds);
+  const statsMap = {};
+  stats.forEach((stat) => {
+    statsMap[stat._id] = stat.count;
+  });
 
-    const statsMap = {};
-
-    stats.forEach((stat) => {
-        statsMap[stat._id] = stat.count;
-    });
-
-    const totalApplicant = Object.values(statsMap).reduce((total, count) => total + count, 0);
-
-    return {
-        totalApplicant: totalApplicant,
-        totalApplications: totalApplicant,
-        total: totalApplicant,
-        newApplicant : statsMap[Status.APPLIED] || 0,
-        applied: statsMap[Status.APPLIED] || 0,
-        shortlisted : statsMap[Status.SHORTLISTED] || 0,
-        interview : statsMap[Status.INTERVIEW_SCHEDULED] || 0,
-        selected:
-          (statsMap[Status.SELECTED] || 0) +
-          (statsMap[Status.ACCEPTED] || 0) +
-          (statsMap[Status.JOINING_PENDING] || 0) +
-          (statsMap[Status.OFFER_ACCEPTED] || 0) +
-          (statsMap[Status.JOINED] || 0),
-        accepted: (statsMap[Status.ACCEPTED] || 0) + (statsMap[Status.SELECTED] || 0),
-        rejected: statsMap[Status.REJECTED] || 0,
-    }
-
+  return buildRecruiterStatsResponse(statsMap, opportunityTitle);
 };
 
 
@@ -505,14 +546,10 @@ const getRecruiterJobApplications = async (arg1, arg2, arg3, arg4) => {
       limit = arg4 || 10;
     }
 
-    const recruiterDocId = await resolveRecruiterDocId(recruiterIdOrUserId);
-    const [recruiterJobs, recruiterInternshipIds] = await Promise.all([
-      JobRepository.findRecruiterPostedJobs(recruiterDocId),
-      InternshipRepository.getRecruiterInternshipIds(recruiterDocId),
-    ]);
+    const { jobIds, internshipIds } = await resolveRecruiterOpportunityIds(recruiterIdOrUserId);
     return applicationRepository.getRecruiterApplications({
-      jobIds: recruiterJobs.map(job => job._id),
-      internshipIds: recruiterInternshipIds,
+      jobIds,
+      internshipIds,
       applicationType: type?.toUpperCase(),
       page,
       limit,

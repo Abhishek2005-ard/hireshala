@@ -32,7 +32,7 @@ export const getGuidanceRequestByIdController = asyncHandler(async (req, res) =>
 });
 
 export const createGuidanceRequestController = asyncHandler(async (req, res) => {
-  const request = await createGuidanceRequestService(req.body);
+  const request = await createGuidanceRequestService(req.validatedBody || req.body);
   res.status(201).json(new ApiResponse(201, request, "Guidance request created successfully"));
 });
 
@@ -44,7 +44,7 @@ export const updateGuidanceStatusController = asyncHandler(async (req, res) => {
 });
 
 export const exportGuidanceRequestsController = asyncHandler(async (req, res) => {
-  const query = { ...req.query, page: 1, limit: 1000000 };
+  const query = { ...(req.validatedQuery || req.query), page: 1, limit: 1000000 };
   const { data } = await getAllGuidanceRequestsService(query);
   const csv = convertToCSV(data);
 

@@ -1,7 +1,10 @@
 import ApiError from "../utils/apiError.util.js";
 import asyncHandler from "../utils/asyncHandler.util.js";
 import { ROLES } from "../constants/roles.constant.js";
-import { requireAccessPermission } from "./sub-admin-access.middleware.js";
+import {
+  requireAccessPermission,
+  requireAnyAccessPermission,
+} from "./sub-admin-access.middleware.js";
 
 const MODULE_ALIASES = {
   // access-management is mounted through admin.routes.js which already applies
@@ -17,7 +20,7 @@ const MODULE_ALIASES = {
   "internship-list": "internship-posted-list",
   "job-management": "job-posted-list",
   jobs: "job-posted-list",
-  "selected-students": "job-posted-list",
+  "selected-students": "selected-students",
   "premium-management": "premium-internship-program",
   "enrollment-management": "enroll-internship-program",
   "candidate-management": "student-account-status",
@@ -41,27 +44,34 @@ const MODULE_ALIASES = {
   "hrmanager-management": "manager-management",
   vacancies: "total-vacancies",
   "total-vacancies": "total-vacancies",
-  "premium-opportunities": "job-posted-list",
+  "premium-opportunities": "premium-opportunities",
   "managed-hiring": "recruiter-account-management",
   "managed-hr": "recruiter-account-management",
   "college-enquiries": "premium-internship-program",
-  "internship-profiles": "content-management",
-  "launchpad-profiles": "content-management",
+  "internship-profiles": "internship-profiles",
+  "launchpad-profiles": "launchpad-profiles",
+  employers: "dashboard",
 };
 
-const actionForMethod = (method) => ({
+export const actionForMethod = (method) => ({
   GET: "view",
   POST: "create",
   PUT: "edit",
   PATCH: "edit",
   DELETE: "delete",
-}[method] || "view");
+}[String(method || "").toUpperCase()] || "view");
 
 // Use this when a module is mounted directly from app.js and therefore does
 // not already have adminMiddleware inside its router.
 export const requireAdminModulePermission = (module) => asyncHandler(
   async (req, res, next) => {
     await requireAccessPermission(module, actionForMethod(req.method))(req, res, next);
+  },
+);
+
+export const requireAnyAdminModulePermission = (modules) => asyncHandler(
+  async (req, res, next) => {
+    await requireAnyAccessPermission(modules, actionForMethod(req.method))(req, res, next);
   },
 );
 

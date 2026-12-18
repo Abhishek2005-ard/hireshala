@@ -353,8 +353,6 @@ const baseJobObject = z.object({
   applicationInstructions: z.string().trim().max(4000).optional(),
   postingPlan: z.string().trim().optional(),
   plan: z.string().trim().optional(),
-  isPaid: z.boolean().optional(),
-  paymentId: z.string().trim().optional(),
 });
 
 
@@ -402,12 +400,10 @@ export const createJobSchema = z.preprocess(
     return data;
   },
   z.discriminatedUnion("status", [
-    draftJobObject
-      .extend({ status: z.literal(JOB_STATUS.DRAFT) })
-      .passthrough(),
-    baseJobObject.extend({ status: z.literal(JOB_STATUS.PUBLISHED) }).passthrough(),
-    baseJobObject.extend({ status: z.literal(JOB_STATUS.UNDER_REVIEW) }).passthrough(),
-    baseJobObject.extend({ status: z.literal(JOB_STATUS.PENDING_PAYMENT) }).passthrough(),
+    draftJobObject.extend({ status: z.literal(JOB_STATUS.DRAFT) }),
+    baseJobObject.extend({ status: z.literal(JOB_STATUS.PUBLISHED) }),
+    baseJobObject.extend({ status: z.literal(JOB_STATUS.UNDER_REVIEW) }),
+    baseJobObject.extend({ status: z.literal(JOB_STATUS.PENDING_PAYMENT) }),
   ])
 ).refine(
   (data) => {
@@ -427,8 +423,17 @@ export const createJobSchema = z.preprocess(
 /* -------------------------------------------------------------------------- */
 /*                               Update Schema                                */
 /* -------------------------------------------------------------------------- */
-const partialUpdateJobSchema = baseJobObject.partial().passthrough();
-const draftUpdateJobSchema = draftJobObject.passthrough();
+const partialUpdateJobSchema = baseJobObject.partial().extend({
+  preferredQualifications: z.array(z.string().trim()).optional(),
+  employeeBenefits: z.array(z.string().trim()).optional(),
+  hiringHighlights: z.array(z.string().trim()).optional(),
+  numberOfOpenings: z.coerce
+    .number()
+    .int()
+    .min(1, "Number of openings must be at least 1")
+    .optional(),
+});
+const draftUpdateJobSchema = draftJobObject;
 
 export const updateJobSchema = z
   .preprocess((data) => {
@@ -453,7 +458,10 @@ export const updateJobSchema = z
       path: ["package", "minCTC"],
       message: "Package minCTC cannot be greater than maxCTC",
     }
-  );
+  )
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "No valid fields to update",
+  });
 
 /* -------------------------------------------------------------------------- */
 /*                               Export Middleware                            */

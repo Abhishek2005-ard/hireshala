@@ -11,8 +11,23 @@ const { default: Application } = await import(
 const { default: Candidate } = await import(
   "../src/modules/candidate/models/candidate.model.js"
 );
+const { default: Job } = await import(
+  "../src/modules/job/models/job.model.js"
+);
+const { default: Internship } = await import(
+  "../src/modules/internship/models/internship.model.js"
+);
+const { default: Recruiter } = await import(
+  "../src/modules/recruiter/models/recruiter.model.js"
+);
 const { default: applicationRepository } = await import(
   "../src/modules/application/repositories/application.repository.js"
+);
+const { default: applicationService } = await import(
+  "../src/modules/application/services/application.service.js"
+);
+const { getRecruiterApplicationStatsController } = await import(
+  "../src/modules/application/controllers/application.controller.js"
 );
 
 const oid = () => new mongoose.Types.ObjectId();
@@ -298,4 +313,158 @@ test("getCandidateProfile handles missing optional candidate profile data withou
   assert.equal(profile.candidate.name, "Sam Lee");
   assert.equal(profile.candidate.phone, null);
   assert.deepEqual(profile.candidate.skills, []);
+});
+
+test("getRecruiterApplicationStats scopes stats to the requested job or internship and computes pendingInterview", async () => {
+  const userId = oid();
+  const recruiterDocId = oid();
+  const job1 = oid();
+  const job2 = oid();
+  const int1 = oid();
+  let capturedMatch = null;
+
+  const selectLeanChain = (result) => ({
+    select: () => ({
+      lean: async () => result,
+    }),
+  });
+
+  await withStubs(
+    [
+      [Recruiter, "findOne", () => selectLeanChain({ _id: recruiterDocId })],
+      [Job, "find", () => selectLeanChain([{ _id: job1 }, { _id: job2 }])],
+      [Job, "findOne", (q) => selectLeanChain(String(q._id) === String(job1) ? { _id: job1, title: "Backend Dev" } : null)],
+      [Internship, "find", () => selectLeanChain([{ _id: int1 }])],
+      [Internship, "findOne", (q) => selectLeanChain(String(q._id) === String(int1) ? { _id: int1, title: "Design Intern" } : null)],
+      [
+        Application,
+        "aggregate",
+        async (pipeline) => {
+          capturedMatch = pipeline[0].$match;
+          return [
+            { _id: "APPLIED", count: 2 },
+            { _id: "INTERVIEW_SCHEDULED", count: 1 },
+            { _id: "SHORTLISTED", count: 3 },
+            { _id: "ACCEPTED", count: 1 },
+            { _id: "JOINED", count: 1 },
+            { _id: "REJECTED", count: 1 },
+          ];
+        },
+      ],
+    ],
+    async () => {
+      const jobStats = await applicationService.getRecruiterApplicationStats(userId, {
+        jobId: String(job1),
+      });
+
+      assert.equal(capturedMatch.$or.length, 1);
+      assert.deepEqual(capturedMatch.$or[0].jobId.$in.map(String), [String(job1)]);
+      assert.equal(jobStats.opportunityTitle, "Backend Dev");
+      assert.equal(jobStats.totalApplications, 9);
+      assert.equal(jobStats.pendingInterview, 3);
+      assert.equal(jobStats.shortlisted, 3);
+      assert.equal(jobStats.selected, 2);
+
+      // Works for an internship ID too
+      const intStats = await applicationService.getRecruiterApplicationStats(userId, {
+        jobId: String(int1),
+      });
+      assert.equal(capturedMatch.$or.length, 1);
+      assert.deepEqual(capturedMatch.$or[0].internshipId.$in.map(String), [String(int1)]);
+      assert.equal(intStats.opportunityTitle, "Design Intern");
+
+      // Unowned post returns zeros without querying aggregate
+      capturedMatch = null;
+      const unownedStats = await applicationService.getRecruiterApplicationStats(userId, {
+        jobId: String(oid()),
+      });
+      assert.equal(capturedMatch, null);
+      assert.equal(unownedStats.totalApplications, 0);
+      assert.equal(unownedStats.pendingInterview, 0);
+      assert.equal(unownedStats.shortlisted, 0);
+      assert.equal(unownedStats.selected, 0);
+    }
+  );
+});
+
+test("getRecruiterApplicationStatsController forwards query jobId to applicationService", async () => {
+  const expected = { totalApplications: 4, pendingInterview: 2, shortlisted: 1, selected: 1 };
+  let capturedArgs = null;
+  const req = { user: { id: "u-1" }, query: { jobId: "job-abc" } };
+  let responseStatus = null;
+  let responsePayload = null;
+  const res = {
+    status(code) {
+      responseStatus = code;
+      return this;
+    },
+    json(payload) {
+      responsePayload = payload;
+      return this;
+    },
+  };
+
+  await withStubs(
+    [
+      [
+        applicationService,
+        "getRecruiterApplicationStats",
+        async (recId, filters) => {
+          capturedArgs = { recId, filters };
+          return expected;
+        },
+      ],
+    ],
+    async () => {
+      await getRecruiterApplicationStatsController(req, res, () => {});
+    }
+  );
+
+  assert.equal(responseStatus, 200);
+  assert.deepEqual(capturedArgs, {
+    recId: "u-1",
+    filters: { jobId: "job-abc", internshipId: undefined, applicationType: undefined },
+  });
+  assert.deepEqual(responsePayload.data, expected);
+});
+
+test("getRecruiterApplications expands PENDING_INTERVIEW status filter and blocks invalid jobId", async () => {
+  const jobId = oid();
+  const seenQueries = [];
+  const appTracker = { populates: [] };
+  const candTracker = { populates: [] };
+
+  await withStubs(
+    [
+      [
+        Application,
+        "find",
+        (q) => {
+          seenQueries.push(q);
+          return createFindChain([], appTracker);
+        },
+      ],
+      [Application, "countDocuments", async () => 0],
+      [Candidate, "find", () => createFindChain([], candTracker)],
+    ],
+    async () => {
+      await applicationRepository.getRecruiterApplications({
+        jobIds: [jobId],
+        internshipIds: [],
+        jobId: String(jobId),
+        status: "PENDING_INTERVIEW",
+      });
+      await applicationRepository.getRecruiterApplications({
+        jobIds: [jobId],
+        internshipIds: [],
+        jobId: "not-a-valid-id",
+      });
+    }
+  );
+
+  const pendingQuery = JSON.stringify(seenQueries[0]);
+  assert.ok(pendingQuery.includes("APPLIED"));
+  assert.ok(pendingQuery.includes("UNDER_REVIEW"));
+  assert.ok(pendingQuery.includes("INTERVIEW_SCHEDULED"));
+  assert.ok(JSON.stringify(seenQueries[1]).includes('"_id":null'));
 });

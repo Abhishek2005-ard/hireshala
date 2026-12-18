@@ -1,6 +1,7 @@
  import crypto from "node:crypto";
 import mongoose from "mongoose";
 import Ticket from "../models/ticket.model.js";
+import { escapeSearchTerm } from "../../../utils/regex.util.js";
 
 /**
  * Generate next ticket number
@@ -18,9 +19,7 @@ const generateTicketNumber = () => {
 /**
  * Escape regex special characters
  */
-const escapeRegex = (value) => {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-};
+const escapeRegex = (value) => escapeSearchTerm(value);
 
 /**
  * Validate ticket number format

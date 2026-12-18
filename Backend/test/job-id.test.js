@@ -28,7 +28,7 @@ const { createJobController } = await import(
 const { updateJobService } = await import(
   "../src/modules/job/services/job.service.js"
 );
-const { findPublicJobs } = await import(
+const { findPublicJobs, findPublicJobById } = await import(
   "../src/modules/job/repositories/job.repository.js"
 );
 
@@ -169,9 +169,11 @@ test("create job response exposes the custom job ID and keeps the Mongo ID", asy
   }
 });
 
-test("public job listings select the custom job ID", async () => {
+test("public job listings expose postedAt from publishedAt or createdAt", async () => {
   const originalFind = Job.find;
   let selectedFields = "";
+  const publishedAt = new Date("2026-12-01T10:00:00.000Z");
+  const createdAt = new Date("2026-11-30T10:00:00.000Z");
   const query = {
     sort() { return this; },
     skip() { return this; },
@@ -181,17 +183,69 @@ test("public job listings select the custom job ID", async () => {
       return this;
     },
     populate() { return this; },
-    lean: async () => [],
+    lean: async () => [
+      { jobId: "HSPJ01", publishedAt, createdAt },
+      { jobId: "HSPJ02", publishedAt: null, createdAt },
+    ],
   };
 
   Job.find = () => query;
 
   try {
-    await findPublicJobs({ page: 1, limit: 10 });
+    const jobs = await findPublicJobs({ page: 1, limit: 10 });
 
     assert.match(selectedFields, /\bjobId\b/);
+    assert.match(selectedFields, /\bpublishedAt\b/);
+    assert.match(selectedFields, /\bcreatedAt\b/);
+    assert.deepEqual(jobs, [
+      { jobId: "HSPJ01", postedAt: publishedAt },
+      { jobId: "HSPJ02", postedAt: createdAt },
+    ]);
   } finally {
     Job.find = originalFind;
+  }
+});
+
+test("public job detail exposes postedAt and retains publishedAt", async () => {
+  const originalFindOne = Job.findOne;
+  let selectedFields = "";
+  const publishedAt = new Date("2026-12-01T10:00:00.000Z");
+  const createdAt = new Date("2026-11-30T10:00:00.000Z");
+  let detailPublishedAt = publishedAt;
+  const query = {
+    select(fields) {
+      selectedFields = fields;
+      return this;
+    },
+    populate() { return this; },
+    lean: async () => ({
+      jobId: "HSPJ01",
+      title: "Platform Engineer",
+      publishedAt: detailPublishedAt,
+      createdAt,
+    }),
+  };
+  Job.findOne = () => query;
+
+  try {
+    const job = await findPublicJobById("mongo-job-id");
+
+    assert.match(selectedFields, /\bpublishedAt\b/);
+    assert.match(selectedFields, /\bcreatedAt\b/);
+    assert.deepEqual(job, {
+      jobId: "HSPJ01",
+      title: "Platform Engineer",
+      publishedAt,
+      postedAt: publishedAt,
+    });
+
+    detailPublishedAt = null;
+    const legacyJob = await findPublicJobById("mongo-job-id");
+    assert.equal(legacyJob.publishedAt, null);
+    assert.equal(legacyJob.postedAt, createdAt);
+    assert.equal(legacyJob.createdAt, undefined);
+  } finally {
+    Job.findOne = originalFindOne;
   }
 });
 

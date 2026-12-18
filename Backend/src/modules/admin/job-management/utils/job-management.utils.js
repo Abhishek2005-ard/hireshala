@@ -1,14 +1,14 @@
 import { Parser } from "json2csv";
 import { buildExpiredStatusCondition } from "../../../../helpers/opportunityExpiry.helper.js";
-
-
-const escapeRegExp = (value) =>
- String(value).replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+import { buildSafeRegex } from "../../../../utils/regex.util.js";
 
 export const buildJobQuery = (query) => {
     const { status , workMode , jobType , search } = query;
     // Managed (premium) jobs have their own section; only company-posted jobs show here.
-    const queryObject = { postedByType: { $ne: "MANAGED_BY_HIRESHALA" } };
+    const queryObject = {
+      postedByType: { $ne: "MANAGED_BY_HIRESHALA" },
+      deletedByRole: { $ne: "RECRUITER" },
+    };
 
     if (status === "EXPIRED") {
         Object.assign(queryObject, buildExpiredStatusCondition("applicationEndDate"));
@@ -24,8 +24,8 @@ export const buildJobQuery = (query) => {
         queryObject.jobType = jobType;
     }
 
-    if (search) {
-        const pattern = new RegExp(escapeRegExp(String(search).trim()), "i");
+    const pattern = buildSafeRegex(search);
+    if (pattern) {
         const searchCondition = [
             { title: pattern },
             { description: pattern }

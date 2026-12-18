@@ -37,7 +37,6 @@ import {
   findInternshipById,
   saveInternship,
   deleteInternship,
-  countInternshipApplications,
   closeExpiredInternships,
 } from "../repositories/internship.repository.js";
 import env from "../../../config/env.config.js";
@@ -49,6 +48,12 @@ import {
   invalidatePublicListCache,
   withLock,
 } from "../utils/internship.cache.js";
+import {
+  emitOpportunityRemoved,
+  emitOpportunityStatusChanged,
+  notifyManagerOpportunityPosted,
+  shouldNotifyManagerOnOpportunitySubmit,
+} from "../../job/events/opportunity.events.js";
 
 // Statuses a recruiter may set. Everything else is an admin decision.
 const RECRUITER_SETTABLE_STATUSES = [
@@ -76,6 +81,7 @@ const buildPagination = (page, limit, total) => ({
 // field list so the two can never drift apart.
 export const RECRUITER_POSTING_SELECT = [
   "_id",
+  "manager",
   "isAdminManaged",
   "isManagedHiringHr",
   "managedHiringHrId",
@@ -200,6 +206,7 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
       plan: { $ne: "PREMIUM" },
       isPaid: { $ne: true },
       status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
     Internship.countDocuments({
       recruiterId: recruiter._id,
@@ -209,6 +216,7 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
       status: {
         $nin: [INTERNSHIP_STATUS.PENDING_PAYMENT, INTERNSHIP_STATUS.DRAFT],
       },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
   ]);
 
@@ -221,6 +229,43 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
       getDeletedThisMonthCount(recruiter, now),
   });
 }
+
+const ALLOWED_INTERNSHIP_CLIENT_FIELDS = [
+  "title",
+  "workMode",
+  "numberOfOpenings",
+  "internshipDuration",
+  "department",
+  "category",
+  "location",
+  "applicationDeadline",
+  "aboutRole",
+  "rolesAndResponsibilities",
+  "requirements",
+  "preferredQualification",
+  "eligibility",
+  "additionalInfo",
+  "skills",
+  "internshipType",
+  "stipend",
+  "perks",
+  "additionalPerks",
+  "contactEmail",
+  "applicationInstructions",
+  "status",
+  "postingPlan",
+  "plan",
+];
+
+const pickAllowedInternshipFields = (source = {}) =>
+  Object.fromEntries(
+    Object.entries(source).filter(
+      ([key, value]) => ALLOWED_INTERNSHIP_CLIENT_FIELDS.includes(key) && value !== undefined,
+    ),
+  );
+
+const isPremiumPlanValue = (val) =>
+  typeof val === "string" && val.toUpperCase() === "PREMIUM";
 
 async function resolveInternshipStatus(
   internshipData,
@@ -235,12 +280,9 @@ async function resolveInternshipStatus(
     : INTERNSHIP_STATUS.UNDER_REVIEW;
 
   if (isStarterPlan) {
-    if (!internshipData.isPaid) {
-      return internshipData.status === INTERNSHIP_STATUS.DRAFT
-        ? INTERNSHIP_STATUS.DRAFT
-        : INTERNSHIP_STATUS.PENDING_PAYMENT;
-    }
-    return publishedOrReview;
+    return internshipData.status === INTERNSHIP_STATUS.DRAFT
+      ? INTERNSHIP_STATUS.DRAFT
+      : INTERNSHIP_STATUS.PENDING_PAYMENT;
   }
 
   if (internshipData.status === INTERNSHIP_STATUS.DRAFT) {
@@ -287,18 +329,19 @@ export const createInternshipService = async (
     // queue — their internships go straight to PUBLISHED immediately.
     const isAdminManaged = isManagedHiringRecruiter(recruiter, user.email);
 
+    const safeInput = pickAllowedInternshipFields(internshipData);
+
     const isStarterPlan =
-      String(internshipData.postingPlan || "").toUpperCase() === "PREMIUM" ||
-      String(internshipData.plan || "").toUpperCase() === "PREMIUM";
-    const isPaid = Boolean(internshipData.isPaid);
+      String(safeInput.postingPlan || "").toUpperCase() === "PREMIUM" ||
+      String(safeInput.plan || "").toUpperCase() === "PREMIUM";
     const resolvedStatus = await resolveInternshipStatus(
-      internshipData,
+      safeInput,
       recruiter,
       isAdminManaged
     );
 
     const payload = {
-      ...internshipData,
+      ...safeInput,
       companyId: company._id,
       recruiterId: recruiter._id,
       status: resolvedStatus,
@@ -309,7 +352,8 @@ export const createInternshipService = async (
       badge: isAdminManaged ? "Managed by Hireshala" : "Posted Directly by Company",
       plan: isStarterPlan ? "PREMIUM" : "FREE",
       postingPlan: isStarterPlan ? "PREMIUM" : "FREE",
-      isPaid,
+      isPaid: false,
+      paymentId: null,
       views: 0,
       applicationCount: 0,
       isActive: resolvedStatus === INTERNSHIP_STATUS.PUBLISHED,
@@ -321,6 +365,15 @@ export const createInternshipService = async (
     const createdInternship = await createInternship(payload);
     if (resolvedStatus === INTERNSHIP_STATUS.PUBLISHED) {
       await invalidatePublicListCache();
+    }
+    if (shouldNotifyManagerOnOpportunitySubmit(null, createdInternship.status)) {
+      await notifyManagerOpportunityPosted({
+        recruiter,
+        recruiterId: recruiter._id,
+        opportunityType: "INTERNSHIP",
+        opportunityId: createdInternship._id,
+        title: createdInternship.title,
+      });
     }
     return createdInternship;
   } catch (error) {
@@ -390,10 +443,11 @@ export const getRecruiterInternshipByIdService = async (
 
 export const updateInternshipService = async (
   internshipId,
-  internshipData,
+  rawInternshipData,
   userId,
 ) => {
   try {
+    const internshipData = pickAllowedInternshipFields(rawInternshipData);
     const recruiter = await findRecruiterByUserId(userId);
 
     const internship = await findInternshipById(internshipId);
@@ -443,8 +497,8 @@ export const updateInternshipService = async (
       );
     }
 
-    const { status: newStatus, ...fields } = internshipData;
-    delete fields.internshipId;
+    const safeInput = pickAllowedInternshipFields(internshipData);
+    const { status: newStatus, ...fields } = safeInput;
 
     // A recruiter can only keep it as a draft or send it for review.
     // PUBLISHED, REJECTED, CLOSED and ON_HOLD are admin decisions.
@@ -452,6 +506,20 @@ export const updateInternshipService = async (
       throw new ApiError(
         403,
         "Only admin can set this status.",
+        CODES.STATUS_NOT_ALLOWED,
+      );
+    }
+
+    if (
+      newStatus === INTERNSHIP_STATUS.UNDER_REVIEW &&
+      !internship.isPaid &&
+      (internship.status === INTERNSHIP_STATUS.PENDING_PAYMENT ||
+        isPremiumPlanValue(fields.postingPlan ?? internship.postingPlan) ||
+        isPremiumPlanValue(fields.plan ?? internship.plan))
+    ) {
+      throw new ApiError(
+        403,
+        "Pending payment or unpaid premium internships cannot transition to under review without verified payment.",
         CODES.STATUS_NOT_ALLOWED,
       );
     }
@@ -494,6 +562,9 @@ export const updateInternshipService = async (
       internship.rejectionReason = "";
       internship.rejectedAt = null;
       internship.rejectedBy = null;
+      internship.recheckReason = "";
+      internship.recheckedAt = null;
+      internship.recheckedBy = null;
     } else if (newStatus !== undefined) {
       internship.status = newStatus;
       if (newStatus === INTERNSHIP_STATUS.PUBLISHED) {
@@ -501,13 +572,23 @@ export const updateInternshipService = async (
         if (!internship.publishedAt) {
           internship.publishedAt = new Date();
         }
+        internship.rejectionReason = "";
+        internship.rejectedAt = null;
+        internship.rejectedBy = null;
+        internship.recheckReason = "";
+        internship.recheckedAt = null;
+        internship.recheckedBy = null;
+      } else if (newStatus === INTERNSHIP_STATUS.UNDER_REVIEW) {
+        internship.rejectionReason = "";
+        internship.rejectedAt = null;
+        internship.rejectedBy = null;
+        internship.recheckReason = "";
+        internship.recheckedAt = null;
+        internship.recheckedBy = null;
       } else if (newStatus === INTERNSHIP_STATUS.CLOSED) {
         internship.isActive = false;
       }
     }
-
-    const isPremiumPlanValue = (val) =>
-      typeof val === "string" && val.toUpperCase() === "PREMIUM";
 
     const isPublishingFreeDraft =
       !isAdminManaged &&
@@ -567,6 +648,15 @@ export const updateInternshipService = async (
     ) {
       await invalidatePublicListCache();
     }
+    if (shouldNotifyManagerOnOpportunitySubmit(previousStatus, savedInternship.status)) {
+      await notifyManagerOpportunityPosted({
+        recruiter,
+        recruiterId: recruiter._id,
+        opportunityType: "INTERNSHIP",
+        opportunityId: savedInternship._id,
+        title: savedInternship.title,
+      });
+    }
     return savedInternship;
   } catch (error) {
     logUnexpected("Failed to update internship", error);
@@ -604,18 +694,47 @@ export const deleteInternshipService = async (internshipId, user) => {
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    const applications = await countInternshipApplications(internship._id);
-
-    if (applications > 0) {
-      throw new ApiError(
-        409,
-        "This internship already has applications and cannot be deleted.",
-        CODES.HAS_APPLICATIONS,
-      );
+    if (!isAdmin && internship.isDeleted && internship.deletedByRole === "RECRUITER") {
+      throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    const deleted = await deleteInternship(internshipId);
-    await recordDeletedOpportunity(internship.recruiterId);
+    const wasAlreadyDeleted =
+      internship.status === INTERNSHIP_STATUS.DELETED ||
+      internship.isDeleted === true;
+    const wasPublished = internship.status === INTERNSHIP_STATUS.PUBLISHED;
+
+    const deleted = await deleteInternship(internshipId, {
+      deletedBy: user?.id || null,
+      deletedByRole: isAdmin ? "ADMIN" : "RECRUITER",
+    });
+
+    if (!wasAlreadyDeleted) {
+      await recordDeletedOpportunity(internship.recruiterId);
+    }
+
+    if (wasPublished) {
+      try {
+        await invalidatePublicListCache();
+      } catch (cacheError) {
+        logger.warn("Failed to invalidate public internship cache after delete", {
+          internshipId,
+          message: cacheError.message,
+        });
+      }
+    }
+
+    const deletedId = String(deleted?._id || internship._id || internshipId);
+    emitOpportunityRemoved({
+      opportunityType: "INTERNSHIP",
+      id: deletedId,
+      status: INTERNSHIP_STATUS.DELETED,
+    });
+    emitOpportunityStatusChanged({
+      opportunityType: "INTERNSHIP",
+      id: deletedId,
+      status: INTERNSHIP_STATUS.DELETED,
+    });
+
     return deleted;
   } catch (error) {
     logUnexpected("Failed to delete internship", error);

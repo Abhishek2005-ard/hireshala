@@ -10,6 +10,7 @@ import {
   formatPaymentReceiptText,
 } from "../utils/payment-management.utils.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { sanitizeCsvCell } from "../../reports/exporters/csv.exporter.js";
 
 const CSV_HEADERS = [
   "S.No",
@@ -29,8 +30,9 @@ const CSV_HEADERS = [
 
 const escapeCsvValue = (val) => {
   if (val === null || val === undefined) return "";
-  const str = String(val);
-  if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
+  const raw = String(val);
+  const str = sanitizeCsvCell(raw);
+  if (str !== raw || str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
     return `"${str.replaceAll('"', '""')}"`;
   }
   return str;

@@ -302,9 +302,9 @@ test("deleteInternshipService deletes an owned internship draft by its MongoDB _
   mock.method(InternshipReport, "deleteMany", async () => ({ deletedCount: 0 }));
   mock.method(InternshipEvent, "deleteMany", async () => ({ deletedCount: 0 }));
   let deletedId = null;
-  mock.method(Internship, "findByIdAndDelete", async (id) => {
+  mock.method(Internship, "findByIdAndUpdate", async (id, update) => {
     deletedId = id;
-    return { _id: id, status: INTERNSHIP_STATUS.DRAFT };
+    return { _id: id, ...update.$set };
   });
 
   const deleted = await deleteInternshipService(internshipId, {
@@ -314,6 +314,9 @@ test("deleteInternshipService deletes an owned internship draft by its MongoDB _
 
   assert.equal(deletedId, internshipId);
   assert.equal(deleted._id, internshipId);
+  assert.equal(deleted.status, INTERNSHIP_STATUS.DELETED);
+  assert.equal(deleted.isDeleted, true);
+  assert.equal(deleted.deletedByRole, "RECRUITER");
 });
 
 test("recruiterPaymentService.createPaymentOrder supports ObjectId and custom jobId (HSPJ70) without CastError", async () => {

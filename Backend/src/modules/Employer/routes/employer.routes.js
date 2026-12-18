@@ -17,6 +17,8 @@ import {
   validateEmployerQuery,
 } from "../validations/employer.validation.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { adminMiddleware } from "../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../middlewares/sub-admin-access.middleware.js";
 
 const router = express.Router();
 
@@ -154,7 +156,7 @@ router.get("/stats", getEmployerStatsController);
  *       200:
  *         description: CSV file generated successfully
  */
-router.get("/export", validateEmployerQuery, exportEmployersCsvController);
+router.get("/export", adminMiddleware, requireExportCsvPermission, validateEmployerQuery, exportEmployersCsvController);
 
 /**
  * @swagger

@@ -11,7 +11,11 @@ import { signupAdminController } from "./controllers/signup.controller.js";
 import { adminSignupSchema } from "./validations/signup.validation.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import { ROLES } from "../../constants/roles.constant.js";
-import { requireAdminModulePermission, adminMiddleware } from "../../middlewares/admin.middleware.js";
+import {
+  requireAdminModulePermission,
+  requireAnyAdminModulePermission,
+  adminMiddleware,
+} from "../../middlewares/admin.middleware.js";
 import CareerGuidanceManagementRouter from "./career-guidance-management/routes/career-guidance-management.routes.js";
 import JobManagementRouter from "./job-management/routes/job-management.routes.js";
 import ContentManagementRouter from "./content-management/routes/content-management.routes.js";
@@ -31,7 +35,7 @@ import supportManagementRouter from "./support-management/index.js";
 import interviewManagementRouter from "./interview-management/index.js";
 import industryPartnerRouter from "./industry-partner-management/index.js";
 import subscriptionManagementRouter from "./subscription-management/index.js";
-import managerRoutes from "./hrmanager-management/routes/manager.routes.js";
+import managerRoutes, { allowAdminOrManager } from "./hrmanager-management/routes/manager.routes.js";
 import premiumOpportunitiesRoutes from "./premium-opportunities/premium-opportunities.routes.js";
 import vacanciesRoutes from "./vacancies/routes/vacancies.routes.js";
 import selectedStudentsRoutes from "./selected-students/selected-students.routes.js";
@@ -79,7 +83,7 @@ router.use("/dashboard",
 
 router.use("/jobs",
   authMiddleware,
-  requireAdminModulePermission("job-posted-list"),
+  requireAnyAdminModulePermission(["job-posted-list", "under-review"]),
   JobManagementRouter
 );
 
@@ -98,7 +102,11 @@ router.use("/recruiters",
 router.use(
   "/recruiter-management",
   authMiddleware,
-  requireAdminModulePermission("recruiter-account-management"),
+  requireAnyAdminModulePermission([
+    "recruiter-account-management",
+    "managed-hiring-enquiry",
+    "recruiter-plan-management",
+  ]),
   recruiterManagementRoutes
 );
 
@@ -128,13 +136,13 @@ router.use("/content-management",
 
 router.use("/internship-profiles",
   authMiddleware,
-  requireAdminModulePermission("content-management"),
+  requireAdminModulePermission("internship-profiles"),
   InternshipProfilesRouter
 );
 
 router.use("/launchpad-profiles",
   authMiddleware,
-  requireAdminModulePermission("content-management"),
+  requireAdminModulePermission("launchpad-profiles"),
   LaunchpadProfilesRouter
 );
 
@@ -146,7 +154,12 @@ router.use("/content",
 
 router.use("/premium-management",
   authMiddleware,
-  requireAdminModulePermission("premium-internship-program"),
+  requireAnyAdminModulePermission([
+    "premium-internship-program",
+    "corporate-launchpad-enquiry",
+    "student-contact-us-enquiry",
+    "tpo-college-list",
+  ]),
   premiumManagementRoutes
 );
 
@@ -205,12 +218,14 @@ router.use(["/subscriptions", "/subscription-management"],
 );
 
 router.use(["/managers", "/manager-management", "/hrmanager-management"],
+  authMiddleware,
+  allowAdminOrManager,
   managerRoutes
 );
 
 router.use("/premium-opportunities",
   authMiddleware,
-  requireAdminModulePermission("job-posted-list"),
+  requireAdminModulePermission("premium-opportunities"),
   premiumOpportunitiesRoutes
 );
 
@@ -222,7 +237,7 @@ router.use("/vacancies",
 
 router.use("/selected-students",
   authMiddleware,
-  requireAdminModulePermission("job-posted-list"),
+  requireAdminModulePermission("selected-students"),
   selectedStudentsRoutes
 );
 

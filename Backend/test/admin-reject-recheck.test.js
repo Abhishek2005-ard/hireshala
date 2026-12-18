@@ -891,7 +891,7 @@ test("RECHECK is a first-class status across enums, queries, transitions, expiry
   let jobUpdate = null;
   let internUpdate = null;
   let jobStatus = JOB_STATUS.PUBLISHED;
-  let internStatus = INTERNSHIP_STATUS.REJECTED;
+  let internStatus = INTERNSHIP_STATUS.PUBLISHED;
 
   await withStubs(
     [
@@ -953,7 +953,23 @@ test("RECHECK is a first-class status across enums, queries, transitions, expiry
       ],
     ],
     async () => {
-      // Admin transitions to RECHECK for Job (from PUBLISHED) & Internship (from REJECTED)
+      // PUBLISHED -> UNDER_REVIEW and PUBLISHED -> RECHECK are disallowed
+      for (const disallowed of [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK]) {
+        await assert.rejects(
+          () => updateJobStatusService(String(jobId), disallowed),
+          (err) => err.statusCode === 400 && /Invalid status transition/i.test(err.message),
+        );
+      }
+      for (const disallowed of [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK]) {
+        await assert.rejects(
+          () => updateAdminInternshipStatusService(String(internshipId), disallowed),
+          (err) => err.statusCode === 400 && /Invalid status transition/i.test(err.message),
+        );
+      }
+
+      // Admin transitions to RECHECK for Job (from ON_HOLD) & Internship (from REJECTED)
+      jobStatus = JOB_STATUS.ON_HOLD;
+      internStatus = INTERNSHIP_STATUS.REJECTED;
       const recheckJob = await updateJobStatusService(String(jobId), JOB_STATUS.RECHECK);
       assert.equal(recheckJob.status, JOB_STATUS.RECHECK);
       assert.equal(jobUpdate.isActive, false);
@@ -1036,4 +1052,342 @@ test("RECHECK is a first-class status across enums, queries, transitions, expiry
       assert.equal(resubmittedIntern.status, INTERNSHIP_STATUS.UNDER_REVIEW);
     },
   );
+});
+
+test("RECHECK saves recheckReason/recheckedAt/recheckedBy, sends OPPORTUNITY_RECHECK notification, clears on resubmit, and projects in recruiter queries", async () => {
+  const { NOTIFICATION_TYPES } = await import(
+    "../src/modules/notification/models/notification.model.js"
+  );
+  const { findRecruiterPostedJobs } = await import(
+    "../src/modules/job/repositories/job.repository.js"
+  );
+  const { getRecruiterInternships } = await import(
+    "../src/modules/internship/repositories/internship.repository.js"
+  );
+
+  assert.equal(NOTIFICATION_TYPES.OPPORTUNITY_RECHECK, "OPPORTUNITY_RECHECK");
+
+  const jobId = new mongoose.Types.ObjectId();
+  const internshipId = new mongoose.Types.ObjectId();
+  const recruiterId = new mongoose.Types.ObjectId();
+  const recruiterUserId = new mongoose.Types.ObjectId();
+  const adminUserId = new mongoose.Types.ObjectId();
+
+  let jobUpdate = null;
+  let internUpdate = null;
+  const createdNotifications = [];
+
+  await withStubs(
+    [
+      [
+        Job,
+        "findById",
+        async () => ({
+          _id: jobId,
+          title: "Backend Engineer",
+          status: JOB_STATUS.UNDER_REVIEW,
+          recruiterId,
+        }),
+      ],
+      [
+        Job,
+        "findByIdAndUpdate",
+        (_id, update) => {
+          jobUpdate = update;
+          return makeQueryChain({
+            _id: jobId,
+            ...update,
+            toObject() {
+              return { _id: jobId, ...update };
+            },
+          });
+        },
+      ],
+      [
+        Internship,
+        "findOne",
+        () =>
+          makeQueryChain({
+            _id: internshipId,
+            title: "ML Intern",
+            status: INTERNSHIP_STATUS.UNDER_REVIEW,
+            recruiterId: { _id: recruiterId },
+          }),
+      ],
+      [
+        Internship,
+        "findOneAndUpdate",
+        (_f, update) => {
+          internUpdate = update.$set;
+          return makeQueryChain({ _id: internshipId, ...update.$set });
+        },
+      ],
+      [
+        Recruiter,
+        "findById",
+        () => ({
+          select: () => ({
+            lean: async () => ({ _id: recruiterId, userId: recruiterUserId }),
+          }),
+        }),
+      ],
+      [
+        Notification,
+        "create",
+        async (payload) => {
+          createdNotifications.push(payload);
+          return { _id: new mongoose.Types.ObjectId(), ...payload };
+        },
+      ],
+    ],
+    async () => {
+      const recheckedJob = await updateJobStatusService(
+        String(jobId),
+        JOB_STATUS.RECHECK,
+        { reason: "Clarify CTC breakup and work location", adminUserId: String(adminUserId) },
+      );
+      assert.equal(recheckedJob.status, JOB_STATUS.RECHECK);
+      assert.equal(jobUpdate.recheckReason, "Clarify CTC breakup and work location");
+      assert.ok(jobUpdate.recheckedAt instanceof Date);
+      assert.equal(jobUpdate.recheckedBy, String(adminUserId));
+      assert.equal(jobUpdate.isActive, false);
+
+      const recheckedIntern = await updateAdminInternshipStatusService(
+        String(internshipId),
+        INTERNSHIP_STATUS.RECHECK,
+        { reason: "Add stipend range clearly", adminUserId: String(adminUserId) },
+      );
+      assert.equal(recheckedIntern.status, INTERNSHIP_STATUS.RECHECK);
+      assert.equal(internUpdate.recheckReason, "Add stipend range clearly");
+      assert.ok(internUpdate.recheckedAt instanceof Date);
+      assert.equal(internUpdate.recheckedBy, String(adminUserId));
+
+      assert.equal(createdNotifications.length, 2);
+      assert.equal(createdNotifications[0].type, "OPPORTUNITY_RECHECK");
+      assert.equal(createdNotifications[0].title, "Job post needs improvement");
+      assert.match(createdNotifications[0].message, /Clarify CTC breakup and work location/);
+      assert.equal(createdNotifications[0].metadata.reason, "Clarify CTC breakup and work location");
+      assert.equal(createdNotifications[1].type, "OPPORTUNITY_RECHECK");
+      assert.equal(createdNotifications[1].title, "Internship post needs improvement");
+      assert.match(createdNotifications[1].message, /Add stipend range clearly/);
+      assert.equal(createdNotifications[1].metadata.reason, "Add stipend range clearly");
+    },
+  );
+
+  // Recruiter listing projections select recheckReason and recheckedAt
+  let jobSelect = "";
+  let internSelect = "";
+  const makeSelectSpy = (onSelect) => {
+    const chain = {
+      sort: () => chain,
+      skip: () => chain,
+      limit: () => chain,
+      populate: () => chain,
+      select: (s) => {
+        onSelect(s);
+        return chain;
+      },
+      lean: async () => [],
+    };
+    return chain;
+  };
+
+  await withStubs(
+    [
+      [Job, "find", () => makeSelectSpy((s) => (jobSelect = s))],
+      [Internship, "find", () => makeSelectSpy((s) => (internSelect = s))],
+    ],
+    async () => {
+      await findRecruiterPostedJobs(recruiterId, {});
+      await getRecruiterInternships(recruiterId, {});
+      assert.match(jobSelect, /\brecheckReason\b/);
+      assert.match(jobSelect, /\brecheckedAt\b/);
+      assert.match(internSelect, /\brecheckReason\b/);
+      assert.match(internSelect, /\brecheckedAt\b/);
+    },
+  );
+});
+
+test("SSE stream broadcasts opportunity-status-changed for PUBLISHED, REJECTED, and DELETED while keeping opportunity-removed", async () => {
+  const {
+    deleteAdminJobService,
+  } = await import(
+    "../src/modules/admin/job-management/services/job-management.service.js"
+  );
+  const {
+    deleteAdminInternshipService,
+  } = await import(
+    "../src/modules/admin/internship-list/services/internship-list.service.js"
+  );
+  const User = (await import("../src/modules/auth/models/user.model.js")).default;
+
+  const jobId = new mongoose.Types.ObjectId();
+  const internshipId = new mongoose.Types.ObjectId();
+  const recruiterId = new mongoose.Types.ObjectId();
+  const recruiterUserId = new mongoose.Types.ObjectId();
+
+  const chunks = [];
+  let closeHandler = null;
+  subscribeOpportunityEventsController(
+    { on: (evt, cb) => { if (evt === "close") closeHandler = cb; } },
+    {
+      setHeader() {},
+      flushHeaders() {},
+      flush() {},
+      write(chunk) {
+        chunks.push(chunk);
+      },
+    },
+  );
+
+  let jobStatus = JOB_STATUS.UNDER_REVIEW;
+  let internStatus = INTERNSHIP_STATUS.UNDER_REVIEW;
+
+  try {
+    await withStubs(
+      [
+        [
+          Job,
+          "findById",
+          async () => ({
+            _id: jobId,
+            title: "SSE Engineer",
+            status: jobStatus,
+            recruiterId,
+          }),
+        ],
+        [
+          Job,
+          "findByIdAndUpdate",
+          (_id, update) =>
+            makeQueryChain({
+              _id: jobId,
+              ...update,
+              toObject() {
+                return { _id: jobId, ...update };
+              },
+            }),
+        ],
+        [
+          Internship,
+          "findOne",
+          () =>
+            makeQueryChain({
+              _id: internshipId,
+              title: "SSE Intern",
+              status: internStatus,
+              recruiterId: { _id: recruiterId },
+            }),
+        ],
+        [
+          Internship,
+          "findOneAndUpdate",
+          (_f, update) => makeQueryChain({ _id: internshipId, ...update.$set }),
+        ],
+        [
+          Recruiter,
+          "findById",
+          () => ({
+            accountStatus: "approved",
+            select: () => ({
+              lean: async () => ({ _id: recruiterId, userId: recruiterUserId }),
+            }),
+          }),
+        ],
+        [
+          Notification,
+          "create",
+          async (payload) => ({ _id: new mongoose.Types.ObjectId(), ...payload }),
+        ],
+        [User, "aggregate", async () => []],
+      ],
+      async () => {
+        // 1. Approve Job -> opportunity-status-changed (PUBLISHED), no opportunity-removed
+        await updateJobStatusService(String(jobId), JOB_STATUS.PUBLISHED);
+        const parseEvents = () =>
+          chunks
+            .filter((c) => c.startsWith("event:"))
+            .map((c) => {
+              const lines = c.trim().split("\n");
+              return {
+                event: lines[0].replace("event: ", "").trim(),
+                data: JSON.parse(lines[1].replace("data: ", "")),
+              };
+            });
+
+        let emitted = parseEvents();
+        assert.ok(
+          emitted.some(
+            (e) =>
+              e.event === "opportunity-status-changed" &&
+              e.data.id === String(jobId) &&
+              e.data.opportunityType === "JOB" &&
+              e.data.status === "PUBLISHED",
+          ),
+        );
+        assert.equal(
+          emitted.some((e) => e.event === "opportunity-removed" && e.data.id === String(jobId)),
+          false,
+        );
+
+        // 2. Reject UNDER_REVIEW Internship -> BOTH opportunity-removed and opportunity-status-changed (REJECTED)
+        await updateAdminInternshipStatusService(
+          String(internshipId),
+          INTERNSHIP_STATUS.REJECTED,
+          { reason: "Needs valid stipend details" },
+        );
+        emitted = parseEvents();
+        assert.ok(
+          emitted.some(
+            (e) =>
+              e.event === "opportunity-status-changed" &&
+              e.data.id === String(internshipId) &&
+              e.data.opportunityType === "INTERNSHIP" &&
+              e.data.status === "REJECTED",
+          ),
+        );
+        assert.ok(
+          emitted.some(
+            (e) =>
+              e.event === "opportunity-removed" &&
+              e.data.id === String(internshipId) &&
+              e.data.status === "REJECTED",
+          ),
+        );
+
+        // 3. Delete Job & Delete Internship -> BOTH emit opportunity-status-changed & opportunity-removed (DELETED)
+        jobStatus = JOB_STATUS.PUBLISHED;
+        internStatus = INTERNSHIP_STATUS.REJECTED;
+        await deleteAdminJobService(String(jobId), "Duplicate posting removed");
+        await deleteAdminInternshipService(String(internshipId), "Policy violation removed");
+
+        emitted = parseEvents();
+        for (const [id, type] of [
+          [String(jobId), "JOB"],
+          [String(internshipId), "INTERNSHIP"],
+        ]) {
+          assert.ok(
+            emitted.some(
+              (e) =>
+                e.event === "opportunity-status-changed" &&
+                e.data.id === id &&
+                e.data.opportunityType === type &&
+                e.data.status === "DELETED",
+            ),
+          );
+          assert.ok(
+            emitted.some(
+              (e) =>
+                e.event === "opportunity-removed" &&
+                e.data.id === id &&
+                e.data.opportunityType === type &&
+                e.data.status === "DELETED",
+            ),
+          );
+        }
+      },
+    );
+  } finally {
+    closeHandler?.();
+  }
 });

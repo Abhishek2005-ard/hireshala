@@ -7,6 +7,7 @@ import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import Target from "../models/target.model.js";
+import ApiError from "../../../../utils/apiError.util.js";
 
 export const generateManagerID = async (session = null) => {
   const counter = await Counter.findOneAndUpdate(
@@ -1267,6 +1268,58 @@ export const getHrJobPosts = async (recruiterIdOrHrId, { managerUserId = null } 
   ];
 };
 
+const resolveOpportunityModel = (opportunityType) => {
+  const normalized = String(opportunityType || "").trim().toLowerCase();
+  if (normalized === "job") {
+    return { model: Job, normalizedType: "JOB" };
+  }
+  if (normalized === "internship") {
+    return { model: Internship, normalizedType: "INTERNSHIP" };
+  }
+  return null;
+};
+
+/**
+ * Fetch a single Job or Internship by ID for a Manager (or Admin), enforcing Manager-HR ownership.
+ */
+export const getManagedOpportunityById = async (
+  opportunityType,
+  opportunityId,
+  { managerUserId = null } = {}
+) => {
+  const target = resolveOpportunityModel(opportunityType);
+  if (!target) {
+    throw new ApiError(400, "Invalid opportunity type.", "INVALID_OPPORTUNITY_TYPE");
+  }
+
+  if (!mongoose.isValidObjectId(opportunityId)) {
+    throw new ApiError(400, "Invalid opportunity ID.", "INVALID_OPPORTUNITY_ID");
+  }
+
+  const opportunity = await target.model
+    .findOne({ _id: opportunityId, status: { $ne: "DELETED" } })
+    .populate("companyId", "organizationName companyName logo location website companyDescription")
+    .populate("recruiterId", "manager firstName lastName managedHiringHrId companyName")
+    .lean();
+
+  if (!opportunity) {
+    throw new ApiError(404, "Opportunity not found.", "OPPORTUNITY_NOT_FOUND");
+  }
+
+  if (managerUserId) {
+    const manager = await findManagerByIdOrManagerID(managerUserId);
+    const assignedManagerId = opportunity.recruiterId?.manager;
+    if (!manager || !assignedManagerId || String(assignedManagerId) !== String(manager._id)) {
+      throw new ApiError(403, "You are not authorized to view this opportunity.", "FORBIDDEN");
+    }
+  }
+
+  return {
+    ...opportunity,
+    opportunityType: target.normalizedType,
+  };
+};
+
 export default {
   generateManagerID,
   createManager,
@@ -1285,4 +1338,5 @@ export default {
   setHrTarget,
   getTargetHistory,
   getHrJobPosts,
+  getManagedOpportunityById,
 };

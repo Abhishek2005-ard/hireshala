@@ -6,6 +6,7 @@ import {
 } from "../repositories/recruiter.repository.js";
 
 import ApiError from "../../../utils/apiError.util.js";
+import { escapeRegExp } from "../../../utils/regex.util.js";
 import { buildPrefixedId } from "../../auth/utils/student-id.util.js";
 import Company, {
   COMPANY_VERIFICATION_STATUS,
@@ -14,6 +15,10 @@ import {
   calculateRecruiterCompletion,
   getPostingEligibility,
 } from "../helper/profileCompletion.helper.js";
+import {
+  resolveGovernmentIdUpdate,
+  sanitizeRecruiterGovernmentId,
+} from "../helper/governmentId.helper.js";
 
 
 /**
@@ -34,7 +39,7 @@ export const getRecruiterProfile = async (userId) => {
     : null;
   const eligibility = getPostingEligibility(recruiter, company);
 
-  const recruiterObj = recruiter?.toObject ? recruiter.toObject() : { ...recruiter };
+  const recruiterObj = sanitizeRecruiterGovernmentId(recruiter);
   delete recruiterObj.recruiterUniqueId;
   return {
     ...recruiterObj,
@@ -72,10 +77,17 @@ export const updateRecruiterProfile = async (
     contactNumber: profileData.contactNumber || profileData.contactNo,
     whatsappNumber: profileData.whatsappNumber || profileData.whatsappNo,
     linkedinUrl: profileData.linkedinUrl || profileData.linkedInUrl,
-    governmentIdType: profileData.governmentIdType || profileData.idProofType,
-    idProofType: profileData.idProofType || profileData.governmentIdType,
     profileCompleted: true,
   };
+
+  Object.assign(
+    normalizedData,
+    resolveGovernmentIdUpdate({
+      incomingIdType: profileData.governmentIdType ?? profileData.idProofType,
+      incomingIdNumber: profileData.idNumber,
+      existingRecruiter: recruiter,
+    }),
+  );
 
   if (profileData.companyId !== undefined && profileData.companyId !== null && profileData.companyId !== "") {
     if (!mongoose.Types.ObjectId.isValid(profileData.companyId)) {
@@ -117,7 +129,7 @@ export const updateRecruiterProfile = async (
       const unlistedName = profileData.companyName.trim();
       const { normalizeCompanyName } = await import("../../company/services/company.service.js");
       const norm = normalizeCompanyName(unlistedName);
-      const escaped = (norm || unlistedName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const escaped = escapeRegExp(String(norm || unlistedName).slice(0, 200));
       const nameRegex = new RegExp(`^${escaped}$`, "i");
 
       let existingComp = await Company.findOne({
@@ -169,5 +181,7 @@ normalizedData.profileCompleted =
   }
 
 
-  return updatedRecruiter;
+  const sanitizedUpdated = sanitizeRecruiterGovernmentId(updatedRecruiter);
+  delete sanitizedUpdated.recruiterUniqueId;
+  return sanitizedUpdated;
 };

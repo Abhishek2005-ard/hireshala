@@ -13,9 +13,11 @@ const sendMail = async (message) => {
 };
 const sendWelcomeEmail = async () => {};
 
+const sendOtpEmail = async () => {};
+
 mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
-  namedExports: { sendMail, sendWelcomeEmail },
-  defaultExport: { sendMail, sendWelcomeEmail },
+  namedExports: { sendMail, sendWelcomeEmail, sendOtpEmail },
+  defaultExport: { sendMail, sendWelcomeEmail, sendOtpEmail },
 });
 
 mock.module(new URL("../src/config/logger.config.js", import.meta.url).href, {
@@ -472,6 +474,67 @@ test("CAND-11: candidate application queries stay scoped to the authenticated ca
     assert.equal(result.pagination.limit, 25);
   } finally {
     Application.find = originals.applicationFind;
+    Application.countDocuments = originals.applicationCount;
+    Candidate.findOne = originals.candidateFindOne;
+  }
+});
+
+test("student applications populate jobId.status and internshipId.status in list and detail queries", async () => {
+  const originals = {
+    applicationFind: Application.find,
+    applicationFindOne: Application.findOne,
+    applicationCount: Application.countDocuments,
+    candidateFindOne: Candidate.findOne,
+  };
+
+  const listPopulates = [];
+  const detailPopulates = [];
+
+  Application.find = () => {
+    const chain = {
+      sort: () => chain,
+      skip: () => chain,
+      limit: () => chain,
+      populate(arg) {
+        listPopulates.push(arg);
+        return chain;
+      },
+      lean: async () => [],
+    };
+    return chain;
+  };
+  Application.findOne = () => {
+    const chain = {
+      populate(arg) {
+        detailPopulates.push(arg);
+        return chain;
+      },
+      lean: async () => null,
+    };
+    return chain;
+  };
+  Application.countDocuments = async () => 0;
+  Candidate.findOne = () => ({
+    select() { return this; },
+    lean: async () => null,
+  });
+
+  try {
+    await applicationRepository.default.getCandidateApplications("candidate-id", undefined, 1, 10);
+    await applicationRepository.default.getApplicationById("app-id");
+
+    const listJobPop = listPopulates.find((p) => typeof p === "object" && p.path === "jobId");
+    const listInternPop = listPopulates.find((p) => typeof p === "object" && p.path === "internshipId");
+    assert.match(listJobPop.select, /\bstatus\b/);
+    assert.match(listInternPop.select, /\bstatus\b/);
+
+    const detailJobPop = detailPopulates.find((p) => typeof p === "object" && p.path === "jobId");
+    const detailInternPop = detailPopulates.find((p) => typeof p === "object" && p.path === "internshipId");
+    assert.match(detailJobPop.select, /\bstatus\b/);
+    assert.match(detailInternPop.select, /\bstatus\b/);
+  } finally {
+    Application.find = originals.applicationFind;
+    Application.findOne = originals.applicationFindOne;
     Application.countDocuments = originals.applicationCount;
     Candidate.findOne = originals.candidateFindOne;
   }

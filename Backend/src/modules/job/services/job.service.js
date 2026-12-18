@@ -34,12 +34,20 @@ import { findCompanyByRecruiterId } from "../../company/repositories/company.rep
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import { assertCanPostOpportunity } from "../../recruiter/helper/profileCompletion.helper.js";
 import {
+  notifyManagerOpportunityPosted,
+  shouldNotifyManagerOnOpportunitySubmit,
+} from "../events/opportunity.events.js";
+import {
   recordDeletedOpportunity,
   getDeletedThisMonthCount,
 } from "../../recruiter/services/deletedOpportunities.service.js";
 
 import logger from "../../../config/logger.config.js";
 import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import {
+  emitOpportunityRemoved,
+  emitOpportunityStatusChanged,
+} from "../events/opportunity.events.js";
 
 // ================ getPublicJobs ========== //
 
@@ -122,6 +130,7 @@ async function enforceFreeMonthlyJobQuota(recruiter) {
       plan: { $ne: "PREMIUM" },
       isPaid: { $ne: true },
       status: { $nin: [JOB_STATUS.PENDING_PAYMENT, JOB_STATUS.DRAFT] },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
     Internship.countDocuments({
       recruiterId: recruiter._id,
@@ -129,6 +138,7 @@ async function enforceFreeMonthlyJobQuota(recruiter) {
       plan: { $ne: "PREMIUM" },
       isPaid: { $ne: true },
       status: { $nin: ["PENDING_PAYMENT", "DRAFT"] },
+      deletedByRole: { $ne: "RECRUITER" },
     }),
   ]);
 
@@ -158,36 +168,69 @@ function assignRecruiterJobOwnership(jobData, company, recruiter, isAdminManaged
   jobData.badge = "Posted Directly by Company";
 }
 
+const ALLOWED_JOB_CLIENT_FIELDS = [
+  "title",
+  "employmentType",
+  "numberOfOpenings",
+  "experience",
+  "category",
+  "department",
+  "workMode",
+  "location",
+  "package",
+  "aboutTheRole",
+  "preferredQualifications",
+  "roleResponsibilities",
+  "eligibility",
+  "requirements",
+  "skills",
+  "status",
+  "employeeBenefits",
+  "additionalEmployeeBenefits",
+  "hiringHighlights",
+  "applicationEndDate",
+  "additionalInfo",
+  "additionalCompensation",
+  "contactEmail",
+  "applicationInstructions",
+  "postingPlan",
+  "plan",
+];
+
+const pickAllowedJobFields = (source = {}) =>
+  Object.fromEntries(
+    Object.entries(source).filter(
+      ([key, value]) => ALLOWED_JOB_CLIENT_FIELDS.includes(key) && value !== undefined,
+    ),
+  );
+
 async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
   const isStarterPlan =
     String(jobData.postingPlan || "").toUpperCase() === "PREMIUM" ||
     String(jobData.plan || "").toUpperCase() === "PREMIUM";
 
-  const publishedOrReview = isAdminManaged
-    ? JOB_STATUS.PUBLISHED
-    : JOB_STATUS.UNDER_REVIEW;
-  const publishedDate = isAdminManaged ? new Date() : null;
+  // Server owns payment state; a new listing always begins unpaid until payment verification succeeds.
+  jobData.isPaid = false;
+  jobData.paymentId = null;
 
   if (isStarterPlan) {
     jobData.postingPlan = "PREMIUM";
     jobData.plan = "PREMIUM";
-    if (!jobData.isPaid) {
-      jobData.isPaid = false;
-      jobData.status =
-        jobData.status === JOB_STATUS.DRAFT
-          ? JOB_STATUS.DRAFT
-          : JOB_STATUS.PENDING_PAYMENT;
-      jobData.publishedAt = null;
-      return;
-    }
-    jobData.status = publishedOrReview;
-    jobData.publishedAt = publishedDate;
+    jobData.status =
+      jobData.status === JOB_STATUS.DRAFT
+        ? JOB_STATUS.DRAFT
+        : JOB_STATUS.PENDING_PAYMENT;
+    jobData.publishedAt = null;
     return;
   }
 
   jobData.postingPlan = "FREE";
   jobData.plan = "FREE";
-  jobData.isPaid = false;
+
+  const publishedOrReview = isAdminManaged
+    ? JOB_STATUS.PUBLISHED
+    : JOB_STATUS.UNDER_REVIEW;
+  const publishedDate = isAdminManaged ? new Date() : null;
 
   if (jobData.status === JOB_STATUS.DRAFT) {
     jobData.publishedAt = null;
@@ -203,24 +246,30 @@ async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
 }
 
 export const createJobService = async (jobData, user) => {
+  const safeJobData = pickAllowedJobFields(jobData);
+  safeJobData.isPaid = false;
+  safeJobData.paymentId = null;
+
   const company = await findCompanyByRecruiterId(user.id);
 
   if (!company) {
     throw new ApiError(400, "Please register your company first");
   }
 
+  let recruiter = null;
+
   if (user.role === ROLES.ADMIN) {
-    jobData.companyId = company._id;
-    jobData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
-    jobData.isManaged = true;
-    jobData.badge = "Managed by Hireshala";
-    jobData.status = JOB_STATUS.PUBLISHED;
-    jobData.publishedAt = new Date();
+    safeJobData.companyId = company._id;
+    safeJobData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
+    safeJobData.isManaged = true;
+    safeJobData.badge = "Managed by Hireshala";
+    safeJobData.status = JOB_STATUS.PUBLISHED;
+    safeJobData.publishedAt = new Date();
   } else {
-    const recruiter = await Recruiter.findOne({
+    recruiter = await Recruiter.findOne({
       userId: user.id,
     }).select(
-      "_id isAdminManaged isManagedHiringHr managedHiringHrId jobPostingLimit portalExpiry accountStatus personalEmail companyEmail firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo designation workLocation location planConfig deletedOpportunities"
+      "_id manager isAdminManaged isManagedHiringHr managedHiringHrId jobPostingLimit portalExpiry accountStatus personalEmail companyEmail firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo designation workLocation location planConfig deletedOpportunities"
     );
 
     if (!recruiter) {
@@ -231,13 +280,24 @@ export const createJobService = async (jobData, user) => {
     await enforceManagedHiringHrAccess(recruiter, user.email);
 
     const isAdminManaged = isManagedHiringRecruiter(recruiter, user.email);
-    assignRecruiterJobOwnership(jobData, company, recruiter, isAdminManaged);
-    await applyRecruiterJobPlan(jobData, recruiter, isAdminManaged);
+    assignRecruiterJobOwnership(safeJobData, company, recruiter, isAdminManaged);
+    await applyRecruiterJobPlan(safeJobData, recruiter, isAdminManaged);
   }
 
-  jobData.jobId = await generateJobId();
+  safeJobData.jobId = await generateJobId();
 
-  return await createJob(jobData);
+  const createdJob = await createJob(safeJobData);
+  if (recruiter && shouldNotifyManagerOnOpportunitySubmit(null, createdJob.status)) {
+    await notifyManagerOpportunityPosted({
+      recruiter,
+      recruiterId: recruiter._id,
+      opportunityType: "JOB",
+      opportunityId: createdJob._id,
+      title: createdJob.title,
+    });
+  }
+
+  return createdJob;
 };
 
 // ========== updateJob ========== //
@@ -263,6 +323,19 @@ async function validateJobStatusUpdate(
   if (!newStatus) return;
 
   const currentStatus = job.status;
+  if (
+    newStatus === JOB_STATUS.UNDER_REVIEW &&
+    !job.isPaid &&
+    (currentStatus === JOB_STATUS.PENDING_PAYMENT ||
+      isPremiumPlanValue(updateData.postingPlan ?? job.postingPlan) ||
+      isPremiumPlanValue(updateData.plan ?? job.plan))
+  ) {
+    throw new ApiError(
+      403,
+      "Pending payment or unpaid premium jobs cannot transition to under review without verified payment.",
+    );
+  }
+
   if (
     newStatus === JOB_STATUS.UNDER_REVIEW &&
     !isExpiredForRecruiter &&
@@ -294,11 +367,14 @@ async function validateJobStatusUpdate(
   }
 }
 
-export const updateJobService = async (jobId, updateData, user) => {
+export const updateJobService = async (jobId, rawUpdateData, user) => {
   try {
+    const updateData = pickAllowedJobFields(rawUpdateData);
     const recruiter = await Recruiter.findOne({
       userId: user.id,
-    }).select("_id isAdminManaged isManagedHiringHr managedHiringHrId personalEmail companyEmail planConfig deletedOpportunities");
+    }).select(
+      "_id manager firstName lastName isAdminManaged isManagedHiringHr managedHiringHrId personalEmail companyEmail planConfig deletedOpportunities"
+    );
 
     if (!recruiter) {
       throw new ApiError(404, "Recruiter profile not found.");
@@ -344,18 +420,20 @@ export const updateJobService = async (jobId, updateData, user) => {
       throw new ApiError(400, "Only draft, rejected or recheck jobs can be modified.");
     }
 
+    const safeUpdateData = pickAllowedJobFields(updateData);
+
     await validateJobStatusUpdate(
       job,
-      updateData,
+      safeUpdateData,
       recruiter,
       isAdminManaged,
       isExpiredForRecruiter,
     );
 
-    if (isExpiredForRecruiter && updateData.status !== JOB_STATUS.CLOSED) {
+    if (isExpiredForRecruiter && safeUpdateData.status !== JOB_STATUS.CLOSED) {
       const nextDeadline =
-        updateData.applicationEndDate !== undefined
-          ? updateData.applicationEndDate
+        safeUpdateData.applicationEndDate !== undefined
+          ? safeUpdateData.applicationEndDate
           : job.applicationEndDate;
       const parsedDeadline = nextDeadline ? new Date(nextDeadline) : null;
 
@@ -370,30 +448,52 @@ export const updateJobService = async (jobId, updateData, user) => {
         );
       }
 
-      if (updateData.status === JOB_STATUS.DRAFT) {
-        updateData.status = JOB_STATUS.DRAFT;
-      } else if (isAdminManaged && updateData.status === JOB_STATUS.PUBLISHED) {
-        updateData.status = JOB_STATUS.PUBLISHED;
-        updateData.publishedAt = job.publishedAt || new Date();
+      if (safeUpdateData.status === JOB_STATUS.DRAFT) {
+        safeUpdateData.status = JOB_STATUS.DRAFT;
+      } else if (isAdminManaged && safeUpdateData.status === JOB_STATUS.PUBLISHED) {
+        safeUpdateData.status = JOB_STATUS.PUBLISHED;
+        safeUpdateData.publishedAt = job.publishedAt || new Date();
       } else {
-        updateData.status = JOB_STATUS.UNDER_REVIEW;
-        updateData.publishedAt = null;
+        safeUpdateData.status = JOB_STATUS.UNDER_REVIEW;
+        safeUpdateData.publishedAt = null;
       }
 
-      updateData.rejectionReason = "";
-      updateData.rejectedAt = null;
-      updateData.rejectedBy = null;
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
+    } else if (
+      safeUpdateData.status === JOB_STATUS.UNDER_REVIEW ||
+      safeUpdateData.status === JOB_STATUS.PUBLISHED
+    ) {
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
     }
 
     if (isAdminManaged) {
-      updateData.isManaged = true;
-      updateData.badge = "Managed by Hireshala";
-      updateData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
+      safeUpdateData.isManaged = true;
+      safeUpdateData.badge = "Managed by Hireshala";
+      safeUpdateData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
     }
 
-    delete updateData.jobId;
+    const updatedJob = await updateJob(jobId, safeUpdateData);
+    if (shouldNotifyManagerOnOpportunitySubmit(currentStatus, updatedJob?.status)) {
+      await notifyManagerOpportunityPosted({
+        recruiter,
+        recruiterId: recruiter._id,
+        opportunityType: "JOB",
+        opportunityId: updatedJob._id,
+        title: updatedJob.title,
+      });
+    }
 
-    return await updateJob(jobId, updateData);
+    return updatedJob;
   } catch (error) {
     logger.error("Failed to update job", {
       message: error.message,
@@ -408,7 +508,7 @@ export const updateJobService = async (jobId, updateData, user) => {
 export const deleteJobService = async (jobId, userId) => {
   const recruiter = await Recruiter.findOne({
     userId,
-  }).select("_id personalEmail companyEmail isAdminManaged isManagedHiringHr");
+  }).select("_id");
 
   if (!recruiter) {
     throw new ApiError(404, "Recruiter profile not found.");
@@ -420,21 +520,42 @@ export const deleteJobService = async (jobId, userId) => {
     throw new ApiError(404, "Job not found");
   }
 
-  const isManagedHr =
-    recruiter.isAdminManaged ||
-    recruiter.isManagedHiringHr ||
-    isManagedHiringRecruiter(recruiter, recruiter.personalEmail || recruiter.companyEmail);
+  if (job.isDeleted && job.deletedByRole === "RECRUITER") {
+    throw new ApiError(404, "Job not found");
+  }
 
   // Check recruiter owns the job
   const jobRecruiterId = job.recruiterId ? job.recruiterId.toString() : null;
   const isOwner = jobRecruiterId && jobRecruiterId === recruiter._id.toString();
 
-  if (!isOwner && !isManagedHr) {
+  if (!isOwner) {
     throw new ApiError(403, "You are not the owner of this job");
   }
 
-  const deleted = await deleteJob(jobId);
-  await recordDeletedOpportunity(recruiter._id);
+  const wasAlreadyDeleted =
+    job.status === JOB_STATUS.DELETED || job.isDeleted === true;
+
+  const deleted = await deleteJob(jobId, {
+    deletedBy: userId,
+    deletedByRole: "RECRUITER",
+  });
+
+  if (!wasAlreadyDeleted) {
+    await recordDeletedOpportunity(recruiter._id);
+  }
+
+  const deletedId = String(deleted?._id || job._id || jobId);
+  emitOpportunityRemoved({
+    opportunityType: "JOB",
+    id: deletedId,
+    status: JOB_STATUS.DELETED,
+  });
+  emitOpportunityStatusChanged({
+    opportunityType: "JOB",
+    id: deletedId,
+    status: JOB_STATUS.DELETED,
+  });
+
   return deleted;
 };
 

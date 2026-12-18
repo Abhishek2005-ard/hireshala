@@ -35,10 +35,10 @@ const save = () => ({
   recruiterUpdateOne: Recruiter.updateOne,
   jobCount: Job.countDocuments,
   jobFindById: Job.findById,
-  jobDelete: Job.findByIdAndDelete,
+  jobDelete: Job.findByIdAndUpdate,
   internshipCount: Internship.countDocuments,
   internshipFindById: Internship.findById,
-  internshipDelete: Internship.findByIdAndDelete,
+  internshipDelete: Internship.findByIdAndUpdate,
   appCount: Application.countDocuments,
   pricingFindOne: PricingModel.findOne,
 });
@@ -47,10 +47,10 @@ const restore = (o) => {
   Recruiter.updateOne = o.recruiterUpdateOne;
   Job.countDocuments = o.jobCount;
   Job.findById = o.jobFindById;
-  Job.findByIdAndDelete = o.jobDelete;
+  Job.findByIdAndUpdate = o.jobDelete;
   Internship.countDocuments = o.internshipCount;
   Internship.findById = o.internshipFindById;
-  Internship.findByIdAndDelete = o.internshipDelete;
+  Internship.findByIdAndUpdate = o.internshipDelete;
   Application.countDocuments = o.appCount;
   PricingModel.findOne = o.pricingFindOne;
 };
@@ -112,7 +112,7 @@ test("deleting a job records the deleted opportunity", async () => {
       companyEmail: "",
     });
     Job.findById = async () => ({ _id: "j1", recruiterId: "r1" });
-    Job.findByIdAndDelete = async () => ({ _id: "j1" });
+    Job.findByIdAndUpdate = async (_id, update) => ({ _id: "j1", ...update.$set });
     Recruiter.updateOne = async () => { pushed = true; };
     await deleteJobService("j1", "user-id");
     assert.equal(pushed, true);
@@ -127,7 +127,7 @@ test("deleting an internship records the deleted opportunity", async () => {
   try {
     Recruiter.findOne = () => recruiterQuery({ _id: "r1" });
     Internship.findById = async () => ({ _id: "i1", recruiterId: "r1" });
-    Internship.findByIdAndDelete = async () => ({ _id: "i1" });
+    Internship.findByIdAndUpdate = async (_id, update) => ({ _id: "i1", ...update.$set });
     Application.countDocuments = async () => 0;
     Recruiter.updateOne = async () => { pushed = true; };
     await deleteInternshipService("i1", { id: "user-id", role: "recruiter" });

@@ -7,6 +7,7 @@ import InternshipEnrollment from "../models/internship-enrollment.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import User from "../../../auth/models/user.model.js";
 import Company from "../../../company/models/company.model.js";
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 
 
 
@@ -253,36 +254,37 @@ const getLaunchpadEnrollments = async ({
     matchStage.companyId = new mongoose.Types.ObjectId(companyId);
   }
 
-  const searchStage = search
+  const escapedSearch = escapeSearchTerm(search);
+  const searchStage = escapedSearch
     ? {
       $or: [
         {
           enrollmentId: {
-            $regex: search,
+            $regex: escapedSearch,
             $options: "i",
           },
         },
         {
           "user.studentId": {
-            $regex: search,
+            $regex: escapedSearch,
             $options: "i",
           },
         },
         {
           "candidate.firstName": {
-            $regex: search,
+            $regex: escapedSearch,
             $options: "i",
           },
         },
         {
           "candidate.lastName": {
-            $regex: search,
+            $regex: escapedSearch,
             $options: "i",
           },
         },
         {
           "user.email": {
-            $regex: search,
+            $regex: escapedSearch,
             $options: "i",
           },
         },
@@ -530,21 +532,24 @@ export const findEnrollments = async ({
 }) => {
   const query = {};
 
-  if (search) {
-    const trimmed = search.trim();
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     // 1. Find candidates by first or last name or phone matching search
     const candidatesByName = await Candidate.find({
       $or: [
-        { firstName: { $regex: trimmed, $options: "i" } },
-        { lastName: { $regex: trimmed, $options: "i" } },
-        { "personal.contactNumber": { $regex: trimmed, $options: "i" } },
+        { firstName: { $regex: escapedSearch, $options: "i" } },
+        { lastName: { $regex: escapedSearch, $options: "i" } },
+        { "personal.contactNumber": { $regex: escapedSearch, $options: "i" } },
       ],
     }).select("_id");
     let candidateIds = candidatesByName.map((c) => c._id);
 
-    // 2. Find users by email matching search
+    // 2. Find users by email or studentId matching search
     const users = await User.find({
-      email: { $regex: trimmed, $options: "i" },
+      $or: [
+        { email: { $regex: escapedSearch, $options: "i" } },
+        { studentId: { $regex: escapedSearch, $options: "i" } },
+      ],
     }).select("_id");
 
     if (users.length > 0) {

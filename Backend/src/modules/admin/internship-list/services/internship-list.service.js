@@ -21,8 +21,10 @@ import opportunityPublishedTemplate from "../../../../templates/emails/opportuni
 import { invalidatePublicListCache } from "../../../internship/utils/internship.cache.js";
 import {
   emitOpportunityRemoved,
+  emitOpportunityStatusChanged,
   notifyRecruiterPostApproved,
   notifyRecruiterPostDeleted,
+  notifyRecruiterPostRecheck,
   notifyRecruiterPostRejected,
 } from "../../../job/events/opportunity.events.js";
 import {
@@ -35,7 +37,7 @@ const ALLOWED_INTERNSHIP_TRANSITIONS = {
   [INTERNSHIP_STATUS.UNDER_REVIEW]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.RECHECK],
   [INTERNSHIP_STATUS.RECHECK]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.UNDER_REVIEW],
   [INTERNSHIP_STATUS.ON_HOLD]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK],
-  [INTERNSHIP_STATUS.PUBLISHED]: [INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.REJECTED],
+  [INTERNSHIP_STATUS.PUBLISHED]: [INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.REJECTED],
   [INTERNSHIP_STATUS.CLOSED]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.REJECTED],
   [INTERNSHIP_STATUS.REJECTED]: [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.PUBLISHED],
   [INTERNSHIP_STATUS.EXPIRED]: [
@@ -236,7 +238,10 @@ if (!updatedInternship) {
   throw new ApiError(500, "Failed to update internship status.");
 }
 
-if (wasPublished && status !== INTERNSHIP_STATUS.PUBLISHED) {
+if (
+  (wasPublished && status !== INTERNSHIP_STATUS.PUBLISHED) ||
+  status === INTERNSHIP_STATUS.REJECTED
+) {
   emitOpportunityRemoved({
     opportunityType: "INTERNSHIP",
     id: String(updatedInternship._id),
@@ -244,8 +249,22 @@ if (wasPublished && status !== INTERNSHIP_STATUS.PUBLISHED) {
   });
 }
 
+emitOpportunityStatusChanged({
+  opportunityType: "INTERNSHIP",
+  id: String(updatedInternship._id),
+  status,
+});
+
 if (status === INTERNSHIP_STATUS.REJECTED) {
   await notifyRecruiterPostRejected({
+    recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
+    opportunityType: "INTERNSHIP",
+    opportunityId: updatedInternship._id,
+    title: existingInternship.title,
+    reason: trimmedReason,
+  });
+} else if (status === INTERNSHIP_STATUS.RECHECK) {
+  await notifyRecruiterPostRecheck({
     recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
     opportunityType: "INTERNSHIP",
     opportunityId: updatedInternship._id,
@@ -388,6 +407,12 @@ export const deleteAdminInternshipService = async (
   }
 
   emitOpportunityRemoved({
+    opportunityType: "INTERNSHIP",
+    id: String(deletedInternship._id),
+    status: INTERNSHIP_STATUS.DELETED,
+  });
+
+  emitOpportunityStatusChanged({
     opportunityType: "INTERNSHIP",
     id: String(deletedInternship._id),
     status: INTERNSHIP_STATUS.DELETED,

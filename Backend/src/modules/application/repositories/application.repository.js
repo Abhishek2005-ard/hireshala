@@ -6,6 +6,7 @@ import { generateApplicationCode } from "../utils/applicationCode.util.js";
 import Candidate from "../../candidate/models/candidate.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import ApiError from "../../../utils/apiError.util.js";
+import { escapeSearchTerm } from "../../../utils/regex.util.js";
 
 /**
  * Determine whether a Job or Internship document is a HireShala-managed
@@ -78,6 +79,42 @@ const findExistingApplication = async ({
   return await Application.findOne(query).lean();
 };
 
+const enrichApplicationOpportunityStatus = (app) => {
+  if (!app) return app;
+
+  const target =
+    app.applicationType === "JOB"
+      ? app.jobId
+      : app.applicationType === "INTERNSHIP"
+        ? app.internshipId
+        : app.jobId || app.internshipId || null;
+
+  const isPopulatedObject =
+    Boolean(target) && typeof target === "object" && !(target instanceof mongoose.Types.ObjectId);
+  const isTargetDeleted = isPopulatedObject
+    ? target.status === "DELETED" || target.isDeleted === true
+    : target == null;
+
+  const opportunityStatus = isTargetDeleted
+    ? "DELETED"
+    : (isPopulatedObject ? target.status : null) || null;
+  const jobTitle = (isPopulatedObject ? target.title : null) || app.jobTitle || null;
+  const companyName =
+    (isPopulatedObject
+      ? target.companyId?.organizationName || target.companyName
+      : null) ||
+    app.companyName ||
+    null;
+
+  return {
+    ...app,
+    isOpportunityDeleted: Boolean(isTargetDeleted),
+    opportunityStatus,
+    jobTitle,
+    companyName,
+  };
+};
+
 // Get Candidate Applications
 const getCandidateApplications = async (
   candidateId,
@@ -104,7 +141,7 @@ const getCandidateApplications = async (
     .populate("candidateId", "firstName lastName email profilePicture")
   .populate({
     path: "jobId",
-    select: "title location package companyId isManaged postedByType badge employmentType",
+    select: "title companyName location package companyId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -112,7 +149,7 @@ const getCandidateApplications = async (
   })
   .populate({
     path: "internshipId",
-    select: "title location stipend companyId isManaged postedByType badge internshipType",
+    select: "title companyName location stipend companyId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -133,12 +170,12 @@ const getCandidateApplications = async (
 
   const formattedApplications = applications.map((app) => {
     const resumeObj = app.resume || defaultResume;
-    return {
+    return enrichApplicationOpportunityStatus({
       ...app,
       isManaged: isManagedApplicationDoc(app),
       resume: app.resume || resumeObj,
       resumeId: app.resumeId || resumeObj,
-    };
+    });
   });
 
   return {
@@ -157,20 +194,22 @@ const getCandidateApplications = async (
 
 // Get Application Details
 const getApplicationById = async (applicationId) => {
-  return await Application.findOne({
+  const application = await Application.findOne({
     _id: applicationId
   })
     .populate({
       path: "jobId",
-      select: "title companyName companyId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications",
+      select: "title companyName companyId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
       populate: { path: "companyId", select: "organizationName logo" },
     })
     .populate({
       path: "internshipId",
-      select: "title companyName companyId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification",
+      select: "title companyName companyId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
       populate: { path: "companyId", select: "organizationName logo" },
     })
     .lean();
+
+  return enrichApplicationOpportunityStatus(application);
 };
 
 export const buildApplicationSummaryPipeline = (candidateId) => [
@@ -335,7 +374,7 @@ const getRecruiterApplications = async ({
   jobId,
 }) => {
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
-  const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapeRegex = (value) => escapeSearchTerm(value);
 
   const ownership = [];
 
@@ -363,11 +402,15 @@ const getRecruiterApplications = async ({
     queryConditions.push({ _id: null });
   }
 
-  if (jobId && mongoose.Types.ObjectId.isValid(jobId)) {
-    const objId = new mongoose.Types.ObjectId(jobId);
-    queryConditions.push({
-      $or: [{ jobId: objId }, { internshipId: objId }],
-    });
+  if (jobId) {
+    if (mongoose.Types.ObjectId.isValid(jobId)) {
+      const objId = new mongoose.Types.ObjectId(jobId);
+      queryConditions.push({
+        $or: [{ jobId: objId }, { internshipId: objId }],
+      });
+    } else {
+      queryConditions.push({ _id: null });
+    }
   }
 
   if (status && status !== "ALL") {
@@ -381,6 +424,16 @@ const getRecruiterApplications = async ({
             "JOINING_PENDING",
             "OFFER_ACCEPTED",
             "JOINED",
+          ],
+        },
+      });
+    } else if (s === "PENDING_INTERVIEW") {
+      queryConditions.push({
+        status: {
+          $in: [
+            Status.APPLIED,
+            Status.UNDER_REVIEW,
+            Status.INTERVIEW_SCHEDULED,
           ],
         },
       });
