@@ -50,56 +50,6 @@ const app = express();
    Middlewares
 =========================== */
 
-// const allowedOrigins = env.FRONTEND_URL
-//   ? env.FRONTEND_URL.split(",").map((o) => o.trim()).filter(Boolean)
-//   : ["http://localhost:5173"];
-
-// // Explicitly allow production backend origin for Swagger testing
-// const prodBackendOrigin = "https://hireshala.onrender.com";
-// if (!allowedOrigins.includes(prodBackendOrigin)) {
-//   allowedOrigins.push(prodBackendOrigin);
-// }
-
-// if (env.API_BASE_URL) {
-//   try {
-//     const backendOrigin = new URL(env.API_BASE_URL).origin;
-//     if (!allowedOrigins.includes(backendOrigin)) {
-//       allowedOrigins.push(backendOrigin);
-//     }
-//   } catch (error) {
-//     // Ignore invalid URL
-//   }
-// }
-
-// if (env.NODE_ENV === "development") {
-//   const devOrigins = [
-//     "http://localhost:5000",
-//     "http://127.0.0.1:5000",
-//     "http://localhost:5173",
-//     "http://127.0.0.1:5173",
-//   ];
-
-//   devOrigins.forEach((o) => {
-//     if (!allowedOrigins.includes(o)) {
-//       allowedOrigins.push(o);
-//     }
-//   });
-// }
-
-// app.use(
-//   cors({
-//     origin: (origin, callback) => {
-//       if (!origin) return callback(null, true);
-
-//       if (allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
-//         return callback(null, true);
-//       }
-
-//       return callback(new Error("Not allowed by CORS"));
-//     },
-//     credentials: true,
-//   })
-// );
 // Trust first reverse-proxy hop (e.g. Render) so req.ip reflects the client IP for rate limiting.
 app.set("trust proxy", 1);
 
