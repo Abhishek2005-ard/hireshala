@@ -127,6 +127,44 @@ describe("PricingControls", () => {
   ).not.toBeInTheDocument();
 });
 
+  it("uses the same JOB_POSTING record as the dashboard when both pricing keys exist", async () => {
+    getAdminPricingModels.mockResolvedValue([
+      {
+        _id: "paid-job-post-id",
+        key: "PAID_JOB_POST",
+        name: "Paid Job Post",
+        price: 2999,
+        applicationsPerJob: 1000,
+        visibilityDuration: 30,
+        isActive: true,
+      },
+      {
+        _id: "job-posting-id",
+        key: "JOB_POSTING",
+        name: "Job Posting",
+        price: 299,
+        applicationsPerJob: 5000,
+        visibilityDuration: 30,
+        isActive: true,
+      },
+    ]);
+    updateAdminPricingModel.mockResolvedValueOnce({});
+
+    render(<PricingControls />);
+    await waitFor(() => screen.getByTestId("card-paidJobPost"));
+    fireEvent.click(screen.getByRole("button", { name: "edit paidJobPost" }));
+
+    expect(screen.getByDisplayValue("299")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(updateAdminPricingModel).toHaveBeenCalledWith(
+        "job-posting-id",
+        expect.objectContaining({ price: 299 })
+      )
+    );
+  });
+
   it("saves the Internship Program without sending profiles, even when the server has some", async () => {
     getAdminPricingModels.mockResolvedValue([
       { ...models[0], profiles: [{ profileName: "Cyber Security", locationAndWorkmode: "Remote", description: "x" }] },
