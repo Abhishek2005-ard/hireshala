@@ -7,7 +7,10 @@ import {
   Check,
   PanelLeftClose,
   PanelLeftOpen,
+  X,
 } from 'lucide-react';
+
+const PORTAL_LABEL = 'Premium-HR-Recruiter';
 
 const RecruiterManageHiringSidebar = ({ isCollapsed, onToggleCollapse, closeSidebar }) => {
   const location = useLocation();
@@ -58,7 +61,7 @@ const RecruiterManageHiringSidebar = ({ isCollapsed, onToggleCollapse, closeSide
           >
             {!isCollapsed && (
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">
-                Navigation
+                {PORTAL_LABEL}
               </span>
             )}
             <button
@@ -69,6 +72,23 @@ const RecruiterManageHiringSidebar = ({ isCollapsed, onToggleCollapse, closeSide
               aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+          </div>
+        )}
+
+        {/* Mobile Drawer Header */}
+        {closeSidebar && (
+          <div className="flex md:hidden items-center justify-between px-4 py-3 border-b border-slate-100/80">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              {PORTAL_LABEL}
+            </span>
+            <button
+              type="button"
+              onClick={closeSidebar}
+              aria-label="Close sidebar menu"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X size={18} />
             </button>
           </div>
         )}

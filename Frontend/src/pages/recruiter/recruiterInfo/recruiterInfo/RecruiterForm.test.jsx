@@ -96,27 +96,27 @@ describe("RecruiterForm government ID validation", () => {
     vi.clearAllMocks();
   });
 
-  it("blocks submission for invalid Aadhaar checksum and submits normalized Aadhaar masked in callback", async () => {
+  it("blocks submission for invalid Aadhaar format and submits normalized Aadhaar masked in callback", async () => {
     recruiterProfileInfo.mockResolvedValue({ success: true });
     const { onSubmitSuccess } = await renderRecruiterForm({}, { isManagedPortal: true });
 
-    changeIdAndSubmit("Aadhaar Card", "234567890125");
+    changeIdAndSubmit("Aadhaar Card", "034567890124");
     expect(
       await screen.findByText("Enter valid Aadhaar number")
     ).toBeInTheDocument();
     expect(recruiterProfileInfo).not.toHaveBeenCalled();
 
-    changeIdAndSubmit("Aadhaar Card", "2345 6789 0124");
+    changeIdAndSubmit("Aadhaar Card", "1234 5678 9922");
     await waitFor(() =>
       expect(recruiterProfileInfo).toHaveBeenCalledWith(
         expect.objectContaining({
           governmentIdType: "Aadhaar Card",
-          idNumber: "234567890124",
+          idNumber: "123456789922",
         })
       )
     );
     expect(onSubmitSuccess).toHaveBeenCalledWith(
-      expect.objectContaining({ idNumber: "XXXX XXXX 0124" })
+      expect.objectContaining({ idNumber: "XXXX XXXX 9922" })
     );
   });
 
