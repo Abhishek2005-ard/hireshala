@@ -204,6 +204,7 @@ export const loginUser = async (data, requestMeta = {}) => {
   const refreshToken = generateRefreshToken(user, session?._id);
 
   await persistRefreshToken(user._id, refreshToken, session);
+  const isFirstLogin = !user.lastLogin;
   const loggedInAt = new Date();
   await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
 
@@ -214,6 +215,7 @@ export const loginUser = async (data, requestMeta = {}) => {
     isEmailVerified: user.isEmailVerified,
     isActive: user.isActive,
     lastLogin: loggedInAt,
+    ...(user.role === ROLES.RECRUITER ? { isFirstLogin } : {}),
     ...(session?.ipAddress && session.ipAddress !== "Unknown"
       ? { lastLoginIp: session.ipAddress }
       : {}),
