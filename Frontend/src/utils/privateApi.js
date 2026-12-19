@@ -92,6 +92,7 @@ const scheduleLoginRedirect = (delayMs) => {
 const PrivateApi = axios.create({
   baseURL: resolveApiBaseUrl(),
   withCredentials: true, // Automatically send cookies including refresh token
+  timeout: 15000,
 });
 
 PrivateApi.interceptors.request.use(

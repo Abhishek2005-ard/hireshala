@@ -121,12 +121,15 @@ const isDeadRefreshError = (refreshErr) => {
     errorCode === "REFRESH_TOKEN_INVALID" ||
     errorCode === "REFRESH_TOKEN_EXPIRED" ||
     errorCode === "REFRESH_TOKEN_MISSING" ||
+    errorCode === "SESSION_ID_MISSING" ||
     errorCode === "SESSION_NOT_FOUND" ||
     errorCode === "SESSION_INVALID" ||
     errorCode === "SESSION_INACTIVE" ||
     errorCode === "SESSION_EXPIRED" ||
+    errorCode === "USER_NOT_FOUND" ||
     refreshErr?.response?.status === 401 ||
-    refreshErr?.response?.status === 403
+    refreshErr?.response?.status === 403 ||
+    refreshErr?.response?.status === 404
   );
 };
 
@@ -143,13 +146,17 @@ const requestTokenRefresh = async () => {
       {
         withCredentials: true,
         suppressErrorToast: true,
+        timeout: 10000,
       },
     );
   } catch (postErr) {
-    if (postErr.response?.status === 404 || postErr.response?.status === 405) {
+    const status = postErr.response?.status;
+    const hasStructuredCode = Boolean(postErr.response?.data?.code);
+    if (status === 405 || (status === 404 && !hasStructuredCode)) {
       return await API.get("/auth/refresh-token", {
         withCredentials: true,
         suppressErrorToast: true,
+        timeout: 10000,
       });
     }
     throw postErr;

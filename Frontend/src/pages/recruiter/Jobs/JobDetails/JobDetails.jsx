@@ -15,13 +15,13 @@ import {
   getRecruiterPostedJobById,
   deleteJob,
   updateJob,
-} from "../../../../services/recuriter/recruiter-job";
+} from "../../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternshipById,
   deleteInternship,
   updateInternship,
-} from "../../../../services/recuriter/recruiter-internship";
-import { getRecruiterApplications } from "../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../services/recruiter/recruiter-internship";
+import { getRecruiterApplications } from "../../../../services/recruiter/recruiter-candidate&interview";
 
 import {
   cleanText,

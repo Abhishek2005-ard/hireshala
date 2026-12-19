@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import EnrollStatsCards from "./Components/EnrollStatsCards";
 import EnrollFilterTabs from "./Components/EnrollFilterTabs";
@@ -42,9 +43,19 @@ const resolveStudentsList = (payload) => {
 };
 
 const getTimeCycleSortValue = (candidate) => {
-  if (isClosedStatus(candidate?.status)) return 9999;
+  if (isClosedStatus(candidate?.status)) return Number.MAX_SAFE_INTEGER;
+  const rawRemaining = candidate?.remainingDays;
+  if (
+    rawRemaining !== null &&
+    rawRemaining !== undefined &&
+    rawRemaining !== "" &&
+    typeof rawRemaining !== "boolean" &&
+    Number.isFinite(Number(rawRemaining))
+  ) {
+    return Number(rawRemaining);
+  }
   const num = Number.parseInt(candidate?.timeCycle, 10);
-  if (Number.isNaN(num)) return 999;
+  if (Number.isNaN(num)) return Number.MAX_SAFE_INTEGER - 1;
   return num;
 };
 
@@ -151,7 +162,7 @@ const applyCandidateStatusUpdate = (list, id, status, rawStatus) =>
 const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
   const cycleValue = isClosedStatus(candidate.status)
     ? "Close"
-    : candidate.timeCycle || "0 Days";
+    : candidate.timeCycle || "—";
 
   return [
     (currentPage - 1) * rowsPerPage + index + 1,
@@ -189,6 +200,7 @@ export default function EnrollInternshipProgram() {
 
   // Modal state
   const [selectedCandidate, setSelectedCandidate] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("internship-program-enrollments");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Fetch Dashboard Statistics
@@ -333,6 +345,7 @@ export default function EnrollInternshipProgram() {
     setIsModalOpen(true);
 
     const enrollmentId = candidate.id || candidate._id;
+    openRouteId(enrollmentId);
     if (!enrollmentId) return;
 
     try {
@@ -344,7 +357,7 @@ export default function EnrollInternshipProgram() {
     } catch {
       // Fallback gracefully to list candidate row data already set
     }
-  }, []);
+  }, [openRouteId]);
 
   const handleUpdateStatus = useCallback(
     async (id, nextStatus) => {
@@ -495,7 +508,10 @@ export default function EnrollInternshipProgram() {
       <CandidateDetailModal
         candidate={selectedCandidate}
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          closeRouteId();
+        }}
         onUpdateStatus={handleUpdateStatus}
         isUpdating={isUpdatingStatus}
       />

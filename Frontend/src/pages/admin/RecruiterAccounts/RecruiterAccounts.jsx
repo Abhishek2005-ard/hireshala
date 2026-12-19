@@ -1,11 +1,13 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import StatsOverview from './Components/StatsOverview';
 import SearchFilterBar from './Components/SearchFilter';
 import RecruiterTable from './Components/RecruiterTable';
-import ViewRecruiterModal from './Components/ViewRecruiterModal';
-import RecruiterAccountDetails from './Components/RecruiterAccountDetails';
 import CommonPagination from '../../../components/admin/common/CommonPagination';
+import { useRouteModalId } from '../../../components/admin/common/useRouteModalId';
+
+const ViewRecruiterModal = lazy(() => import('./Components/ViewRecruiterModal'));
+const RecruiterAccountDetails = lazy(() => import('./Components/RecruiterAccountDetails'));
 import { exportToCsv } from '../../../utils/helper/exportCsv';
 import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
 import {
@@ -14,8 +16,10 @@ import {
   getAdminRecruiterOverview,
   updateAdminRecruiterStatus,
   updateAdminRecruiterAccess,
+  updateAdminRecruiterCompany,
 } from '../../../services/admin/admin-recruiters';
 import { updateAdminRecruiterPlan } from '../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../hooks/useProgramPricing';
 import {
   mapBackendRecruiters,
   mergeRecruiterDetails,
@@ -77,6 +81,7 @@ export default function RecruiterAccountStatus() {
   const [selectedRecruiter, setSelectedRecruiter] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'details'
+  const { openRouteId, closeRouteId } = useRouteModalId('recruiter-accounts');
 
   // Load every recruiter page from the backend; filtering/pagination stay client-side.
   useEffect(() => {
@@ -250,6 +255,47 @@ export default function RecruiterAccountStatus() {
     setSelectedRecruiter(updatedRecruiter);
   };
 
+  const handleUpdateCompany = async (recruiterId, payload) => {
+    const res = await updateAdminRecruiterCompany(recruiterId, payload);
+    if (!res?.success) {
+      const message =
+        res?.fieldErrors?.[0]?.message ||
+        res?.message ||
+        'Failed to update company details';
+      toast.error(message);
+      return { success: false, message };
+    }
+
+    const saved = res.data?.data?.company || res.data?.company || {};
+    const applyCompany = (rec) => ({
+      ...rec,
+      company: saved.name ?? rec.company,
+      officialEmail: saved.officialEmail ?? rec.officialEmail,
+      companyContactNumber: saved.contactNumber ?? rec.companyContactNumber,
+      companyWhatsapp: saved.whatsappNumber ?? rec.companyWhatsapp,
+      website: saved.website ?? rec.website,
+      websiteUrl: saved.website ?? rec.websiteUrl,
+      linkedinCompanyPage: saved.linkedin ?? rec.linkedinCompanyPage,
+      instagramProfile: saved.instagram ?? rec.instagramProfile,
+      registrationNumber: saved.registrationNumber ?? rec.registrationNumber,
+      cinNumber: saved.cinNumber ?? rec.cinNumber,
+      yearFounded: saved.yearFounded ?? rec.yearFounded,
+      companySize: saved.companySize ?? rec.companySize,
+      industry: saved.industry ?? rec.industry,
+      headquarters: saved.headquarters ?? rec.headquarters,
+      fullAddress: saved.fullAddress ?? rec.fullAddress,
+    });
+
+    setData((prev) =>
+      prev.map((r) => (r.id === recruiterId ? applyCompany(r) : r))
+    );
+    setSelectedRecruiter((prev) =>
+      prev && prev.id === recruiterId ? applyCompany(prev) : prev
+    );
+    toast.success('Company details updated successfully');
+    return { success: true, company: saved };
+  };
+
   const handleDeleteRecruiter = (id, reason) => handleAccessAction(id, 'delete', reason);
 
   const handleUpdatePlan = async (recruiterId, payload) => {
@@ -271,6 +317,7 @@ export default function RecruiterAccountStatus() {
       current && current.id === recruiterId ? mergeRecruiterPlan(current, savedPlan) : current
     );
 
+    announceProgramPricingChange();
     toast.success(
       savedPlan?.planType === 'Custom'
         ? 'Custom Credit Plan saved'
@@ -282,6 +329,7 @@ export default function RecruiterAccountStatus() {
   const handleView = async (recruiter) => {
     setSelectedRecruiter(recruiter);
     setViewMode('details');
+    openRouteId(recruiter.id);
 
     // Enrich the list row with the full profile, company, counts and hired candidates.
     const [detailsRes, overviewRes] = await Promise.all([
@@ -352,20 +400,45 @@ export default function RecruiterAccountStatus() {
     );
   };
 
+  const kpiStats = useMemo(() => {
+    const todayStr = formatDate(new Date());
+    const monthPrefix = todayStr.slice(0, 7);
+    const yearPrefix = String(new Date().getFullYear());
+    let createdToday = 0;
+    let createdThisMonth = 0;
+    let createdThisYear = 0;
+    for (const r of data) {
+      const d = r.accountCreationDate || '';
+      if (d === todayStr) createdToday += 1;
+      if (d.startsWith(monthPrefix)) createdThisMonth += 1;
+      if (d.startsWith(yearPrefix)) createdThisYear += 1;
+    }
+    return {
+      total: data.length,
+      createdToday,
+      createdThisMonth,
+      createdThisYear,
+    };
+  }, [data]);
+
   if (viewMode === 'details' && selectedRecruiter) {
     return (
-      <RecruiterAccountDetails
-        recruiter={selectedRecruiter}
-        onBack={() => {
-          setViewMode('list');
-          setSelectedRecruiter(null);
-        }}
-        onUpdateStatus={handleUpdateStatus}
-        onAccessAction={handleAccessAction}
-        onUpdateRecruiter={handleUpdateRecruiter}
-        onUpdatePlan={handleUpdatePlan}
-        onDelete={handleDeleteRecruiter}
-      />
+      <Suspense fallback={null}>
+        <RecruiterAccountDetails
+          recruiter={selectedRecruiter}
+          onBack={() => {
+            setViewMode('list');
+            setSelectedRecruiter(null);
+            closeRouteId();
+          }}
+          onUpdateStatus={handleUpdateStatus}
+          onAccessAction={handleAccessAction}
+          onUpdateRecruiter={handleUpdateRecruiter}
+          onUpdateCompany={handleUpdateCompany}
+          onUpdatePlan={handleUpdatePlan}
+          onDelete={handleDeleteRecruiter}
+        />
+      </Suspense>
     );
   }
 
@@ -401,18 +474,7 @@ export default function RecruiterAccountStatus() {
       ) : null}
 
       {/* 4 KPI Cards */}
-      <StatsOverview
-        stats={{
-          total: data.length,
-          createdToday: data.filter((r) => (r.accountCreationDate || '') === formatDate(new Date())).length,
-          createdThisMonth: data.filter((r) =>
-            (r.accountCreationDate || '').startsWith(formatDate(new Date()).slice(0, 7))
-          ).length,
-          createdThisYear: data.filter((r) =>
-            (r.accountCreationDate || '').startsWith(String(new Date().getFullYear()))
-          ).length,
-        }}
-      />
+      <StatsOverview stats={kpiStats} />
 
       {/* Recruiter Directory (Filters & Status Tabs) */}
       <SearchFilterBar
@@ -480,14 +542,18 @@ export default function RecruiterAccountStatus() {
       />
 
       {/* View & Review Modal */}
-      <ViewRecruiterModal
-        isOpen={isModalOpen}
-        recruiter={selectedRecruiter}
-        onClose={() => setIsModalOpen(false)}
-        onUpdateStatus={handleUpdateStatus}
-        onUpdateRecruiter={handleUpdateRecruiter}
-        onDelete={handleDeleteRecruiter}
-      />
+      {isModalOpen && (
+        <Suspense fallback={null}>
+          <ViewRecruiterModal
+            isOpen={isModalOpen}
+            recruiter={selectedRecruiter}
+            onClose={() => setIsModalOpen(false)}
+            onUpdateStatus={handleUpdateStatus}
+            onUpdateRecruiter={handleUpdateRecruiter}
+            onDelete={handleDeleteRecruiter}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

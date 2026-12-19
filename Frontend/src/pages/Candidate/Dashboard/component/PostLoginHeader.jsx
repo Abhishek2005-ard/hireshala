@@ -3,11 +3,9 @@ import { createPortal } from "react-dom";
 import {
   Link,
   useLocation,
-  useSearchParams,
 } from "react-router-dom";
 import { ChevronDown, Menu, LayoutDashboard } from "lucide-react";
 import { MailIcon, UserIcon, SettingsIcon, LogoutIcon } from "../../Onboarding/Components/Icons";
-import SearchBar from "../../../../components/Common_ui/SearchBar/SearchBar";
 import profileImg from "../../../../assets/images/male avatar.svg";
 import bellIcon from "../../../../assets/icons/bell.svg";
 import frame50Logo from "../../../../assets/icons/Frame 50.svg";
@@ -42,7 +40,6 @@ export default function PostLoginHeader({
   const [dropdownCoords, setDropdownCoords] = useState({ top: 0, right: 0 });
   const buttonRef = useRef(null);
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   const {
     isLogoutModalOpen,
@@ -54,21 +51,6 @@ export default function PostLoginHeader({
   const isCorporateLaunchpad = location.pathname.includes("corporate-launchpad");
   const isInternshipProgram = location.pathname.includes("internship-program");
   const isPremiumTheme = isCorporateLaunchpad || isInternshipProgram;
-  const isApplicationsPage = location.pathname.includes("/student/applications");
-  const searchQuery = searchParams.get("search") || "";
-
-  const handleSearchChange = (event) => {
-    const nextSearchParams = new URLSearchParams(searchParams);
-    const value = event.target.value;
-
-    if (value) {
-      nextSearchParams.set("search", value);
-    } else {
-      nextSearchParams.delete("search");
-    }
-
-    setSearchParams(nextSearchParams, { replace: true });
-  };
 
   const toggleProfileDropdown = () => {
     if (!isProfileDropdownOpen && buttonRef.current) {
@@ -172,15 +154,6 @@ export default function PostLoginHeader({
             </h1>
           </div>
 
-          {isApplicationsPage && (
-            <div className="hidden md:block flex-1 min-w-0 max-w-[54rem]">
-              <SearchBar
-                value={searchQuery}
-                onChange={handleSearchChange}
-                placeholder="Search by role, locations, company..."
-              />
-            </div>
-          )}
         </div>
 
         {/* Right side */}

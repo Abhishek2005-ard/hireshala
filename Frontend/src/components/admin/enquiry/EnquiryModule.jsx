@@ -4,6 +4,7 @@ import EnquiryStats from './EnquiryStats.jsx';
 import EnquiryToolbar from './EnquiryToolbar.jsx';
 import EnquiryTable from './EnquiryTable.jsx';
 import { AdminPageHeader, CommonPagination, exportToCsv } from '../common';
+import { useRouteModalId } from '../common/useRouteModalId';
 import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
 import EnquiryModal from './EnquiryModal.jsx';
 
@@ -12,6 +13,7 @@ export default function EnquiryModule({
   subtitle,
   initialData = [],
   categoryColumn = { key: 'internshipProfile', label: 'Internship Profile' },
+  uniqueIdLabel = 'Unique ID',
   exportFilename = 'enquiries',
   searchPlaceholder = 'Search by name, ID, email or mobile...',
   onStatusChange,
@@ -24,13 +26,14 @@ export default function EnquiryModule({
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId();
   const [sortConfig, setSortConfig] = useState({ key: 'sNo', direction: 'asc' });
 
   // Dynamic live stats calculation
   const stats = useMemo(() => {
     const total = enquiries.length;
-    const pending = enquiries.filter((e) => e.status === 'Pending').length;
-    const resolved = enquiries.filter((e) => e.status === 'Resolved').length;
+    const pending = enquiries.filter((e) => ['Pending', 'In Progress'].includes(e.status)).length;
+    const resolved = enquiries.filter((e) => ['Resolved', 'Closed'].includes(e.status)).length;
     return { total, pending, resolved };
   }, [enquiries]);
 
@@ -38,7 +41,8 @@ export default function EnquiryModule({
   const columns = useMemo(() => {
     return [
       { key: 'sNo', label: 'S.No.' },
-      { key: 'uniqueId', label: 'Unique ID' },
+      { key: 'studentId', label: 'Student ID' },
+      { key: 'uniqueId', label: uniqueIdLabel },
       { key: 'name', label: 'Name' },
       { key: 'email', label: 'Email ID' },
       { key: 'mobile', label: 'Mobile No.' },
@@ -46,7 +50,7 @@ export default function EnquiryModule({
       { key: 'enquiryDate', label: 'Enquiry Date' },
       { key: 'status', label: 'Status' },
     ];
-  }, [categoryColumn]);
+  }, [categoryColumn, uniqueIdLabel]);
 
   // Handle column sorting toggle
   const handleSort = (key) => {
@@ -71,12 +75,13 @@ export default function EnquiryModule({
       if (term.length > 0) {
         const matchesName = item.name?.toLowerCase().includes(term);
         const matchesId = item.uniqueId?.toLowerCase().includes(term);
+        const matchesStudentId = item.studentId?.toLowerCase().includes(term);
         const matchesEmail = item.email?.toLowerCase().includes(term);
         const matchesMobile = (item.mobile || item.whatsapp)?.toLowerCase().includes(term);
         const categoryVal = item[categoryColumn.key]?.toLowerCase();
         const matchesCategory = categoryVal?.includes(term);
 
-        if (!matchesName && !matchesId && !matchesEmail && !matchesMobile && !matchesCategory) {
+        if (!matchesName && !matchesId && !matchesStudentId && !matchesEmail && !matchesMobile && !matchesCategory) {
           return false;
         }
       }
@@ -133,7 +138,8 @@ export default function EnquiryModule({
     }
     const headers = [
       'S.No.',
-      'Unique ID',
+      'Student ID',
+      uniqueIdLabel,
       'Name',
       'Email ID',
       'Mobile No.',
@@ -144,6 +150,7 @@ export default function EnquiryModule({
 
     const rows = filteredAndSortedEnquiries.map((e) => [
       e.sNo,
+      e.studentId || '',
       e.uniqueId,
       e.name,
       e.email,
@@ -161,19 +168,25 @@ export default function EnquiryModule({
   };
 
   const handleStatusUpdate = async (id, newStatus) => {
-    setEnquiries((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e))
-    );
-    setSelectedEnquiry((prev) =>
-      prev && prev.id === id ? { ...prev, status: newStatus } : prev
-    );
     if (onStatusChange) {
       try {
         await onStatusChange(id, newStatus);
+        setEnquiries((prev) =>
+          prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e))
+        );
+        setSelectedEnquiry((prev) =>
+          prev && prev.id === id ? { ...prev, status: newStatus } : prev
+        );
       } catch (err) {
         console.error("Status update error in EnquiryModule:", err);
       }
+      return;
     }
+
+    setEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e)));
+    setSelectedEnquiry((prev) =>
+      prev && prev.id === id ? { ...prev, status: newStatus } : prev
+    );
   };
 
   return (
@@ -221,7 +234,10 @@ export default function EnquiryModule({
         <EnquiryTable
           columns={columns}
           enquiries={pageEnquiries}
-          onViewProfile={(item) => setSelectedEnquiry(item)}
+          onViewProfile={(item) => {
+            setSelectedEnquiry(item);
+            openRouteId(item?.id || item?.uniqueId);
+          }}
           sortConfig={sortConfig}
           onSort={handleSort}
         />
@@ -243,10 +259,14 @@ export default function EnquiryModule({
       {selectedEnquiry && (
         <EnquiryModal
           enquiry={selectedEnquiry}
-          onClose={() => setSelectedEnquiry(null)}
+          onClose={() => {
+            setSelectedEnquiry(null);
+            closeRouteId();
+          }}
           onStatusChange={handleStatusUpdate}
           categoryLabel={categoryColumn.label}
           categoryKey={categoryColumn.key}
+          uniqueIdLabel={uniqueIdLabel}
         />
       )}
     </div>

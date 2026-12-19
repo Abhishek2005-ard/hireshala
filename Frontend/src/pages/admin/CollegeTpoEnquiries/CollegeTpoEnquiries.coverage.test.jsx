@@ -48,7 +48,7 @@ vi.mock("./components/CollegeDetailModal", () => ({
   },
 }));
 
-// vi.mock("../../../services/admin/CollegeEnquiryModal", () => ({
+// vi.mock("./components/CollegeEnquiryModal", () => ({
 //   default: ({ isOpen, onClose, onSuccess }) =>
 //     isOpen ? (
 //       <div data-testid="add-modal">

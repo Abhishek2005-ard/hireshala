@@ -1,6 +1,6 @@
 import { useEffect, useState, memo } from "react";
 import { ShieldCheck, ShieldAlert, Clock, BadgeCheck } from "lucide-react";
-import { recruiterProfile } from "../../../../services/recuriter/recruiter-profile";
+import { recruiterProfile } from "../../../../services/recruiter/recruiter-profile";
 import BannerCloseButton from "../../common/BannerCloseButton";
 import { useDismissedBanners } from "../../common/dismissedBanners";
 

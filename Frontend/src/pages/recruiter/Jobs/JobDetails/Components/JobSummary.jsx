@@ -1,4 +1,5 @@
 import { formatPrettyDate } from "../../../../../utils/helper/detailsDataHelper";
+import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
 
 const renderFormattedText = (content) => {
   if (!content) return null;
@@ -6,12 +7,12 @@ const renderFormattedText = (content) => {
     return (
       <div
         className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_p]:mb-2 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-        dangerouslySetInnerHTML={{ __html: content }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
       />
     );
   }
   return (
-    <p className="font-inter font-normal text-sm leading-relaxed text-slate-600 whitespace-pre-line">
+    <p className="font-inter font-normal text-sm leading-relaxed text-slate-600 whitespace-pre-line min-w-0 wrap-anywhere">
       {content}
     </p>
   );
@@ -23,11 +24,11 @@ const renderListItem = (item) => {
     return (
       <div
         className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
-        dangerouslySetInnerHTML={{ __html: item }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(item) }}
       />
     );
   }
-  return <span>{item}</span>;
+  return <span className="wrap-anywhere">{item}</span>;
 };
 
 /**
@@ -142,120 +143,120 @@ const JobSummary = ({
     "Compensation and other benefits are subject to the details confirmed by the employer.";
 
   return (
-    <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
       {/* ── LEFT COLUMN: Job Description Card ── */}
-      <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 p-6 sm:p-7 shadow-2xs space-y-6">
+      <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 p-6 sm:p-7 shadow-2xs space-y-6 min-w-0">
         {/* Title */}
         <h2 className="text-base sm:text-lg font-bold text-slate-900">
           {isIntern ? "Internship Description" : "Job Description"}
         </h2>
 
         {/* 1. About the Role */}
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">About the Role</h3>
-          <div className="text-sm text-slate-600 leading-relaxed font-normal">
+          <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
             {aboutRole ? renderFormattedText(aboutRole) : defaultAboutRole}
           </div>
         </div>
 
         {/* 2. Key Responsibilities */}
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">Key Responsibilities</h3>
-          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal">
+          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
             {displayResponsibilities.map((resp, idx) => (
-              <li key={idx} className="flex items-start gap-2.5">
-                <span className="text-slate-800 select-none">•</span>
-                <span className="flex-1">{renderListItem(resp)}</span>
+              <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                <span className="text-slate-800 select-none shrink-0">•</span>
+                <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
               </li>
             ))}
           </ul>
         </div>
 
         {/* 3. Required Skills */}
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">Required Skills</h3>
-          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal">
+          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
             {displaySkills.map((skill, idx) => (
-              <li key={idx} className="flex items-start gap-2.5">
-                <span className="text-slate-800 select-none">•</span>
-                <span className="flex-1">{renderListItem(skill)}</span>
+              <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                <span className="text-slate-800 select-none shrink-0">•</span>
+                <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(skill)}</span>
               </li>
             ))}
           </ul>
         </div>
 
         {/* 4. Requirements & Eligibility */}
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">
             Requirements &amp; Who Can Apply
           </h3>
           {combinedReqEligibility.length > 0 ? (
-            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal">
+            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
               {combinedReqEligibility.map((req, idx) => (
-                <li key={idx} className="flex items-start gap-2.5">
-                  <span className="text-slate-800 select-none">•</span>
-                  <span className="flex-1">{renderListItem(req)}</span>
+                <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                  <span className="text-slate-800 select-none shrink-0">•</span>
+                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(req)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-600 leading-relaxed font-normal">
+            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
               {defaultReqEligibilityText}
             </p>
           )}
         </div>
 
         {/* 5. Preferred Qualifications */}
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">
             Preferred Qualifications
           </h3>
           {preferredQualifications && preferredQualifications.length > 0 ? (
-            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal">
+            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
               {preferredQualifications.map((pref, idx) => (
-                <li key={idx} className="flex items-start gap-2.5">
-                  <span className="text-slate-800 select-none">•</span>
-                  <span className="flex-1">{renderListItem(pref)}</span>
+                <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                  <span className="text-slate-800 select-none shrink-0">•</span>
+                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(pref)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-600 leading-relaxed font-normal">
+            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
               {defaultPreferred}
             </p>
           )}
         </div>
 
         {/* 6. Benefits & Additional Information */}
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">
             Benefits &amp; Additional Information
           </h3>
           {employeeBenefits && employeeBenefits.length > 0 ? (
-            <div className="space-y-2">
-              <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal">
+            <div className="space-y-2 min-w-0">
+              <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
                 {employeeBenefits.map((b, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span className="text-slate-800 select-none">•</span>
-                    <span className="flex-1 capitalize">{b.replace(/([A-Z])/g, " $1")}</span>
+                  <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                    <span className="text-slate-800 select-none shrink-0">•</span>
+                    <span className="flex-1 min-w-0 wrap-anywhere capitalize">{b.replace(/([A-Z])/g, " $1")}</span>
                   </li>
                 ))}
                 {additionalCompensation && (
-                  <li className="flex items-start gap-2.5">
-                    <span className="text-slate-800 select-none">•</span>
-                    <span className="flex-1">{additionalCompensation}</span>
+                  <li className="flex items-start gap-2.5 min-w-0">
+                    <span className="text-slate-800 select-none shrink-0">•</span>
+                    <span className="flex-1 min-w-0 wrap-anywhere">{additionalCompensation}</span>
                   </li>
                 )}
                 {additionalEmployeeBenefits && (
-                  <li className="flex items-start gap-2.5">
-                    <span className="text-slate-800 select-none">•</span>
-                    <span className="flex-1">{additionalEmployeeBenefits}</span>
+                  <li className="flex items-start gap-2.5 min-w-0">
+                    <span className="text-slate-800 select-none shrink-0">•</span>
+                    <span className="flex-1 min-w-0 wrap-anywhere">{additionalEmployeeBenefits}</span>
                   </li>
                 )}
               </ul>
             </div>
           ) : (
-            <p className="text-sm text-slate-600 leading-relaxed font-normal">
+            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
               {additionalInfo || defaultBenefitsText}
             </p>
           )}
@@ -263,49 +264,49 @@ const JobSummary = ({
       </div>
 
       {/* ── RIGHT COLUMN: Job Details & Manage Job Cards ── */}
-      <div className="lg:col-span-4 space-y-6">
+      <div className="lg:col-span-4 space-y-6 min-w-0">
         {/* Card 1: Job Details */}
-        <div className="bg-white rounded-xl border border-slate-200/90 p-6 shadow-2xs">
+        <div className="bg-white rounded-xl border border-slate-200/90 p-6 shadow-2xs min-w-0">
           <h3 className="text-base font-bold text-slate-900 mb-5">
             {isIntern ? "Internship Details" : "Job Details"}
           </h3>
 
-          <div className="space-y-4">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">Company</span>
-              <span className="text-slate-900 font-semibold text-right">
+          <div className="space-y-4 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-sm min-w-0">
+              <span className="text-slate-500 font-normal shrink-0">Company</span>
+              <span className="text-slate-900 font-semibold text-right min-w-0 wrap-anywhere">
                 {displayCompany}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">
+            <div className="flex items-center justify-between gap-2 text-sm min-w-0">
+              <span className="text-slate-500 font-normal shrink-0">
                 {isIntern ? "Type" : "Job Type"}
               </span>
-              <span className="text-slate-900 font-semibold text-right">
+              <span className="text-slate-900 font-semibold text-right min-w-0 wrap-anywhere">
                 {displayType}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">Work Mode</span>
-              <span className="text-slate-900 font-semibold text-right">
+            <div className="flex items-center justify-between gap-2 text-sm min-w-0">
+              <span className="text-slate-500 font-normal shrink-0">Work Mode</span>
+              <span className="text-slate-900 font-semibold text-right min-w-0 wrap-anywhere">
                 {displayMode}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">Location</span>
-              <span className="text-slate-900 font-semibold text-right">
+            <div className="flex items-center justify-between gap-2 text-sm min-w-0">
+              <span className="text-slate-500 font-normal shrink-0">Location</span>
+              <span className="text-slate-900 font-semibold text-right min-w-0 wrap-anywhere">
                 {displayLocation}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">
+            <div className="flex items-center justify-between gap-2 text-sm min-w-0">
+              <span className="text-slate-500 font-normal shrink-0">
                 {isIntern ? "Stipend" : "Salary"}
               </span>
-              <span className="text-slate-900 font-semibold text-right">
+              <span className="text-slate-900 font-semibold text-right min-w-0 wrap-anywhere">
                 {displayPay}
               </span>
             </div>

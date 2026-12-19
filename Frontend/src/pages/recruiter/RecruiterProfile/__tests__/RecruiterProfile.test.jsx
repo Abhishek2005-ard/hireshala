@@ -9,12 +9,12 @@ vi.mock("react-router-dom", () => ({
   useLocation: () => ({ pathname: "/recruiter/profile" }),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-profile", () => ({
+vi.mock("../../../../services/recruiter/recruiter-profile", () => ({
   recruiterProfile: vi.fn(),
   getMyCompany: vi.fn(),
 }));
 
-import { recruiterProfile, getMyCompany } from "../../../../services/recuriter/recruiter-profile";
+import { recruiterProfile, getMyCompany } from "../../../../services/recruiter/recruiter-profile";
 
 const recruiter = {
   _id: "65b2a1f8c1234567890abcde",

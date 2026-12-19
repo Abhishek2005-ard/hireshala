@@ -39,7 +39,6 @@ export const AUTH_STORAGE_KEYS = [
 const CANDIDATE_AUTH_STORAGE_KEYS = [
   ...SHARED_AUTH_STORAGE_KEYS,
   ...LEGACY_CANDIDATE_PROFILE_KEYS,
-  "pendingCandidateSignup",
 ];
 
 /**

@@ -299,7 +299,7 @@ const ApplicationTable = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setStatusToConfirm({ candidate, statusCode: "ACCEPTED", statusLabel: "Selected" })}
+                              onClick={() => setStatusToConfirm({ candidate, statusCode: "SELECTED", statusLabel: "Selected" })}
                               disabled={isUpdating}
                               className="h-7 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 bg-emerald-50 rounded-md transition-all border border-emerald-200/70 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                               title="Select Candidate"
@@ -361,7 +361,7 @@ const ApplicationTable = ({
                           <>
                             <button
                               type="button"
-                              onClick={() => setStatusToConfirm({ candidate, statusCode: "ACCEPTED", statusLabel: "Selected" })}
+                              onClick={() => setStatusToConfirm({ candidate, statusCode: "SELECTED", statusLabel: "Selected" })}
                               disabled={isUpdating}
                               className="h-7 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 bg-emerald-50 rounded-md transition-all border border-emerald-200/70 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                               title="Select Candidate"

@@ -22,6 +22,10 @@ describe("getApplicationStatus", () => {
     expect(getApplicationStatus("under-review").label).toBe("Under Review");
   });
 
+  it("shows legacy ACCEPTED selections as Selected", () => {
+    expect(getApplicationStatus("ACCEPTED").label).toBe("Selected");
+  });
+
   it("falls back to Applied when no status is provided", () => {
     expect(getApplicationStatus().label).toBe("Applied");
     expect(getApplicationStatus("").key).toBe("APPLIED");

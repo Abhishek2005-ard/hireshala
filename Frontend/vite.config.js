@@ -1,10 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { createRequire } from 'module';
 
-var require = createRequire(import.meta.url);
-var module = { exports: {} };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -16,13 +13,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
-      include: [
-        "src/services/college/**",
-        "src/services/admin/CollegeEnquiryModal.jsx",
-        "src/pages/admin/CollegeTpoEnquiries/**",
-      ],
+      include: ["src/**/*.{js,jsx}"],
       exclude: [
         "**/*.test.*",
+        "src/setupTests.js",
+        "src/test-utils/**",
         "src/pages/admin/CollegeTpoEnquiries/data/**",
       ],
     },
@@ -57,9 +52,9 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules")) {
             if (
-              id.includes("react-dom") ||
-              id.includes("react-router-dom") ||
-              id.includes("react/")
+              /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|cookie|set-cookie-parser)[\\/]/.test(
+                id,
+              )
             ) {
               return "vendor-react";
             }
@@ -87,8 +82,6 @@ export default defineConfig({
             ) {
               return "vendor-utils";
             }
-
-            return "vendor-others";
           }
         },
       },

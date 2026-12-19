@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import EnquiryModule from './EnquiryModule';
 import PrivateApi from '../../../utils/privateApi';
+import toast from 'react-hot-toast';
 
 export default function AdminEnquiryView({
   endpoint,
@@ -9,6 +10,7 @@ export default function AdminEnquiryView({
   categoryColumn,
   exportFilename,
   formatEnquiries,
+  uniqueIdLabel = 'Unique ID',
   searchPlaceholder = 'Search by name, ID, email or mobile...',
 }) {
   const [enquiries, setEnquiries] = useState([]);
@@ -45,6 +47,19 @@ export default function AdminEnquiryView({
     [enquiries],
   );
 
+  const updateEnquiryStatus = async (enquiry, status) => {
+    const statusId = enquiry.statusId || enquiry.id;
+    const apiStatus = status.toUpperCase().replace(/\s+/g, '_');
+    try {
+      await PrivateApi.patch(`${endpoint}/${encodeURIComponent(statusId)}/status`, {
+        status: apiStatus,
+      });
+    } catch (error) {
+      toast.error('Unable to update enquiry status. Please try again.');
+      throw error;
+    }
+  };
+
   if (isLoading) {
     return <p className="p-6 text-sm text-slate-500">{loadingMessage}</p>;
   }
@@ -58,8 +73,13 @@ export default function AdminEnquiryView({
       key={moduleKey}
       initialData={enquiries}
       categoryColumn={categoryColumn}
+      uniqueIdLabel={uniqueIdLabel}
       exportFilename={exportFilename}
       searchPlaceholder={searchPlaceholder}
+      onStatusChange={async (id, status) => {
+        const enquiry = enquiries.find((item) => item.id === id);
+        if (enquiry) await updateEnquiryStatus(enquiry, status);
+      }}
     />
   );
 }

@@ -91,13 +91,21 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.queryByText("Job Management")).not.toBeInTheDocument();
   });
 
-  it("still shows Job Management and Premium Jobs Controls when job-posted-list is explicitly granted", () => {
+  it("shows Job Management when job-posted-list is granted without leaking Premium Jobs Controls", () => {
     setSubAdminPermissions([{ module: "job-posted-list", actions: ["view"] }]);
 
     renderSidebar();
 
     expect(screen.getByText("Job Management")).toBeInTheDocument();
-    expect(screen.getByText("Premium Jobs Controls")).toBeInTheDocument();
+    expect(screen.queryByText("Premium Jobs Controls")).not.toBeInTheDocument();
     expect(screen.queryByText("Selected Students")).not.toBeInTheDocument();
+  });
+
+  it("shows Premium Jobs Controls when premium-opportunities is granted", () => {
+    setSubAdminPermissions([{ module: "premium-opportunities", actions: ["view"] }]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Premium Jobs Controls")).toBeInTheDocument();
   });
 });

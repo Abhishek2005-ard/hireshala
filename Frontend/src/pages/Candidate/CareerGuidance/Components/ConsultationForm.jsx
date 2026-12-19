@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ClipboardList,
   UserRound,
@@ -12,6 +12,7 @@ import {
 import CareerGuidancePopup from "./CareerGuidancePopup";
 import ProfileIncompleteModal from "../../../../components/Common_ui/Modal/ProfileIncompleteModal";
 import { usePurchaseProfileGate } from "../../../../hooks/usePurchaseProfileGate";
+import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
 import { useNavigate } from "react-router-dom";
 import {
   createConsultationDetails,
@@ -42,6 +43,28 @@ const ConsultationForm = ({ selectedPlan, onSuccess, onPriceChanged }) => {
     handleProfileGateError,
   } = usePurchaseProfileGate();
 
+  const { profile, isLoading } = useCandidateProfile();
+
+  // Pre-fill form fields from the candidate profile (without overwriting user-typed values)
+  useEffect(() => {
+    if (!profile || Object.keys(profile).length === 0) return;
+
+    const fullName =
+      [profile.firstName, profile.lastName]
+        .filter(Boolean)
+        .join(" ")
+        .trim() || profile.name || "";
+    const mobile = profile.personal?.contactNumber || "";
+    const email = profile.email || "";
+
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName || fullName,
+      mobile: prev.mobile || mobile,
+      email: prev.email || email,
+    }));
+  }, [profile]);
+
   // ================= CHANGE HANDLER =================
 
   const handleChange = (e) => {
@@ -54,14 +77,9 @@ const ConsultationForm = ({ selectedPlan, onSuccess, onPriceChanged }) => {
       newValue = value.replace(/[^a-zA-Z\s]/g, "");
     }
 
-    // Mobile -> only numbers, must start with 6-9, maximum 10 digits
+    // Mobile -> only numbers, maximum 15 digits (allows country codes)
     if (name === "mobile") {
-      newValue = value.replace(/\D/g, "").slice(0, 10);
-
-      // reject a first digit that isn't 6, 7, 8 or 9
-      if (newValue && !/^[6-9]/.test(newValue)) {
-        newValue = "";
-      }
+      newValue = value.replace(/\D/g, "").slice(0, 15);
     }
 
     setFormData((prev) => ({
@@ -91,9 +109,9 @@ const ConsultationForm = ({ selectedPlan, onSuccess, onPriceChanged }) => {
     // Mobile
     if (!formData.mobile.trim()) {
       newErrors.mobile = "Mobile number is required.";
-    } else if (!/^[6-9]\d{9}$/.test(formData.mobile)) {
+    } else if (!/^\d{10,15}$/.test(formData.mobile)) {
       newErrors.mobile =
-        "Enter a valid 10-digit mobile number starting with 6-9.";
+        "Enter a valid mobile number (10 to 15 digits).";
     }
 
     // Email
@@ -311,7 +329,7 @@ const handlePayment = async () => {
             name="fullName"
             value={formData.fullName}
             onChange={handleChange}
-            placeholder=""
+            placeholder="Enter your full name"
             icon={<UserRound size={17} />}
             error={errors.fullName}
           />
@@ -321,7 +339,7 @@ const handlePayment = async () => {
             name="mobile"
             value={formData.mobile}
             onChange={handleChange}
-            placeholder=""
+            placeholder="Enter your mobile number"
             icon={<Phone size={17} />}
             error={errors.mobile}
             type="tel"
@@ -338,7 +356,7 @@ const handlePayment = async () => {
             type="email"
             value={formData.email}
             onChange={handleChange}
-            placeholder=""
+            placeholder="Enter your email address"
             icon={<Mail size={17} />}
             error={errors.email}
           />

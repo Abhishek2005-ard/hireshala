@@ -2,6 +2,10 @@ import { ChevronsUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import ViewButton from '../common/ViewButton';
 
 const toneByStatus = {
+  'In Progress': {
+    bg: 'bg-blue-50 text-blue-600 border-blue-200/60',
+    dot: 'bg-blue-500',
+  },
   Resolved: {
     bg: 'bg-emerald-50 text-emerald-600 border-emerald-200/60',
     dot: 'bg-emerald-500',
@@ -9,6 +13,10 @@ const toneByStatus = {
   Pending: {
     bg: 'bg-amber-50 text-amber-600 border-amber-200/60',
     dot: 'bg-amber-500',
+  },
+  Closed: {
+    bg: 'bg-slate-100 text-slate-600 border-slate-200/60',
+    dot: 'bg-slate-500',
   },
 };
 
@@ -97,6 +105,8 @@ export default function EnquiryTable({
                       className={`px-3 py-2.5 text-[11px] whitespace-nowrap font-normal ${
                         col.key === 'uniqueId'
                           ? 'text-blue-600'
+                          : col.key === 'studentId'
+                          ? 'text-indigo-600'
                           : col.key === 'name'
                           ? 'text-slate-700'
                           : col.key === 'sNo'

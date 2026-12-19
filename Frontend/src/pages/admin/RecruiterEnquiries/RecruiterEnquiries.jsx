@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import RecruiterEnquiriesStats from "./components/RecruiterEnquiriesStats";
 import RecruiterEnquiriesFilter from "./components/RecruiterEnquiriesFilter";
@@ -84,6 +85,7 @@ export default function RecruiterEnquiries() {
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("recruiter-enquiries");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Fetch live tickets from the backend support management endpoint
@@ -115,37 +117,17 @@ export default function RecruiterEnquiries() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const init = async () => {
-      try {
-        const res = await fetchRecruiterEnquiryTickets({ limit: 100 });
-        if (!isMounted) return;
-        if (res?.success) {
-          const rawList =
-            res.data?.data?.tickets ||
-            res.data?.tickets ||
-            (Array.isArray(res.data) ? res.data : []);
-
-          if (Array.isArray(rawList) && rawList.length > 0) {
-            setEnquiries(rawList.map((t, index) => formatRecruiterTicket(t, index)));
-            return;
-          }
-        }
-        setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
-      } catch (err) {
-        if (isMounted) {
-          console.warn("Failed to fetch live recruiter enquiries:", err);
-          setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
-        }
-      } finally {
-        if (isMounted) setIsLoading(false);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        return loadLiveEnquiries(false);
       }
-    };
-    void init();
+      return undefined;
+    });
     return () => {
-      isMounted = false;
+      cancelled = true;
     };
-  }, []);
+  }, [loadLiveEnquiries]);
 
   // Live Stats
   const stats = useMemo(() => {
@@ -239,12 +221,26 @@ export default function RecruiterEnquiries() {
   const handleViewDetails = useCallback((enquiry) => {
     setSelectedEnquiry(enquiry);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(enquiry?.id || enquiry?.ticketId);
+  }, [openRouteId]);
 
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedEnquiry(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedEnquiry = useMemo(
+    () =>
+      routeId
+        ? enquiries.find(
+            (e) => String(e.id) === String(routeId) || String(e.ticketId) === String(routeId)
+          ) || null
+        : null,
+    [routeId, enquiries]
+  );
+  const activeEnquiry = selectedEnquiry || routeMatchedEnquiry;
+  const effectiveModalOpen = isModalOpen || Boolean(routeMatchedEnquiry);
 
   const handleToggleStatus = useCallback(
     async (id) => {
@@ -365,9 +361,9 @@ export default function RecruiterEnquiries() {
 
       {/* 4. View Details Modal */}
       <RecruiterEnquiryModal
-        isOpen={isModalOpen}
+        isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
-        enquiry={selectedEnquiry}
+        enquiry={activeEnquiry}
         onToggleStatus={handleToggleStatus}
       />
     </div>

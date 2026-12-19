@@ -1,13 +1,12 @@
 import { tokenStorage } from "./tokenStorage";
+import { sanitizeHtml } from "./sanitizeHtml";
 
 export const cleanText = (htmlOrText) => {
   if (!htmlOrText) return "";
-  if (typeof htmlOrText !== "string") return String(htmlOrText);
+  if (typeof htmlOrText !== "string") return sanitizeHtml(String(htmlOrText));
   const trimmed = htmlOrText.trim();
   if (trimmed === "<p></p>" || trimmed === "<p><br></p>") return "";
-  return trimmed
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "");
+  return sanitizeHtml(trimmed);
 };
 
 export const stripHtml = (htmlOrText) => {

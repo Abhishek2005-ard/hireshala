@@ -146,7 +146,7 @@ const JobInfoCard = ({ data = {}, metrics = [] }) => {
                 letterSpacing: "-0.64px",
                 verticalAlign: "middle",
               }}
-              className="text-[19px] sm:text-[26px] font-bold text-[#041B3C] leading-[24px] sm:leading-[38px] break-words"
+              className="text-[19px] sm:text-[26px] font-bold text-[#041B3C] leading-[24px] sm:leading-[38px] wrap-anywhere"
             >
               {title?.includes("Software Engineering") ? (
                 <>
@@ -160,7 +160,7 @@ const JobInfoCard = ({ data = {}, metrics = [] }) => {
               )}
             </h1>
 
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
+            <div className="flex items-center gap-2 mt-1 flex-wrap min-w-0">
               <p
                 style={{
                   fontFamily: "'Inter', sans-serif",
@@ -168,7 +168,7 @@ const JobInfoCard = ({ data = {}, metrics = [] }) => {
                   letterSpacing: "0px",
                   verticalAlign: "middle",
                 }}
-                className="text-[15px] sm:text-[18px] font-bold text-[#64748B]"
+                className="text-[15px] sm:text-[18px] font-bold text-[#64748B] max-w-full wrap-anywhere"
               >
                 {company}
               </p>
@@ -256,7 +256,7 @@ const JobInfoCard = ({ data = {}, metrics = [] }) => {
                     letterSpacing: "0px",
                     verticalAlign: "middle",
                   }}
-                  className="text-[#041B3C] text-[11px] leading-[16.5px] sm:text-[14px] sm:leading-[18px] break-words whitespace-pre-line"
+                  className="text-[#041B3C] text-[11px] leading-[16.5px] sm:text-[14px] sm:leading-[18px] wrap-anywhere whitespace-pre-line"
                 >
                   {displayValue || "—"}
                 </p>

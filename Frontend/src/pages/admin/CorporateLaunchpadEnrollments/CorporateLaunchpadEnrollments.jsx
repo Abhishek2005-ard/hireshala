@@ -1,11 +1,13 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import LaunchpadStats from "./components/LaunchpadStats";
 import LaunchpadToolbar, { LaunchpadStatusTabs } from "./components/LaunchpadToolbar";
 import LaunchpadEnrollmentTable from "./components/LaunchpadEnrollmentTable";
-import ViewProfileModal from "./components/ViewProfileModal";
+
+const ViewProfileModal = lazy(() => import("./components/ViewProfileModal"));
 import { JOB_ROLES } from "./data/launchpadEnrollmentsData";
 import { mapBackendToStudent, formatDisplayDate } from "./data/launchpadHelpers";
 import {
@@ -28,6 +30,7 @@ export default function EnrollLaunchpadProgram() {
   // Detail Modal state
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { openRouteId, closeRouteId } = useRouteModalId("corporate-launchpad-enrollments");
 
   const fetchEnrollments = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setIsLoading(true);
@@ -257,6 +260,7 @@ export default function EnrollLaunchpadProgram() {
   const handleViewStudent = async (student) => {
     setSelectedStudent(student);
     setIsModalOpen(true);
+    openRouteId(student?.enrollmentId || student?.id);
     if (student.enrollmentId && !String(student.enrollmentId).startsWith("HLCP")) {
       try {
         const res = await getCorporateLaunchpadEnrollmentProfile(student.enrollmentId);
@@ -398,26 +402,31 @@ export default function EnrollLaunchpadProgram() {
       </div>
 
       {/* 5. View Candidate Profile & Offline Payment Entry Page */}
-      <ViewProfileModal
-        key={`${selectedStudent?.enrollmentId || selectedStudent?.id || "none"}-${isModalOpen}`}
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedStudent(null);
-        }}
-        student={selectedStudent}
-        onUpdateStudent={(updatedStudent) => {
-          setAllStudents((prev) =>
-            prev.map((s) =>
-              s.id === updatedStudent.id || s.enrollmentId === updatedStudent.enrollmentId
-                ? updatedStudent
-                : s
-            )
-          );
-          setSelectedStudent(updatedStudent);
-        }}
-        onRefresh={() => { void fetchEnrollments({ silent: true }); }}
-      />
+      {isModalOpen && (
+        <Suspense fallback={null}>
+          <ViewProfileModal
+            key={`${selectedStudent?.enrollmentId || selectedStudent?.id || "none"}-${isModalOpen}`}
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false);
+              setSelectedStudent(null);
+              closeRouteId();
+            }}
+            student={selectedStudent}
+            onUpdateStudent={(updatedStudent) => {
+              setAllStudents((prev) =>
+                prev.map((s) =>
+                  s.id === updatedStudent.id || s.enrollmentId === updatedStudent.enrollmentId
+                    ? updatedStudent
+                    : s
+                )
+              );
+              setSelectedStudent(updatedStudent);
+            }}
+            onRefresh={() => { void fetchEnrollments({ silent: true }); }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

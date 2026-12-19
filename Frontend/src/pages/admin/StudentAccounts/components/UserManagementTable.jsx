@@ -1,13 +1,16 @@
-import { memo, useMemo, useState } from "react";
+import { Suspense, lazy, memo, useMemo } from "react";
 
-import CandidateViewModal from "../../../../components/admin/common/CandidateViewModal";
+import { useRouteModalId } from "../../../../components/admin/common/useRouteModalId";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import {
   formatDegreeDisplay,
   resolveProfilePercentage,
 } from "../utils/studentAccountUtils";
-export { CandidateViewModal };
+
+const CandidateViewModal = lazy(() =>
+  import("../../../../components/admin/common/CandidateViewModal")
+);
 
 /**
  * Memoized User Table Row for peak rendering performance
@@ -250,7 +253,11 @@ const UserManagementTable = memo(function UserManagementTable({
   onDelete,
   onUpdateUser,
 }) {
-  const [selectedUserId, setSelectedUserId] = useState(null);
+  const {
+    routeId: selectedUserId,
+    openRouteId: openUserRouteId,
+    closeRouteId: closeUserRouteId,
+  } = useRouteModalId("student-accounts");
 
   // Always derive the live selectedUser from users so status updates stay in sync without effects
   const selectedUser = useMemo(() => {
@@ -329,7 +336,7 @@ const UserManagementTable = memo(function UserManagementTable({
                   <UserTableRow
                     key={user.id || user.uniqueId}
                     user={user}
-                    onView={(u) => setSelectedUserId(u.id ?? u.uniqueId ?? u._id ?? null)}
+                    onView={(u) => openUserRouteId(u.id ?? u.uniqueId ?? u._id ?? null)}
                     onBlock={onBlock}
                     onDelete={onDelete}
                   />
@@ -353,15 +360,17 @@ const UserManagementTable = memo(function UserManagementTable({
 
       {/* Modal on View */}
       {selectedUser && (
-        <CandidateViewModal
-          user={selectedUser}
-          onClose={() => setSelectedUserId(null)}
-          onBlock={onBlock}
-          onDelete={onDelete}
-          onUpdateUser={(updated) => {
-            if (onUpdateUser) onUpdateUser(updated);
-          }}
-        />
+        <Suspense fallback={null}>
+          <CandidateViewModal
+            user={selectedUser}
+            onClose={closeUserRouteId}
+            onBlock={onBlock}
+            onDelete={onDelete}
+            onUpdateUser={(updated) => {
+              if (onUpdateUser) onUpdateUser(updated);
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

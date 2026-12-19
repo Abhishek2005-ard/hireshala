@@ -5,9 +5,10 @@ import { Check, Info, Loader2, ChevronDown } from "lucide-react";
 import {
   EMAIL_REGEX,
   PHONE_REGEX,
+  HEADQUARTERS_LOCATION_REGEX,
   ERROR_CLASS as ERROR_CLASSES,
 } from "../formConstants";
-import { companyInfo } from "../../../../services/recuriter/recruiter-profile";
+import { companyInfo } from "../../../../services/recruiter/recruiter-profile";
 import { INITIAL_COMPANY_DIRECTORY } from "../../../admin/PartnerCompanies/data/mockCompanyDirectoryData";
 import { isCompanyFilled } from "./utils/companyLock";
 
@@ -19,6 +20,8 @@ const FIELD_ERROR_MESSAGES = {
   email: "Enter a valid official email",
   phone: "Contact number must be exactly 10 digits",
   whatsapp: "Whatsapp number must be exactly 10 digits",
+  headquartersLocation:
+    "Please enter a valid headquarters location containing at least one alphabetic character.",
 };
 
 const getInitialCompanyName = () => {
@@ -231,6 +234,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const submitForm = async (data) => {
     setIsApiSubmitting(true);
     try {
+      const trimmedHeadquarters = (data.headquartersLocation || "").trim();
       const apiPayload = {
         organizationName: data.organizationName,
         officialEmail: data.officeEmail,
@@ -243,12 +247,12 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
         cinNumber: data.cinNumber || "",
         yearFounded: data.yearFounded || "",
         companySize: data.companySize,
-        location: data.headquartersLocation,
-        headquartersLocation: data.headquartersLocation,
+        location: trimmedHeadquarters,
+        headquartersLocation: trimmedHeadquarters,
         fullAddress: data.fullAddress,
         companyDescription:
           data.fullAddress ||
-          `${data.organizationName} based in ${data.headquartersLocation}`,
+          `${data.organizationName} based in ${trimmedHeadquarters}`,
         industry: "Technology",
         registrationDate: data.yearFounded
           ? `${data.yearFounded}-01-01`
@@ -794,6 +798,18 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
                 required: FIELD_ERROR_MESSAGES.required(
                   "Headquarters Location"
                 ),
+                validate: (value) => {
+                  const trimmed = (value || "").trim();
+                  if (!trimmed) {
+                    return FIELD_ERROR_MESSAGES.required(
+                      "Headquarters Location"
+                    );
+                  }
+                  if (!HEADQUARTERS_LOCATION_REGEX.test(trimmed)) {
+                    return FIELD_ERROR_MESSAGES.headquartersLocation;
+                  }
+                  return true;
+                },
               })}
             />
             {errors.headquartersLocation && (

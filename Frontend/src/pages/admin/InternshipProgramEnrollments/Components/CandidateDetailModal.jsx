@@ -48,6 +48,13 @@ export default function CandidateDetailModal({
   };
 
   const isClosed = ["SELECTED", "REFUND", "COMPLETED"].includes(String(currentStatus).toUpperCase());
+  const parsedTimeCycleDays = Number.parseInt(candidate.timeCycle, 10);
+  let timeCycleClass = "text-[#165DF5]";
+  if (isClosed || Number.isNaN(parsedTimeCycleDays)) {
+    timeCycleClass = "text-slate-600";
+  } else if (parsedTimeCycleDays <= 7) {
+    timeCycleClass = "text-rose-600 font-bold";
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 overflow-y-auto">
@@ -129,16 +136,9 @@ export default function CandidateDetailModal({
                 Time Cycle
               </span>
               <span
-                className={`text-sm font-semibold mt-0.5 block ${
-                  isClosed
-                    ? "text-slate-600"
-                    : String(candidate.timeCycle).includes("-") ||
-                      Number.parseInt(candidate.timeCycle, 10) <= 7
-                    ? "text-rose-600 font-bold"
-                    : "text-[#165DF5]"
-                }`}
+                className={`text-sm font-semibold mt-0.5 block ${timeCycleClass}`}
               >
-                {isClosed ? "Close" : candidate.timeCycle || "0 Days"}
+                {isClosed ? "Close" : candidate.timeCycle || "—"}
               </span>
             </div>
             <div>

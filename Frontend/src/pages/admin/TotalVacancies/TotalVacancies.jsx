@@ -1,13 +1,14 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
-import { formatRecruiterId } from "../../../utils/helper/adminMapperUtils";
+import { isPremiumOpportunityRecord, resolveAdminRecruiterId, resolveRecruiterDisplay } from "../../../utils/helper/adminMapperUtils";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { getAdminVacancies, getAdminVacanciesSummary } from "../../../services/admin/admin-vacancies";
 import VacancyStatsCards from "./components/VacancyStatsCards";
 import VacancyFilters from "./components/VacancyFilters";
 import VacancyTable from "./components/VacancyTable";
 import VacancyDetailsModal from "./components/VacancyDetailsModal";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 
 export default function TotalVacancies() {
   const [vacancies, setVacancies] = useState([]);
@@ -135,7 +136,7 @@ export default function TotalVacancies() {
       } else if (item.category === "Internship") {
         internshipOpenings += openings;
         activeInternships += 1;
-      } else if (item.category === "Premium Opportunity") {
+      } else if (isPremiumOpportunityRecord(item)) {
         premiumOpenings += openings;
         activePremium += 1;
       }
@@ -173,6 +174,7 @@ export default function TotalVacancies() {
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selectedVacancy, setSelectedVacancy] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("total-vacancies");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Dynamic & Optimized Filtering Logic
@@ -181,13 +183,28 @@ export default function TotalVacancies() {
       // 1. Search (Job ID, company name, recruiter name, recruiter ID, profile)
       if (search.trim()) {
         const query = search.toLowerCase().trim();
+        const formattedRecruiterId = resolveRecruiterDisplay(item).toLowerCase();
+        const formattedAdminRecruiterId = resolveAdminRecruiterId(item, {
+          managed: isPremiumOpportunityRecord(item),
+          fallback: "",
+        }).toLowerCase();
         const matchesJobId = item.jobId?.toLowerCase().includes(query);
         const matchesCompany = item.companyName?.toLowerCase().includes(query);
         const matchesRecruiter = item.recruiterName?.toLowerCase().includes(query);
         const matchesRecruiterId = item.recruiterId?.toLowerCase().includes(query);
+        const matchesFormattedRecruiterId = formattedRecruiterId.includes(query);
+        const matchesFormattedAdminRecruiterId = formattedAdminRecruiterId.includes(query);
         const matchesProfile = item.profile?.toLowerCase().includes(query);
 
-        if (!matchesJobId && !matchesCompany && !matchesRecruiter && !matchesRecruiterId && !matchesProfile) {
+        if (
+          !matchesJobId &&
+          !matchesCompany &&
+          !matchesRecruiter &&
+          !matchesRecruiterId &&
+          !matchesFormattedRecruiterId &&
+          !matchesFormattedAdminRecruiterId &&
+          !matchesProfile
+        ) {
           return false;
         }
       }
@@ -324,12 +341,26 @@ export default function TotalVacancies() {
   const handleSelectVacancy = useCallback((vacancy) => {
     setSelectedVacancy(vacancy);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(vacancy?.id || vacancy?.jobId);
+  }, [openRouteId]);
 
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedVacancy(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedVacancy = useMemo(
+    () =>
+      routeId
+        ? vacancies.find(
+            (v) => String(v.id) === String(routeId) || String(v.jobId) === String(routeId)
+          ) || null
+        : null,
+    [routeId, vacancies]
+  );
+  const activeVacancy = selectedVacancy || routeMatchedVacancy;
+  const effectiveModalOpen = isModalOpen || Boolean(routeMatchedVacancy);
 
   const handlePageChange = useCallback((page) => {
     setCurrentPage(page);
@@ -371,7 +402,9 @@ export default function TotalVacancies() {
       v.companyName,
       v.companyType,
       v.recruiterName,
-      formatRecruiterId(v.recruiterId, { managed: v.category === "Premium Opportunity" }),
+      isPremiumOpportunityRecord(v)
+        ? resolveAdminRecruiterId(v, { managed: true, fallback: "" })
+        : resolveRecruiterDisplay(v),
       v.profile,
       v.freshersOrExperienced,
       v.minExperience,
@@ -452,9 +485,10 @@ export default function TotalVacancies() {
 
       {/* Vacancy Details Modal */}
       <VacancyDetailsModal
-        isOpen={isModalOpen}
+        isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
-        vacancy={selectedVacancy}
+        vacancy={activeVacancy}
+        hideDescription
       />
     </div>
   );

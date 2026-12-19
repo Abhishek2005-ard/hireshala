@@ -1,7 +1,9 @@
+import { sanitizeHtml } from '../../utils/helper/sanitizeHtml';
+
 const HTML_TAG_RE = /<[a-z][\s\S]*>/i;
 
 const RICH_HTML_CLASSES =
-  'text-xs text-slate-600 leading-relaxed font-normal ' +
+  'text-xs text-slate-600 leading-relaxed font-normal min-w-0 max-w-full wrap-anywhere ' +
   '[&_p]:mb-1.5 [&_p:last-child]:mb-0 ' +
   '[&_h1]:text-sm [&_h1]:font-bold [&_h1]:text-slate-900 [&_h1]:mt-2.5 [&_h1]:mb-1 ' +
   '[&_h2]:text-sm [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-2.5 [&_h2]:mb-1 ' +
@@ -75,10 +77,10 @@ export function OpportunityDetailSections({ details, ...rest }) {
   return (
     <>
       {sections.map(({ title, content, asList, plainOnly, wrapperClass }) => (
-        <div key={title} className={wrapperClass}>
+        <div key={title} className={`${wrapperClass} min-w-0`}>
           <h4 className="text-sm font-bold text-slate-900 tracking-tight">{title}</h4>
           {plainOnly ? (
-            <p className="text-xs text-slate-600 leading-relaxed font-normal">{content}</p>
+            <p className="text-xs text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">{content}</p>
           ) : (
             <RichTextContent content={content} asList={asList} />
           )}
@@ -103,7 +105,7 @@ export default function RichTextContent({ content, asList = false, className = '
     return (
       <div
         className={`${RICH_HTML_CLASSES} ${className}`.trim()}
-        dangerouslySetInnerHTML={{ __html: rawText }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(rawText) }}
       />
     );
   }
@@ -112,11 +114,11 @@ export default function RichTextContent({ content, asList = false, className = '
     const items = Array.isArray(content) ? content : splitPlainList(rawText);
     const keyedItems = toStableKeyedItems(items);
     return (
-      <div className={`space-y-1 font-normal text-xs text-slate-600 ${className}`.trim()}>
+      <div className={`space-y-1 font-normal text-xs text-slate-600 min-w-0 ${className}`.trim()}>
         {keyedItems.map(({ key, value }) => (
-          <div key={key} className="flex items-start gap-2">
-            <span className="text-slate-400 leading-tight">•</span>
-            <span>{value}</span>
+          <div key={key} className="flex items-start gap-2 min-w-0">
+            <span className="text-slate-400 leading-tight shrink-0">•</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{value}</span>
           </div>
         ))}
       </div>
@@ -125,7 +127,7 @@ export default function RichTextContent({ content, asList = false, className = '
 
   const plainText = Array.isArray(content) ? content.join('\n') : rawText;
   return (
-    <p className={`text-xs text-slate-600 leading-relaxed font-normal whitespace-pre-line ${className}`.trim()}>
+    <p className={`text-xs text-slate-600 leading-relaxed font-normal whitespace-pre-line min-w-0 wrap-anywhere ${className}`.trim()}>
       {plainText}
     </p>
   );

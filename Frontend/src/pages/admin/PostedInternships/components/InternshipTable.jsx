@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ViewInternshipModal from './ViewInternshipModal';
+import { useRouteModalId } from '../../../../components/admin/common/useRouteModalId';
 import ApplicationsModal from './ApplicationsModal';
 import {
   CommonPagination,
@@ -89,6 +90,7 @@ export default function InternshipTable({
 
   // Modals state
   const [selectedInternship, setSelectedInternship] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId();
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [applicationsInternship, setApplicationsInternship] = useState(null);
   const [isApplicationsModalOpen, setIsApplicationsModalOpen] = useState(false);
@@ -289,6 +291,7 @@ export default function InternshipTable({
   const handleOpenViewModal = (item) => {
     setSelectedInternship(item);
     setIsViewModalOpen(true);
+    openRouteId(item?.id || item?.internshipId);
   };
 
   const handleOpenApplicationsModal = (item) => {
@@ -655,7 +658,10 @@ export default function InternshipTable({
       {/* View Internship Details Modal (Screenshot 2) */}
       <ViewInternshipModal
         isOpen={isViewModalOpen}
-        onClose={() => setIsViewModalOpen(false)}
+        onClose={() => {
+          setIsViewModalOpen(false);
+          closeRouteId();
+        }}
         internship={
           selectedInternship
             ? internships.find((item) => item.id === selectedInternship.id) || selectedInternship

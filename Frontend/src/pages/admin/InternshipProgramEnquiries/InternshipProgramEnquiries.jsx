@@ -11,7 +11,9 @@ const formatEnquiries = (enquiries) => enquiries.map((enquiry, index) => {
 
   return {
     id: enquiry._id,
+    statusId: enquiry.enquiryId || enquiry._id,
     sNo: index + 1,
+    studentId: enquiry.studentId || '',
     uniqueId: enquiry.enquiryId || `PIP-${String(enquiry._id || index + 1).slice(-6).toUpperCase()}`,
     name: enquiry.fullName,
     email: enquiry.email,
@@ -33,6 +35,7 @@ export default function InternshipProgramEnquiries() {
       loadErrorMessage={LOAD_ERROR_MESSAGE}
       loadingMessage="Loading Internship Program enquiries…"
       categoryColumn={CATEGORY_COLUMN}
+      uniqueIdLabel="Enquiry ID"
       exportFilename="internship_program_enquiries"
       formatEnquiries={formatEnquiries}
     />

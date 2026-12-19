@@ -51,6 +51,9 @@ const STATUS_BADGE_MAP = {
 
 const getTimeCycleBadgeClass = (rawTimeCycle) => {
   const days = Number.parseInt(rawTimeCycle, 10);
+  if (Number.isNaN(days)) {
+    return "text-slate-500 font-normal";
+  }
   if (days <= 7) {
     return "px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-normal border border-rose-200/80";
   }
@@ -177,7 +180,7 @@ export default function EnrollInternshipTable({
                   row.timeCycle
                 )}`}
               >
-                {row.timeCycle || "0 Days"}
+                {row.timeCycle || "—"}
               </span>
             )}
           </td>

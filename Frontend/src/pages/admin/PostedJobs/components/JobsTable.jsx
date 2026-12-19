@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ViewJobModal from './ViewJobModal';
+import { useRouteModalId } from '../../../../components/admin/common/useRouteModalId';
 import JobApplicationsModal from './JobApplicationsModal';
 import {
   CommonPagination,
@@ -117,6 +118,7 @@ export default function JobsTable({
 
   // Modals state
   const [selectedJob, setSelectedJob] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId();
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [applicationsJob, setApplicationsJob] = useState(null);
   const [isApplicationsModalOpen, setIsApplicationsModalOpen] = useState(false);
@@ -341,6 +343,7 @@ export default function JobsTable({
   const handleOpenViewModal = (item) => {
     setSelectedJob(item);
     setIsViewModalOpen(true);
+    openRouteId(item?.id || item?.jobId);
   };
 
   const handleOpenApplicationsModal = (item) => {
@@ -714,7 +717,10 @@ export default function JobsTable({
       {/* View Job Details Modal */}
       <ViewJobModal
         isOpen={isViewModalOpen}
-        onClose={() => setIsViewModalOpen(false)}
+        onClose={() => {
+          setIsViewModalOpen(false);
+          closeRouteId();
+        }}
         job={selectedJob ? dataSource.find((j) => j.id === selectedJob.id) || selectedJob : null}
         onStatusChange={onStatusChange}
         onDeletePost={onDeletePost}

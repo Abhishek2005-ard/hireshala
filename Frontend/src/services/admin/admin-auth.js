@@ -37,10 +37,6 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
       return denyAdminLogin("Access denied. Your account is not registered as a recruiter.");
     }
 
-    const recruiterEmail = (recruiter.email || recruiter.corporateEmail || email || "")
-      .toLowerCase()
-      .trim();
-
     const isManagedAccount = Boolean(
       recruiter.isManagedHiring ||
         recruiter.isManagedHiringHr ||
@@ -50,9 +46,7 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
         response.data?.data?.user?.isManagedHiring ||
         response.data?.data?.user?.portalMode === "managed_hiring" ||
         detectedRole === "managed_hiring_recruiter" ||
-        detectedRole === "managed_recruiter" ||
-        recruiterEmail === "recruiter@hireshala.com" ||
-        recruiterEmail === "rishab@hireshala.com"
+        detectedRole === "managed_recruiter"
     );
 
     if (!isManagedAccount) {

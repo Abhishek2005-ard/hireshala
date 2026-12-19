@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { ArrowDownToLine, RefreshCw } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import TicketStatsCards from "./components/TicketStatsCards";
 import TicketFilters from "./components/TicketFilters";
@@ -43,6 +44,7 @@ export default function CareerSupportTickets() {
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("career-support-tickets");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Asks the server for the tickets. Gives back the data, or the reason it failed.
@@ -116,6 +118,7 @@ export default function CareerSupportTickets() {
         const query = search.toLowerCase().trim();
         const matches = [
           item.studentName,
+          item.studentId,
           item.uniqueId,
           item.ticketId,
           item.mobile,
@@ -177,12 +180,26 @@ export default function CareerSupportTickets() {
   const handleSelectTicket = useCallback((ticket) => {
     setSelectedTicket(ticket);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(ticket?.id || ticket?.ticketId);
+  }, [openRouteId]);
 
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedTicket(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedTicket = useMemo(
+    () =>
+      routeId
+        ? tickets.find(
+            (t) => String(t.id) === String(routeId) || String(t.ticketId) === String(routeId)
+          ) || null
+        : null,
+    [routeId, tickets]
+  );
+  const activeTicket = selectedTicket || routeMatchedTicket;
+  const effectiveModalOpen = isModalOpen || Boolean(routeMatchedTicket);
 
   // Closes the ticket, or puts it back to pending, then reloads so the list and totals are the server's.
   const handleToggleStatus = useCallback(
@@ -250,8 +267,8 @@ export default function CareerSupportTickets() {
       t.passingYear,
       t.currentState,
       t.currentCity,
-      t.birthplaceState,
-      t.collegeState,
+      t.birthplaceState || NO_VALUE,
+      t.collegeState || NO_VALUE,
       t.degree,
       t.status,
     ]);
@@ -378,11 +395,11 @@ export default function CareerSupportTickets() {
 
       {/* 4. Ticket Details Modal */}
       <TicketDetailsModal
-        isOpen={isModalOpen}
+        isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
-        ticket={selectedTicket}
+        ticket={activeTicket}
         onToggleStatus={handleToggleStatus}
-        isUpdating={Boolean(updatingId) && updatingId === selectedTicket?.id}
+        isUpdating={Boolean(updatingId) && updatingId === activeTicket?.id}
       />
     </div>
   );

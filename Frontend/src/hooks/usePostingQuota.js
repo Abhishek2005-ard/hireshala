@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import {
   getRecruiterQuota,
   getRecruiterPlans,
-} from "../services/recuriter/recruiter-profile";
+} from "../services/recruiter/recruiter-profile";
+import * as programPricingHook from "./useProgramPricing";
 
 const pickNumber = (...candidates) => {
   for (const value of candidates) {
@@ -217,6 +218,13 @@ export const usePostingQuota = () => {
 
   useEffect(() => {
     fetchQuota();
+    if (
+      Object.hasOwn(programPricingHook, "subscribeToPricingUpdates") &&
+      typeof programPricingHook.subscribeToPricingUpdates === "function"
+    ) {
+      return programPricingHook.subscribeToPricingUpdates(fetchQuota);
+    }
+    return undefined;
   }, [fetchQuota]);
 
   return {

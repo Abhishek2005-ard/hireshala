@@ -40,7 +40,7 @@ vi.mock("react-hot-toast", () => {
   return { default: toastFn };
 });
 
-vi.mock("../../Navbar/RecuriterNavbar", () => ({ default: () => <div /> }));
+vi.mock("../../Navbar/RecruiterNavbar", () => ({ default: () => <div /> }));
 vi.mock("../components/RichTextArea", () => ({
   default: ({ label, value, onChange }) => (
     <label>
@@ -67,19 +67,19 @@ vi.mock("../components/CustomSelect", () => ({
   ),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../services/recruiter/recruiter-job", () => ({
   createJob: (...args) => h.createJob(...args),
   updateJob: (...args) => h.updateJob(...args),
   getRecruiterPostedJobById: (...args) => h.getRecruiterPostedJobById(...args),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-internship", () => ({
+vi.mock("../../../../services/recruiter/recruiter-internship", () => ({
   createInternship: (...args) => h.createInternship(...args),
   updateInternship: (...args) => h.updateInternship(...args),
   getRecruiterPostedInternshipById: (...args) => h.getRecruiterPostedInternshipById(...args),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-payment", () => ({
+vi.mock("../../../../services/recruiter/recruiter-payment", () => ({
   createRecruiterPaymentOrder: (...args) => h.createRecruiterPaymentOrder(...args),
   verifyRecruiterPayment: (...args) => h.verifyRecruiterPayment(...args),
 }));

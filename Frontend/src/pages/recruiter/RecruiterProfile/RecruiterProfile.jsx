@@ -17,7 +17,7 @@ import Loader from "../../../components/Common_ui/Loader/Loader";
 import {
   recruiterProfile,
   getMyCompany,
-} from "../../../services/recuriter/recruiter-profile";
+} from "../../../services/recruiter/recruiter-profile";
 import { formatDateStr } from "../../../utils/helper/detailsDataHelper";
 import { RecruiterPageHeader } from "../common";
 

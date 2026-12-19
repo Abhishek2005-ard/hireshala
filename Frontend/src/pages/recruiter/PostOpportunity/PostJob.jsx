@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import RecuriterNavbar from "../Navbar/RecuriterNavbar";
+import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import RichTextArea from "./components/RichTextArea";
 import CustomSelect from "./components/CustomSelect";
 import BackButton from "./components/BackButton";
@@ -30,14 +30,15 @@ import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
   verifyRecruiterPayment,
-} from "../../../services/recuriter/recruiter-payment";
+} from "../../../services/recruiter/recruiter-payment";
 
 import {
   createJob,
   getRecruiterPostedJobById,
   updateJob,
-} from "../../../services/recuriter/recruiter-job";
+} from "../../../services/recruiter/recruiter-job";
 import usePostingQuota from "../../../hooks/usePostingQuota";
+import useProgramPricing from "../../../hooks/useProgramPricing";
 import {
   EXPERIENCE_LEVEL_OPTIONS,
   JOB_CATEGORY_OPTIONS,
@@ -190,6 +191,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   // Page & API States
   const postingQuota = usePostingQuota();
+  const { freeJobPost, paidJobPost } = useProgramPricing();
   const [editingJobId, setEditingJobId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
@@ -626,12 +628,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const publishFreeJob = async () => {
+    const isFreeServiceOff = postingQuota.planType !== "Custom" && freeJobPost?.isActive === false;
     const isFreeExhausted =
       postingQuota.isQuotaDisabled ||
+      isFreeServiceOff ||
       (postingQuota.total > 0 && postingQuota.used >= postingQuota.total);
     if (isFreeExhausted) {
       toast.error(
-        postingQuota.disabledNote ||
+        (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ||
+          postingQuota.disabledNote ||
           "Monthly free posting limit reached. Please choose the Starter plan."
       );
       setIsSubmitting(false);
@@ -651,6 +656,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const publishPremiumJob = async () => {
+    if (paidJobPost?.isActive === false) {
+      toast.error(
+        paidJobPost.disabledDescription ||
+          "Starter job posting is currently unavailable."
+      );
+      setIsSubmitting(false);
+      return;
+    }
     const payload = buildJobPayload("PENDING_PAYMENT", "premium");
     const res = await saveJobOpportunity(editingJobId, payload);
 
@@ -694,7 +707,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center pb-20 text-slate-800 antialiased overflow-x-hidden bg-[#F8FAFC]">
-      <RecuriterNavbar toggleSidebar={() => {}} />
+      <RecruiterNavbar toggleSidebar={() => {}} />
 
       <div className="w-full">
         <BackButton to={isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs"} />

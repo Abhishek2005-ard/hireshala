@@ -15,14 +15,19 @@ import {
  * Custom dynamic hook for HR Manager Portal data, live synchronization, and operations.
  * High-performance O(1) hash maps, batch API querying, and zero hardcoded demo data.
  */
+const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
+
 const getStoredManagerId = () => {
   const storedUser = localStorage.getItem('user');
-  if (!storedUser) return 'default';
+  if (!storedUser) return undefined;
   try {
     const parsed = JSON.parse(storedUser);
-    return parsed.managerID || parsed.id || parsed._id || 'default';
+    const candidateId = parsed?.id || parsed?._id;
+    return typeof candidateId === 'string' && OBJECT_ID_RE.test(candidateId.trim())
+      ? candidateId.trim()
+      : undefined;
   } catch {
-    return 'default';
+    return undefined;
   }
 };
 

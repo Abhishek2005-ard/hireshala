@@ -9,12 +9,12 @@ import {
   getRecruiterPostedJobs,
   updateJob,
   deleteJob,
-} from "../../../services/recuriter/recruiter-job";
+} from "../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../services/recuriter/recruiter-internship";
+} from "../../../services/recruiter/recruiter-internship";
 
 import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {
@@ -117,6 +117,8 @@ const formatListingItem = (item, isInternship) => {
   return {
     id: item._id || item.id,
     _id: item._id || item.id,
+    jobId: item.jobId || null,
+    internshipId: item.internshipId || null,
 
     jobTitle: item.title || item.jobTitle || item.roleTitle || "Untitled Opportunity",
     openings,
@@ -203,6 +205,7 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [opportunityTypeFilter, setOpportunityTypeFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
@@ -214,17 +217,19 @@ const PostOpportunity = ({ listType = "all" }) => {
 
     if (
       statusFilter &&
-      statusFilter !== "All" &&
-      statusFilter !== "Jobs" &&
-      statusFilter !== "Internships"
+      statusFilter !== "All"
     ) {
       params.status = STATUS_FILTER_MAP[statusFilter] || statusFilter.toUpperCase();
     }
 
     try {
       const promises = [];
-      const includeJobs = (listType === "all" || listType === "jobs") && statusFilter !== "Internships";
-      const includeInternships = (listType === "all" || listType === "internships") && statusFilter !== "Jobs";
+      const includeJobs =
+        (listType === "all" || listType === "jobs") &&
+        opportunityTypeFilter !== "Internships";
+      const includeInternships =
+        (listType === "all" || listType === "internships") &&
+        opportunityTypeFilter !== "Jobs";
 
       if (includeJobs) {
         promises.push(getRecruiterPostedJobs(params).then((res) => ({ type: "job", res })));
@@ -261,7 +266,7 @@ const PostOpportunity = ({ listType = "all" }) => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, statusFilter, listType]);
+  }, [currentPage, statusFilter, opportunityTypeFilter, listType]);
 
   useEffect(() => {
     fetchJobs();
@@ -341,6 +346,11 @@ const PostOpportunity = ({ listType = "all" }) => {
       <ListingsTable
         listings={listings}
         loading={loading}
+        selectedOpportunityType={opportunityTypeFilter}
+        onOpportunityTypeChange={(newType) => {
+          setOpportunityTypeFilter(newType);
+          setCurrentPage(1);
+        }}
         selectedStatus={statusFilter}
         onStatusChange={(newStatus) => {
           setStatusFilter(newStatus);

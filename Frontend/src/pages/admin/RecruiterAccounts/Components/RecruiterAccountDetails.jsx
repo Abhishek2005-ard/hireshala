@@ -13,6 +13,7 @@ import EditRecruiterProfileModal from './modals/EditRecruiterProfileModal';
 import EditCompanyDetailsModal from './modals/EditCompanyDetailsModal';
 import CustomCreditPlanModal from './modals/CustomCreditPlanModal';
 import { updateAdminRecruiterPlan } from '../../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../../hooks/useProgramPricing';
 import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
 
 const NOT_PROVIDED = 'Not provided';
@@ -106,6 +107,7 @@ export default function RecruiterAccountDetails({
   onUpdateStatus,
   onAccessAction,
   onUpdateRecruiter,
+  onUpdateCompany,
   onUpdatePlan,
   onDelete,
 }) {
@@ -298,8 +300,30 @@ export default function RecruiterAccountDetails({
     setIsEditCompanyOpen(true);
   };
 
-  const handleSaveCompany = (e) => {
+  const handleSaveCompany = async (e) => {
     e.preventDefault();
+    if (onUpdateCompany && recruiter?.id) {
+      const payload = {
+        organizationName: companyForm.company,
+        officialEmail: companyForm.officialEmail,
+        contactNumber: companyForm.contactNumber,
+        whatsappNumber: companyForm.whatsappNumber,
+        website: companyForm.websiteUrl,
+        linkedin: companyForm.linkedinCompanyPage,
+        instagram: companyForm.instagramProfile,
+        registrationNumber: companyForm.registrationNumber,
+        cinNumber: companyForm.cinNumber,
+        yearFounded: companyForm.yearFounded,
+        companySize: companyForm.companySize,
+        headquartersLocation: companyForm.headquarters,
+        fullAddress: companyForm.fullCompanyAddress,
+      };
+      const result = await onUpdateCompany(recruiter.id, payload);
+      if (!result?.success) return;
+      setIsEditCompanyOpen(false);
+      return;
+    }
+
     const updated = {
       ...recruiter,
       company: companyForm.company,
@@ -351,6 +375,7 @@ export default function RecruiterAccountDetails({
 
       const savedPlan = res.data?.data || res.data;
       setPlanOverride({ recruiterId: recruiter.id, plan: savedPlan });
+      announceProgramPricingChange();
       toast.success(
         savedPlan?.planType === 'Custom'
           ? 'Custom Credit Plan saved'
@@ -1222,308 +1247,123 @@ export default function RecruiterAccountDetails({
             </div>
           </div>
 
-          {/* 5. Plan & Posting Limits Card (Active Blue Border & Expiry Auto-Downgrade) */}
+          {/* 5. Active Plan Limits Card (Dynamic Free / Custom / Disabled) */}
           <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-800">Plan & Posting Limits</h3>
-                <p className="text-[11px] text-slate-400 mt-0.5 font-normal">
-                  Monthly usage, applications per job and validity
-                </p>
-              </div>
-              <span className="px-2.5 py-0.5 text-[10px] font-medium bg-blue-50 text-blue-600 border border-blue-200 rounded-full">
+            <div className="flex items-center justify-between mb-2">
+              <h5 className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+                {activePlan === 'custom'
+                  ? 'Custom Plan Limits'
+                  : activePlan === 'disabled'
+                    ? 'Free Jobs Disabled'
+                    : 'Default Free Plan Limits'}
+              </h5>
+              <span
+                className={`px-2 py-0.5 text-[10px] font-medium rounded-full border ${
+                  activePlan === 'custom'
+                    ? 'bg-blue-50 text-blue-600 border-blue-200'
+                    : activePlan === 'disabled'
+                      ? 'bg-rose-50 text-rose-600 border-rose-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}
+              >
                 {activePlan === 'custom'
                   ? 'Custom Plan'
                   : activePlan === 'disabled'
-                    ? 'Free Jobs Disabled'
+                    ? 'Disabled'
                     : 'Free Plan'}
               </span>
             </div>
 
-            {!isEditCustomModalOpen && planError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-center gap-2 p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700"
-              >
-                <AlertCircle size={14} className="text-rose-600 shrink-0" />
-                <span className="font-normal text-[11px] leading-tight">{planError}</span>
-              </div>
-            )}
-
-            {/* Alert if custom plan expired and auto-downgraded */}
-            {isCustomExpired && (
-              <div className="mt-3 flex items-center gap-2 p-2.5 bg-amber-50/70 border border-amber-200/70 rounded-lg text-xs text-amber-800">
-                <AlertCircle size={14} className="text-amber-600 shrink-0" />
-                <span className="font-normal text-[11px] leading-tight">
-                  Custom Credit Plan expired on <span className="font-medium">{customPlan.expiryDate}</span>.
-                  {autoDowngrade ? ' Automatically switched to Free Plan.' : ''}
-                </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
-              {/* Free Plan Box */}
-              <div
-                className={`rounded-xl p-3.5 transition-all flex flex-col justify-between ${
-                  activePlan === 'free'
-                    ? 'border-2 border-[#0066FF] bg-blue-50/15 shadow-xs'
-                    : 'border border-slate-200/80 bg-white'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="text-xs font-semibold text-slate-800">Free Plan</h4>
-                      <span className="px-1.5 py-0.5 text-[10px] font-normal bg-slate-100 text-slate-500 rounded">
-                        Default
-                      </span>
-                    </div>
-                    {activePlan === 'free' && (
-                      <span className="px-1.5 py-0.2 text-[9px] font-medium bg-[#0066FF] text-white rounded-full">
-                        Active
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-2">
-                    <span className="text-2xl font-bold text-slate-800 tracking-tight">
-                      ₹{Number(freeDefaults.planPrice || 0).toLocaleString('en-IN')}
-                    </span>
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-normal">Standard monthly access</p>
-                  </div>
-
-                  <div className="space-y-1.5 mt-3 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Posts / month</span>
-                      <span className="font-medium text-slate-700">{freeDefaults.monthlyLimit}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Applications / post</span>
-                      <span className="font-medium text-slate-700">{freeDefaults.appsPerJob}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Visibility</span>
-                      <span className="font-medium text-slate-700">{freeDefaults.visibilityDays} days</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3.5 pt-2.5 border-t border-slate-100">
-                    <p className="text-[9px] font-medium text-slate-400 uppercase tracking-wider">
-                      THIS MONTH USAGE
-                    </p>
-                    <div className="flex justify-between items-center text-[11px] mt-1 font-medium text-slate-700">
-                      <span>
-                        {freeDefaults.usedThisMonth === null
-                          ? '—'
-                          : `${freeDefaults.usedThisMonth}/${freeDefaults.monthlyLimit} posts used`}
-                      </span>
-                      <span className="text-slate-400 font-normal">
-                        {freeDefaults.usedThisMonth === null
-                          ? '—'
-                          : `${Math.max(0, freeDefaults.monthlyLimit - freeDefaults.usedThisMonth)} left`}
-                      </span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1.5">
-                      <div
-                        className="bg-[#0066FF] h-full rounded-full transition-all"
-                        style={{
-                          width: `${
-                            freeDefaults.usedThisMonth !== null && freeDefaults.monthlyLimit > 0
-                              ? Math.min(
-                                  100,
-                                  Math.round(
-                                    (freeDefaults.usedThisMonth / freeDefaults.monthlyLimit) * 100
-                                  )
-                                )
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </div>
+            {activePlan === 'custom' ? (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Monthly job post limit</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.monthlyJobLimit ? `${customPlan.monthlyJobLimit} posts` : '—'}
+                  </span>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleResetToFree}
-                  disabled={activePlan === 'free' || isSavingPlan}
-                  className={`mt-3.5 w-full py-1.5 text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-60 ${
-                    activePlan === 'free'
-                      ? 'bg-blue-50 text-[#0066FF] border border-blue-200 font-medium cursor-default'
-                      : 'text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 font-normal'
-                  }`}
-                >
-                  {activePlan === 'free'
-                    ? 'Currently Active'
-                    : isSavingPlan
-                      ? 'Updating...'
-                      : 'Use Free Plan'}
-                </button>
-              </div>
-
-              {/* Custom Credit Plan Box */}
-              <div
-                className={`rounded-xl p-3.5 transition-all flex flex-col justify-between ${
-                  activePlan === 'custom'
-                    ? 'border-2 border-[#0066FF] bg-blue-50/15 shadow-xs'
-                    : 'border border-slate-200/80 bg-white'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="text-xs font-semibold text-slate-800">Custom Credit Plan</h4>
-                      <span className="px-1.5 py-0.5 text-[10px] font-normal bg-blue-50 text-blue-600 rounded">
-                        Custom
-                      </span>
-                    </div>
-                    {activePlan === 'custom' ? (
-                      <span className="px-1.5 py-0.2 text-[9px] font-medium bg-[#0066FF] text-white rounded-full">
-                        Active
-                      </span>
-                    ) : isCustomExpired ? (
-                      <span className="px-1.5 py-0.2 text-[9px] font-medium bg-rose-50 text-rose-600 border border-rose-200 rounded-full">
-                        Expired
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="mt-2">
-                    <span className="text-2xl font-bold text-slate-800 tracking-tight">
-                      {customPlan.hasCustom
-                        ? customPlan.planPrice !== '' &&
-                          customPlan.planPrice !== null &&
-                          customPlan.planPrice !== undefined
-                          ? `₹${Number(customPlan.planPrice).toLocaleString('en-IN')}`
-                          : 'Custom'
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Applications per post</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.appLimitType === 'Unlimited'
+                      ? 'Unlimited'
+                      : customPlan.applicationsPerJob
+                        ? `${customPlan.applicationsPerJob} applications`
                         : '—'}
-                    </span>
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-normal">
-                      {customPlan.hasCustom && customDaysLeft !== null
-                        ? customDaysLeft > 0
-                          ? `${customDaysLeft} days left`
-                          : 'Plan expired'
-                        : 'Custom account limits'}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5 mt-3 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Monthly job limit</span>
-                      <span className="font-medium text-slate-700">
-                        {customPlan.hasCustom && customPlan.monthlyJobLimit
-                          ? `${customPlan.monthlyJobLimit}`
-                          : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Applications / job</span>
-                      <span className="font-medium text-slate-700">
-                        {customPlan.hasCustom
-                          ? customPlan.appLimitType === 'Unlimited'
-                            ? 'Unlimited'
-                            : customPlan.applicationsPerJob || '—'
-                          : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Visibility</span>
-                      <span className="font-medium text-slate-700">
-                        {customPlan.hasCustom && customPlan.visibilityDays
-                          ? `${customPlan.visibilityDays} days`
-                          : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Expiry date</span>
-                      <span
-                        className={`font-medium ${
-                          isCustomExpired ? 'text-rose-600' : 'text-slate-700'
-                        }`}
-                      >
-                        {customPlan.hasCustom && customPlan.expiryDate ? customPlan.expiryDate : '—'}
-                      </span>
-                    </div>
-                  </div>
+                  </span>
                 </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Website visibility</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.visibilityDays ? `${customPlan.visibilityDays} days` : '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Plan cost</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.planPrice !== '' &&
+                    customPlan.planPrice !== null &&
+                    customPlan.planPrice !== undefined
+                      ? `₹${Number(customPlan.planPrice).toLocaleString('en-IN')}`
+                      : 'Custom'}
+                  </span>
+                </div>
+                {customPlan.expiryDate && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400 font-normal">Expiry date</span>
+                    <span
+                      className={`font-medium ${
+                        isCustomExpired ? 'text-rose-600' : 'text-slate-700'
+                      }`}
+                    >
+                      {customPlan.expiryDate}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : activePlan === 'disabled' ? (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Monthly job post limit</span>
+                  <span className="font-medium text-rose-600">0 posts (Disabled)</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Applications per post</span>
+                  <span className="font-medium text-slate-700">—</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Website visibility</span>
+                  <span className="font-medium text-slate-700">—</span>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Monthly job post limit</span>
+                  <span className="font-medium text-slate-700">{freeDefaults.monthlyLimit} posts</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Applications per post</span>
+                  <span className="font-medium text-slate-700">{freeDefaults.appsPerJob} applications</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Website visibility</span>
+                  <span className="font-medium text-slate-700">{freeDefaults.visibilityDays} days</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Plan cost</span>
+                  <span className="font-medium text-slate-700">
+                    ₹{Number(freeDefaults.planPrice || 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            )}
 
-                <button
-                  type="button"
-                  onClick={handleOpenEditCustomModal}
-                  disabled={isSavingPlan}
-                  className="mt-3.5 w-full py-1.5 text-xs font-medium text-white bg-[#0066FF] hover:bg-blue-600 rounded-lg transition-colors cursor-pointer shadow-none disabled:opacity-60"
-                >
-                  {isCustomExpired ? 'Renew / Edit Custom Plan' : 'Edit Custom Plan'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 6. Default Free Plan Limits Card */}
-          <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
-            <h5 className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-2">
-              Default Free Plan Limits
-            </h5>
-            <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Monthly job post limit</span>
-                <span className="font-medium text-slate-700">{freeDefaults.monthlyLimit} posts</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Applications per post</span>
-                <span className="font-medium text-slate-700">{freeDefaults.appsPerJob} applications</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Website visibility</span>
-                <span className="font-medium text-slate-700">{freeDefaults.visibilityDays} days</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Plan cost</span>
-                <span className="font-medium text-slate-700">
-                  ₹{Number(freeDefaults.planPrice || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-            </div>
             <p className="text-[11px] text-slate-400 mt-2.5 pt-2.5 border-t border-slate-100 font-normal">
-              Read-only defaults. Manage these limits centrally in Pricing Controls.
+              {activePlan === 'custom'
+                ? 'Active custom plan limits. Manage plans centrally in Recruiter Plan Management.'
+                : 'Read-only defaults. Manage these limits centrally in Pricing Controls.'}
             </p>
-          </div>
-
-          {/* 7. Expiry Settings Card */}
-          <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
-            <h5 className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-2">
-              Expiry Settings
-            </h5>
-            <div className="flex items-start gap-2.5 select-none">
-              <input
-                id="auto-downgrade-expiry"
-                type="checkbox"
-                checked={autoDowngrade}
-                disabled={isSavingPlan}
-                onChange={(e) => handleToggleAutoDowngrade(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-              />
-              <div>
-                <label
-                  htmlFor="auto-downgrade-expiry"
-                  className="block text-xs font-medium text-slate-700 cursor-pointer"
-                >
-                  Auto-downgrade after expiry
-                </label>
-                <span className="block text-[11px] text-slate-400 leading-normal mt-0.5 font-normal">
-                  Automatically return to the Free Plan when the custom plan expires.
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleResetToFree}
-              disabled={isSavingPlan || activePlan === 'free'}
-              className="mt-3.5 w-full py-1.5 text-xs font-normal text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              Reset Account to Free Plan
-            </button>
           </div>
 
           {/* 8. Account Details Card */}

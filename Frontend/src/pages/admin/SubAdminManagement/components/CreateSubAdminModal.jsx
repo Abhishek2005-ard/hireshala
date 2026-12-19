@@ -6,7 +6,12 @@ import {
   computeAccessSummary,
   normalizePermissions,
 } from "../subAdminModules";
-import { FRONTEND_TO_BACKEND_MODULE_MAP } from "../subAdminAdapter";
+import {
+  FRONTEND_TO_BACKEND_MODULE_MAP,
+  getLocalToday,
+  isDateOnlyBeforeToday,
+  parseLocalDateOnly,
+} from "../subAdminAdapter";
 
 const formatIsoToDisplay = (iso) => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "";
@@ -14,13 +19,8 @@ const formatIsoToDisplay = (iso) => {
   return `${d}/${m}/${y}`;
 };
 
-const parseIsoDate = (iso) => {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setHours(0, 0, 0, 0);
-  return Number.isNaN(dt.getTime()) ? null : dt;
-};
+const EXPIRY_PAST_ERROR =
+  "Expiry date cannot be earlier than the current date.";
 
 const INPUT_BASE =
   "w-full px-3.5 py-2.5 text-[13.5px] bg-white border rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1565D8]/15 transition";
@@ -61,7 +61,7 @@ const ExpiryDatePicker = memo(function ExpiryDatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [viewDate, setViewDate] = useState(
-    () => parseIsoDate(value) || new Date()
+    () => parseLocalDateOnly(value) || new Date()
   );
   const pickerRef = useRef(null);
 
@@ -76,13 +76,9 @@ const ExpiryDatePicker = memo(function ExpiryDatePicker({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [open]);
 
-  const today = useMemo(() => {
-    const dt = new Date();
-    dt.setHours(0, 0, 0, 0);
-    return dt;
-  }, []);
+  const today = getLocalToday();
 
-  const selectedDate = useMemo(() => parseIsoDate(value), [value]);
+  const selectedDate = useMemo(() => parseLocalDateOnly(value), [value]);
 
   const { days, monthName } = useMemo(() => {
     const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
@@ -114,6 +110,13 @@ const ExpiryDatePicker = memo(function ExpiryDatePicker({
 
   const handleDateSelect = (day) => {
     if (!day) return;
+    const pickedDate = new Date(
+      viewDate.getFullYear(),
+      viewDate.getMonth(),
+      day
+    );
+    pickedDate.setHours(0, 0, 0, 0);
+    if (pickedDate.getTime() < getLocalToday().getTime()) return;
     const dayStr = String(day).padStart(2, "0");
     const monthStr = String(viewDate.getMonth() + 1).padStart(2, "0");
     onChange(`${viewDate.getFullYear()}-${monthStr}-${dayStr}`);
@@ -182,6 +185,7 @@ const ExpiryDatePicker = memo(function ExpiryDatePicker({
                 day
               );
               thisDate.setHours(0, 0, 0, 0);
+              const isPast = thisDate.getTime() < today.getTime();
               const isSelected =
                 selectedDate && thisDate.getTime() === selectedDate.getTime();
               const isToday = thisDate.getTime() === today.getTime();
@@ -190,13 +194,16 @@ const ExpiryDatePicker = memo(function ExpiryDatePicker({
                 <button
                   key={`day-${day}`}
                   type="button"
+                  disabled={isPast}
                   onClick={() => handleDateSelect(day)}
-                  className={`h-7 w-7 text-[12px] rounded-lg flex items-center justify-center transition cursor-pointer ${
-                    isSelected
-                      ? "bg-[#1565D8] text-white font-semibold"
-                      : isToday
-                        ? "border border-[#1565D8] text-[#1565D8] font-medium"
-                        : "text-slate-700 hover:bg-slate-100"
+                  className={`h-7 w-7 text-[12px] rounded-lg flex items-center justify-center transition ${
+                    isPast
+                      ? "text-slate-300 cursor-not-allowed"
+                      : isSelected
+                        ? "bg-[#1565D8] text-white font-semibold cursor-pointer"
+                        : isToday
+                          ? "border border-[#1565D8] text-[#1565D8] font-medium hover:bg-slate-100 cursor-pointer"
+                          : "text-slate-700 hover:bg-slate-100 cursor-pointer"
                   }`}
                 >
                   {day}
@@ -308,7 +315,12 @@ const hasSelectedSupportedPermission = (permissions) =>
       Boolean(perm?.page || perm?.view || perm?.edit)
   );
 
-const validateSubAdminForm = (formData, permissions, isEdit) => {
+const validateSubAdminForm = (
+  formData,
+  permissions,
+  isEdit,
+  initialExpiryDate = ""
+) => {
   const errors = {};
   const trimmedName = formData.fullName.trim();
   if (!trimmedName) {
@@ -336,6 +348,13 @@ const validateSubAdminForm = (formData, permissions, isEdit) => {
 
   if (!formData.expiryDate) {
     errors.expiryDate = "Expiry date is required";
+  } else if (!parseLocalDateOnly(formData.expiryDate)) {
+    errors.expiryDate = "Invalid expiry date.";
+  } else if (
+    (!isEdit || formData.expiryDate !== initialExpiryDate) &&
+    isDateOnlyBeforeToday(formData.expiryDate)
+  ) {
+    errors.expiryDate = EXPIRY_PAST_ERROR;
   }
 
   if (!isEdit && !hasSelectedSupportedPermission(permissions)) {
@@ -470,7 +489,12 @@ export default function CreateSubAdminModal({
     if (isSubmitting) return;
 
     const formWithRole = { ...formData, roleId: resolvedRoleId };
-    const newErrors = validateSubAdminForm(formWithRole, permissions, isEdit);
+    const newErrors = validateSubAdminForm(
+      formWithRole,
+      permissions,
+      isEdit,
+      initialData?.date || ""
+    );
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;

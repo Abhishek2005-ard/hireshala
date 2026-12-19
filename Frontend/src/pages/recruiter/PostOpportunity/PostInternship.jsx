@@ -19,7 +19,7 @@ import {
   AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
-import RecuriterNavbar from "../Navbar/RecuriterNavbar";
+import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import RichTextArea from './components/RichTextArea';
 import CustomSelect from './components/CustomSelect';
 import BackButton from './components/BackButton';
@@ -34,14 +34,15 @@ import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
   verifyRecruiterPayment,
-} from "../../../services/recuriter/recruiter-payment";
+} from "../../../services/recruiter/recruiter-payment";
 import {
   createInternship,
   getRecruiterPostedInternshipById,
   updateInternship,
-} from '../../../services/recuriter/recruiter-internship';
+} from '../../../services/recruiter/recruiter-internship';
 import toast from 'react-hot-toast';
 import usePostingQuota from '../../../hooks/usePostingQuota';
+import useProgramPricing from '../../../hooks/useProgramPricing';
 import {
   DEPARTMENT_OPTIONS,
   DURATION_OPTIONS,
@@ -245,6 +246,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     editItem?._id || editItem?.id || editIdFromQuery || null
   );
   const postingQuota = usePostingQuota();
+  const { freeJobPost, paidJobPost } = useProgramPricing();
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
@@ -601,12 +603,15 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishFreeInternship = async () => {
+    const isFreeServiceOff = postingQuota.planType !== "Custom" && freeJobPost?.isActive === false;
     const isFreeExhausted =
       postingQuota.isQuotaDisabled ||
+      isFreeServiceOff ||
       (postingQuota.total > 0 && postingQuota.used >= postingQuota.total);
     if (isFreeExhausted) {
       toast.error(
-        postingQuota.disabledNote ||
+        (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ||
+          postingQuota.disabledNote ||
           'Monthly free posting limit reached. Please choose the Starter plan.'
       );
       setSubmitting(false);
@@ -630,6 +635,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishPremiumInternship = async () => {
+    if (paidJobPost?.isActive === false) {
+      toast.error(
+        paidJobPost.disabledDescription ||
+          'Starter job posting is currently unavailable.'
+      );
+      setSubmitting(false);
+      return;
+    }
     const payload = buildPayload(
       { formData, workMode, department, skills, perks },
       'PENDING_PAYMENT',
@@ -678,7 +691,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center pb-20 text-slate-800 antialiased overflow-x-hidden bg-[#F8FAFC]">
-      <RecuriterNavbar toggleSidebar={() => { }} />
+      <RecruiterNavbar toggleSidebar={() => { }} />
 
       <div className="w-full">
         <BackButton to={isManagedHiring ? `${basePath}/internships` : '/recruiter/internships'} />

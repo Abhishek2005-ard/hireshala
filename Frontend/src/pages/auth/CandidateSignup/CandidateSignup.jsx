@@ -16,7 +16,7 @@ import {
   validateName,
   setAuthMeta,
 } from "../utils/authValidators";
-import { sendOtpHandler } from "../../../services/constants/constantServices";
+import { candidateSignup } from "../../../services/candidate/candidate-auth/candidate-authentication";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 const NAME_MAX = 50;
@@ -109,11 +109,17 @@ export default function CandidateSignup() {
     const trimmedLastName = lastName.trim();
 
     try {
-      // Step 1: Send OTP before signup
-      const otpResult = await sendOtpHandler(normalizedEmail, "REGISTER");
+      // Step 1: Create unverified account on the server (server hashes password and sends OTP)
+      const signupResult = await candidateSignup({
+        firstName: trimmedFirstName,
+        lastName: trimmedLastName,
+        email: normalizedEmail,
+        password,
+        confirmPassword,
+      });
 
-      if (!otpResult.success) {
-        const errorMessage = otpResult.message || "Failed to send verification code";
+      if (!signupResult.success) {
+        const errorMessage = signupResult.message || "Failed to create account";
         
         // Show email-specific error if it's about duplicate/existing email
         if (errorMessage.toLowerCase().includes("already") || 
@@ -126,17 +132,8 @@ export default function CandidateSignup() {
         return;
       }
 
-      // Store signup info for UI purposes
+      // Store only non-secret signup info for UI purposes (never store passwords in web storage)
       tokenStorage.setCandidateSignupInfo(trimmedFirstName, trimmedLastName, normalizedEmail);
-
-      // Store complete signup payload for verification page
-      sessionStorage.setItem('pendingCandidateSignup', JSON.stringify({
-        firstName: trimmedFirstName,
-        lastName: trimmedLastName,
-        email: normalizedEmail,
-        password,
-        confirmPassword,
-      }));
       
       toast.success("Verification code sent! Please check your email.");
       await navigate("/student-signup/verify", { state: { email: normalizedEmail, fromSignup: true } });

@@ -9,8 +9,7 @@ import { setAuthMeta } from "../utils/authValidators";
 import {
   sendOtpHandler,
   verifyOtpHandler,
-  recruiterSignup,
-} from "../../../services/recuriter/recruiter-auth";
+} from "../../../services/recruiter/recruiter-auth";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 import { Clock, ChevronLeft } from "lucide-react";
@@ -30,8 +29,6 @@ export default function RecruiterEmailVerification() {
     location.state?.email ||
     tokenStorage.getRecruiterSignupInfo?.()?.email ||
     "recruiter@company.com";
-
-  console.log("📧 [EMAIL VERIFICATION] Page loaded with email:", email);
 
   const {
     otp,
@@ -56,13 +53,10 @@ export default function RecruiterEmailVerification() {
     if (resendCountdown > 0 || isResending) return;
 
     setIsResending(true);
-    console.log("🔄 [EMAIL VERIFICATION] Resending OTP to:", email);
-    
     try {
       const result = await sendOtpHandler(email, "REGISTER");
 
       if (result.success) {
-        console.log("✅ [EMAIL VERIFICATION] OTP resent successfully");
         toast.success("Verification code sent successfully!");
         resetOtpUI(); // Reset the UI state (clear inputs, reset timers)
       } else {
@@ -93,10 +87,8 @@ export default function RecruiterEmailVerification() {
     if (!fromSignup) {
       // Only send OTP if not coming from signup (e.g., user refreshed page or came directly)
       const sendInitialOtp = async () => {
-        console.log("📤 [EMAIL VERIFICATION] Page accessed directly - sending OTP...");
         const result = await sendOtpHandler(email, "REGISTER");
         if (result.success) {
-          console.log("✅ [EMAIL VERIFICATION] Initial OTP sent successfully");
           toast.success("Verification code sent to your email");
         } else {
           console.error(
@@ -108,8 +100,6 @@ export default function RecruiterEmailVerification() {
       };
 
       void sendInitialOtp();
-    } else {
-      console.log("✅ [EMAIL VERIFICATION] Coming from signup - OTP already sent");
     }
   }, [email, location.state?.fromSignup]);
 
@@ -118,69 +108,24 @@ export default function RecruiterEmailVerification() {
     if (otp.join("").length < OTP_LENGTH) return;
 
     setIsVerifying(true);
-    console.log("🔐 [EMAIL VERIFICATION] Step 1: Verifying OTP...");
 
     try {
       const otpCode = otp.join("");
       const result = await verifyOtpHandler(email, otpCode, "REGISTER");
 
       if (result.success) {
-        console.log("✅ [EMAIL VERIFICATION] Step 2: OTP verified! Now creating account...");
-        
-        // Get pending signup data from sessionStorage
-        const pendingSignupData = sessionStorage.getItem('pendingRecruiterSignup');
-        
-        if (pendingSignupData) {
-          const signupData = JSON.parse(pendingSignupData);
-          if (signupData.companyName) {
-            localStorage.setItem("recruiterSelectedCompany", signupData.companyName);
-            localStorage.setItem("recruiter-company", signupData.companyName);
-          }
-          
-          console.log("📝 [EMAIL VERIFICATION] Step 3: Calling signup API...");
-          
-          // Now call the actual signup API after OTP verification
-          const signupResult = await recruiterSignup(signupData);
-          
-          if (signupResult.success) {
-            console.log("✅ [EMAIL VERIFICATION] Account created successfully!");
-            if (signupData.companyName) {
-              localStorage.setItem("recruiterSelectedCompany", signupData.companyName);
-              localStorage.setItem("recruiter-company", signupData.companyName);
-            }
-            
-            // Clear temporary data
-            sessionStorage.removeItem('pendingRecruiterSignup');
-            tokenStorage.clearRecruiterSignupInfo?.();
-            
-            toast.success("Account created successfully! You can now login.");
-            
-            // Redirect to login page
-            setTimeout(() => {
-              navigate("/recruiter-login", { 
-                state: { 
-                  email,
-                  verified: true,
-                  message: "Your account has been created successfully. Please login to continue." 
-                } 
-              });
-            }, 1500);
-          } else {
-            console.error("❌ [EMAIL VERIFICATION] Signup failed:", signupResult.message);
-            toast.error(signupResult.message || "Failed to create account. Please try signing up again.");
-            
-            // Clear data and redirect back to signup
-            sessionStorage.removeItem('pendingRecruiterSignup');
-            setTimeout(() => {
-              navigate("/recruiter-signup");
-            }, 2000);
-          }
-        } else {
-          // Registration data is gone (refresh/new tab), so no account was created.
-          toast.error("Your signup session expired. Please start again.");
-          tokenStorage.clearRecruiterSignupInfo?.();
-          navigate("/recruiter-signup");
-        }
+        sessionStorage.removeItem('pendingRecruiterSignup');
+        tokenStorage.clearRecruiterSignupInfo?.();
+
+        toast.success("Account verified successfully! You can now login.");
+
+        navigate("/recruiter-login", {
+          state: {
+            email,
+            verified: true,
+            message: "Your account has been verified. Please login to continue.",
+          },
+        });
       } else {
         console.error(
           "❌ [EMAIL VERIFICATION] OTP verification failed:",

@@ -5,9 +5,11 @@ import {
   getAdminRecruiterPlanById,
   updateAdminRecruiterPlan,
 } from "../../../services/admin/admin-recruiter-plans";
+import { announceProgramPricingChange } from "../../../hooks/useProgramPricing";
 import PlanKpiStrip from "./components/PlanKpiStrip";
 import RecruiterPlansTable from "./components/RecruiterPlansTable";
 import ManageRecruiterPlanView from "./components/ManageRecruiterPlanView";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import LoadErrorBanner from "../../../components/admin/common/LoadErrorBanner";
 import { AdminSearchBar } from "../../../components/admin/common";
 import { RotateCcw } from "lucide-react";
@@ -42,6 +44,7 @@ const RecruiterPlanManagement = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedRecruiter, setSelectedRecruiter] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("recruiter-plan-management");
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -79,7 +82,13 @@ const RecruiterPlanManagement = () => {
   }, [debouncedSearch, activeFilter, page, rowsPerPage]);
 
   useEffect(() => {
-    void fetchPlans();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchPlans();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchPlans]);
 
   const handleSelectFilter = useCallback((filterKey) => {
@@ -106,11 +115,13 @@ const RecruiterPlanManagement = () => {
     }
 
     setSelectedRecruiter(detail);
-  }, []);
+    openRouteId(recruiterId);
+  }, [openRouteId]);
 
   const handleBackToList = useCallback(() => {
     setSelectedRecruiter(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
 
   const handleSavePlan = useCallback(
     async (recruiterId, payload) => {
@@ -128,6 +139,7 @@ const RecruiterPlanManagement = () => {
           res.message ||
           "Recruiter plan configuration updated successfully."
       );
+      announceProgramPricingChange();
       setSelectedRecruiter(null);
       await fetchPlans();
     },

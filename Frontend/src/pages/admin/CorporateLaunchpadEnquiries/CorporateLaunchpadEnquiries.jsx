@@ -16,7 +16,9 @@ const formatEnquiries = (enquiries) => enquiries.map((enquiry, index) => {
 
   return {
     id: enquiry._id,
+    statusId: enquiry.statusId || enquiry._id,
     sNo: index + 1,
+    studentId: enquiry.studentId || '',
     uniqueId: `CLP-${String(enquiry._id).slice(-6).toUpperCase()}`,
     name: enquiry.fullName,
     email: enquiry.email,
@@ -38,6 +40,7 @@ export default function CorporateLaunchpad() {
       loadErrorMessage={LOAD_ERROR_MESSAGE}
       loadingMessage="Loading Corporate Launchpad enquiries…"
       categoryColumn={CATEGORY_COLUMN}
+      uniqueIdLabel="Enquiry ID"
       exportFilename="corporate_launchpad_enquiries"
       formatEnquiries={formatEnquiries}
     />

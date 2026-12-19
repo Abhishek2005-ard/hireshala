@@ -1,9 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
 import { Route, Routes, Navigate } from "react-router-dom";
 
 import RecruiterLayout from "../layouts/RecruiterLayout";
 import ProtectedRoute from "./ProtectedRoute";
-import Loader from "../components/Common_ui/Loader/Loader";
+import { FullscreenSuspenseOutlet } from "../components/Common_ui/SuspenseOutlet";
 
 // Lazy-loaded pages
 const Selected = lazy(() => import("../pages/recruiter/selected/Selected"));
@@ -13,8 +13,8 @@ const PostInternshipOpportunity = lazy(() => import("../pages/recruiter/PostOppo
 const PostOpportunity = lazy(
   () => import("../pages/recruiter/PostOpportunity/PostOpportunity"),
 );
-const RecuriterDashboard = lazy(
-  () => import("../pages/recruiter/Dashboard/component/RecuriterDashboard"),
+const RecruiterDashboard = lazy(
+  () => import("../pages/recruiter/Dashboard/component/RecruiterDashboard"),
 );
 const Applications = lazy(
   () => import("../pages/recruiter/Applications/Applications"),
@@ -57,10 +57,10 @@ const Pricing = lazy(
 
 const RecruiterRoute = () => {
   return (
-    <Suspense fallback={<Loader fullscreen />}>
-      <Routes>
-        {/* Protected Recruiter Routes (recruiter / employer / company roles only) */}
-        <Route element={<ProtectedRoute redirectTo="/recruiter-login" allowedRoles={["recruiter", "employer", "company"]} />}>
+    <Routes>
+      {/* Protected Recruiter Routes (recruiter / employer / company roles only) */}
+      <Route element={<ProtectedRoute redirectTo="/recruiter-login" allowedRoles={["recruiter", "employer", "company"]} />}>
+        <Route element={<FullscreenSuspenseOutlet />}>
           {/* Recruiter Details Routes */}
           <Route path="info" element={<RecruiterInfo />} />
           <Route path="company-info" element={<CompanyInfo />} />
@@ -68,12 +68,13 @@ const RecruiterRoute = () => {
           {/* Post-opportunity pages - Outside RecruiterLayout */}
           <Route path="post-internship" element={<PostInternship />} />
           <Route path="post-job" element={<PostJob />} />
+        </Route>
 
           {/* Protected Recruiter Layout Routes */}
           <Route element={<RecruiterLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="profile" element={<RecruiterProfile />} />
-            <Route path="dashboard" element={<RecuriterDashboard />} />
+            <Route path="dashboard" element={<RecruiterDashboard />} />
             <Route path="notifications" element={<NotificationPage />} />
             <Route path="jobs" element={<PostOpportunity listType="all" />} />
             <Route path="jobs/details" element={<JobDetails />} />
@@ -94,8 +95,7 @@ const RecruiterRoute = () => {
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
-      </Routes>
-    </Suspense>
+    </Routes>
   );
 };
 

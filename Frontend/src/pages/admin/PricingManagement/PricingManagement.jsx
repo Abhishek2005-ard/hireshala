@@ -203,23 +203,37 @@ export default function PricingControls() {
         const nextPricingData = { ...pricingData };
         const nextPricingIds = {};
 
-        models.forEach((model) => {
-          let sectionId = Object.keys(PROGRAM_KEYS).find(
-            (id) => PROGRAM_KEYS[id] === model.key
-          );
-          if (!sectionId && model.key === "JOB_POSTING") {
-            sectionId = "paidJobPost";
-          }
+        const paidJobPostingModel =
+          models.find((model) => model.key === "JOB_POSTING") ||
+          models.find((model) => model.key === "PAID_JOB_POST");
 
-          if (!sectionId) return;
+        models
+          .filter(
+            (model) =>
+              model.key !== "JOB_POSTING" && model.key !== "PAID_JOB_POST"
+          )
+          .forEach((model) => {
+            const sectionId = Object.keys(PROGRAM_KEYS).find(
+              (id) => PROGRAM_KEYS[id] === model.key
+            );
 
-          nextPricingIds[sectionId] = model._id;
+            if (!sectionId) return;
 
-          nextPricingData[sectionId] = {
-            ...nextPricingData[sectionId],
-            ...mapApiPricingToSection(model, sectionId),
+            nextPricingIds[sectionId] = model._id;
+
+            nextPricingData[sectionId] = {
+              ...nextPricingData[sectionId],
+              ...mapApiPricingToSection(model, sectionId),
+            };
+          });
+
+        if (paidJobPostingModel) {
+          nextPricingIds.paidJobPost = paidJobPostingModel._id;
+          nextPricingData.paidJobPost = {
+            ...nextPricingData.paidJobPost,
+            ...mapApiPricingToSection(paidJobPostingModel, "paidJobPost"),
           };
-        });
+        }
 
         setPricingData(nextPricingData);
         setPricingIds(nextPricingIds);

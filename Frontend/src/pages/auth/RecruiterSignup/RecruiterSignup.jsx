@@ -5,8 +5,8 @@ import toast from "react-hot-toast";
 import RecruiterLeftHero from "../components/RecruiterLeftHero";
 import {
   getCompanyDirectory,
-  sendOtpHandler,
-} from "../../../services/recuriter/recruiter-auth";
+  recruiterSignup,
+} from "../../../services/recruiter/recruiter-auth";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import BackButton from "../CandidateLogin/components/BackButton";
 
@@ -206,13 +206,21 @@ export default function RecruiterSignup() {
     const normalizedEmail = email.trim().toLowerCase();
 
     try {
-      // Step 1: Send OTP before signup
-      console.log("🚀 [RECRUITER SIGNUP] Sending OTP...");
-      const otpResult = await sendOtpHandler(normalizedEmail, "REGISTER");
+      // Step 1: Create unverified recruiter account on the server (server hashes password and sends OTP)
+      console.log("🚀 [RECRUITER SIGNUP] Creating unverified account and sending OTP...");
+      const signupResult = await recruiterSignup({
+        firstName,
+        lastName,
+        companyName: company,
+        companyId,
+        email: normalizedEmail,
+        password,
+        confirmPassword,
+      });
 
-      if (!otpResult.success) {
+      if (!signupResult.success) {
         const errorMessage =
-          otpResult.message || "Failed to send verification code";
+          signupResult.message || "Failed to create account";
 
         // Show email-specific error if it's about duplicate/existing email
         if (
@@ -227,29 +235,19 @@ export default function RecruiterSignup() {
         return;
       }
 
-      console.log("✅ [RECRUITER SIGNUP] OTP sent successfully");
+      console.log("✅ [RECRUITER SIGNUP] Unverified account created and OTP sent");
 
-      // Store signup info for UI purposes
+      // Store only non-secret signup info for UI purposes (never store passwords in web storage)
       tokenStorage.setRecruiterSignupInfo?.(
         firstName,
         lastName,
         normalizedEmail,
         company,
       );
-
-      // Store complete signup payload for verification page
-      sessionStorage.setItem(
-        "pendingRecruiterSignup",
-        JSON.stringify({
-          firstName,
-          lastName,
-          companyName: company,
-          companyId,
-          email: normalizedEmail,
-          password,
-          confirmPassword,
-        }),
-      );
+      if (company) {
+        localStorage.setItem("recruiterSelectedCompany", company);
+        localStorage.setItem("recruiter-company", company);
+      }
 
       toast.success("Verification code sent! Please check your email.");
       navigate("/recruiter-email-verification", {

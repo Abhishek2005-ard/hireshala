@@ -5,7 +5,7 @@ import CompanyForm from "../CompanyForm";
 const h = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn() }));
 
 vi.mock("../../../../../utils/privateApi", () => ({ default: { get: h.get } }));
-vi.mock("../../../../../services/recuriter/recruiter-profile", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-profile", () => ({
   companyInfo: h.save,
 }));
 
@@ -183,4 +183,85 @@ describe("CompanyForm - details already filled by someone else", () => {
     expect(await screen.findByText(NOTICE)).toBeInTheDocument();
     expect(screen.queryByText(PARTIAL_NOTICE)).not.toBeInTheDocument();
   });
+});
+
+describe("CompanyForm - headquartersLocation validation", () => {
+  const INVALID_HQ_MSG =
+    "Please enter a valid headquarters location containing at least one alphabetic character.";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  const fillRequiredFieldsExceptHq = async () => {
+    await screen.findByRole("button", { name: /complete profile/i });
+    fireEvent.change(screen.getByLabelText(/company name/i), {
+      target: { value: "Acme Inc" },
+    });
+    fireEvent.change(screen.getByLabelText(/official company email/i), {
+      target: { value: "hr@acme.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/company contact number/i), {
+      target: { value: "9876543210" },
+    });
+    fireEvent.change(screen.getByLabelText(/company size/i), {
+      target: { value: "51-200" },
+    });
+    fireEvent.change(screen.getByLabelText(/full company address/i), {
+      target: { value: "MG Road, Bengaluru 560001" },
+    });
+  };
+
+  const renderAndFillHq = async (hqValue) => {
+    const onSubmitSuccess = vi.fn();
+    render(<CompanyForm onSubmitSuccess={onSubmitSuccess} onCancel={vi.fn()} />);
+    await fillRequiredFieldsExceptHq();
+
+    const hqInput = screen.getByLabelText(/headquarters location/i);
+    fireEvent.change(hqInput, { target: { value: hqValue } });
+    fireEvent.blur(hqInput);
+    return { onSubmitSuccess };
+  };
+
+  it.each([
+    "Bangalore",
+    "Bengaluru",
+    "Bangalore 560001",
+    "Sector 18, Noida",
+    "Plot 12, Phase-2",
+    "12/A, MG Road",
+    "New Delhi",
+  ])("accepts valid headquarters location '%s' and saves company info", async (validLocation) => {
+    h.get.mockRejectedValue(new Error("not found"));
+    h.save.mockResolvedValue({ success: true, data: {} });
+
+    const { onSubmitSuccess } = await renderAndFillHq(validLocation);
+    fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][0].headquartersLocation).toBe(validLocation);
+    expect(h.save.mock.calls[0][0].location).toBe(validLocation);
+    expect(onSubmitSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["123456", INVALID_HQ_MSG],
+    ["000000", INVALID_HQ_MSG],
+    ["123-456", INVALID_HQ_MSG],
+    ["", "Headquarters Location is required"],
+    ["   ", "Headquarters Location is required"],
+  ])(
+    "rejects invalid headquarters location '%s' and prevents saving",
+    async (invalidLocation, expectedMessage) => {
+      h.get.mockRejectedValue(new Error("not found"));
+
+      const { onSubmitSuccess } = await renderAndFillHq(invalidLocation);
+      expect(await screen.findByText(expectedMessage)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
+      await waitFor(() => expect(h.save).not.toHaveBeenCalled());
+      expect(onSubmitSuccess).not.toHaveBeenCalled();
+    }
+  );
 });

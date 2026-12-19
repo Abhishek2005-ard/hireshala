@@ -28,45 +28,9 @@ const lettersOnlyRegex = /^[A-Za-z]+(?:\s+[A-Za-z]+)*$/;
 // Exactly 10 digits
 const phoneRegex = /^[0-9]{10}$/;
 
-const INDIAN_STATES = [
-  "Andaman and Nicobar Islands",
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chandigarh",
-  "Chhattisgarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jammu and Kashmir",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Ladakh",
-  "Lakshadweep",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Puducherry",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  "Other",
-];
+import { INDIAN_STATES as BASE_INDIAN_STATES } from "../../../constants/indianStates";
+
+const INDIAN_STATES = [...BASE_INDIAN_STATES, "Other"];
 
 /* =========================================================
    VALIDATION SCHEMA
