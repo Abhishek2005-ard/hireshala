@@ -1,5 +1,4 @@
 import { memo } from "react";
-import { memo } from "react";
 
 import {
   isPremiumOpportunityRecord,
@@ -9,8 +8,6 @@ import {
 
 import { FileText, X } from "lucide-react";
 
-import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
-import { resolvePublicJobUrl } from "../utils/jobUrl";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 import { resolvePublicJobUrl } from "../utils/jobUrl";
 
