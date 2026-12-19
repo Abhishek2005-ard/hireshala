@@ -59,6 +59,7 @@ test("getRecruiterProfile exposes completion metadata", async () => {
     const profile = await getRecruiterProfile("user-id");
     assert.equal(selectedField, "+recruiterUniqueId");
     assert.equal(profile.uniqueId, "HSRSTORED");
+    assert.equal(profile.recruiterId, "HSRSTORED");
     assert.equal(profile.recruiterUniqueId, undefined);
     assert.equal(profile.profileCompletion.completed, true);
     assert.equal(profile.companyCompletion.completed, true);
@@ -66,6 +67,29 @@ test("getRecruiterProfile exposes completion metadata", async () => {
   } finally {
     Recruiter.findOne = originalFindOne;
     Company.findById = originalCompanyFindById;
+  }
+});
+
+test("getRecruiterProfile returns the admin-assigned ID for managed recruiters", async () => {
+  const originalFindOne = Recruiter.findOne;
+  Recruiter.findOne = () => ({
+    select() {
+      return {
+        ...recruiterData,
+        _id: "507f1f77bcf86cd799010203",
+        recruiterUniqueId: "HSRSTORED",
+        managedHiringHrId: "HSMR-1042",
+        companyId: null,
+      };
+    },
+  });
+
+  try {
+    const profile = await getRecruiterProfile("user-id");
+    assert.equal(profile.recruiterId, "HSMR-1042");
+    assert.equal(profile.uniqueId, "HSRSTORED");
+  } finally {
+    Recruiter.findOne = originalFindOne;
   }
 });
 
@@ -93,7 +117,7 @@ test("getRecruiterProfile handles a recruiter without a company", async () => {
   }
 });
 
-test("GET recruiter profile exposes uniqueId without exposing recruiterUniqueId", async () => {
+test("GET recruiter profile exposes assigned IDs without exposing recruiterUniqueId", async () => {
   const originalFindOne = Recruiter.findOne;
   Recruiter.findOne = () => ({
     select() {
@@ -101,6 +125,7 @@ test("GET recruiter profile exposes uniqueId without exposing recruiterUniqueId"
         ...recruiterData,
         _id: "507f1f77bcf86cd799010203",
         recruiterUniqueId: "HSRSTORED",
+        managedHiringHrId: "HSMR-1042",
         companyId: null,
       };
     },
@@ -129,6 +154,7 @@ test("GET recruiter profile exposes uniqueId without exposing recruiterUniqueId"
     );
     assert.equal(controllerError, undefined);
     assert.equal(res.body.data.uniqueId, "HSRSTORED");
+    assert.equal(res.body.data.recruiterId, "HSMR-1042");
     assert.equal(res.body.data.recruiterUniqueId, undefined);
   } finally {
     Recruiter.findOne = originalFindOne;
