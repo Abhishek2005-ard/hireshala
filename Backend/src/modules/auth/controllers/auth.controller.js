@@ -129,7 +129,20 @@ export const verifyOtp = asyncHandler(async (req, res) => {
 export const refreshTokenController = asyncHandler(async (req, res) => {
   const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
 
-  const tokens = await refreshTokenService(refreshToken);
+  let tokens;
+  try {
+    tokens = await refreshTokenService(refreshToken);
+  } catch (err) {
+    if (
+      err?.statusCode === 401 ||
+      err?.statusCode === 403 ||
+      err?.statusCode === 404
+    ) {
+      res.clearCookie("accessToken", getClearCookieOptions());
+      res.clearCookie("refreshToken", getClearCookieOptions());
+    }
+    throw err;
+  }
 
   res.cookie(
     "accessToken",
@@ -266,7 +279,10 @@ export const changeEmailController = async (req, res, next) => {
 export const googleLoginController = asyncHandler(async (req, res) => {
   const { token } = req.body;
 
-  const result = await googleLoginService(token);
+  const result = await googleLoginService(token, {
+    ipAddress: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
 
   res.cookie(
     "accessToken",
