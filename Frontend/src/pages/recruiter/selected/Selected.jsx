@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
+import { useLocation, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Eye, UserCheck } from "lucide-react";
 import {
@@ -11,12 +12,17 @@ import {
   RecruiterFilters,
   CandidateTable,
   mapRecruiterApplication,
+  matchesCandidateOpportunityId,
   normalizeStatus,
 } from "../common";
 import CandidateProfilePanel from "../Applications/CandidateProfilePanel";
 import JoiningModal from "./JoiningModal";
 
 const Selected = () => {
+  const { id: paramJobId } = useParams();
+  const location = useLocation();
+  const activeJobId = String(paramJobId || location.state?.jobId || "").trim();
+
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -159,9 +165,12 @@ const Selected = () => {
         if (item.role !== activePosition) return false;
       }
 
+      // 4. Filter by Job / Internship ID when opened via /selected/:id
+      if (!matchesCandidateOpportunityId(item, activeJobId)) return false;
+
       return true;
     });
-  }, [candidates, searchTerm, opportunityType, positionFilter, positionOptions]);
+  }, [candidates, searchTerm, opportunityType, positionFilter, positionOptions, activeJobId]);
 
   // Handlers
   const handleViewProfile = useCallback((candidate) => {
