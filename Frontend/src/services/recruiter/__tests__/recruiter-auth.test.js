@@ -131,4 +131,24 @@ describe("recruiter auth services", () => {
     expect(result.success).toBe(true);
     expect(result.data.isManagedHiring).toBe(true);
   });
+
+  it("does not grant managed-hiring status based on legacy staff emails without trusted claims (F-34)", async () => {
+    for (const staffEmail of ["recruiter@hireshala.com", "rishab@hireshala.com"]) {
+      loginWithCredentials.mockResolvedValue({
+        data: { data: { accessToken: "tok", user: { role: "recruiter", email: staffEmail } } },
+      });
+      PrivateApi.get.mockResolvedValue({
+        data: { data: { email: staffEmail, isManagedHiringHr: false } },
+      });
+
+      const result = await recruiterLogin({
+        email: staffEmail,
+        password: "Password@123",
+        portalType: "managed",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.message).toMatch(/restricted to admin-assigned recruiters/i);
+    }
+  });
 });

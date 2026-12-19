@@ -7,6 +7,7 @@ import {
   getDirectoryCompanies as fetchDirectoryCompaniesApi,
   getNotListedCompanies as fetchNotListedCompaniesApi,
   promoteCompany as promoteCompanyApi,
+  createDirectoryCompany as createDirectoryCompanyApi,
   updateCompanyDirectoryVisibility as updateCompanyDirectoryVisibilityApi,
   getWebsiteLogos as fetchWebsiteLogosApi,
   createWebsiteLogo as createWebsiteLogoApi,
@@ -409,6 +410,7 @@ export default function CompanyLogoManagement() {
   const handleOpenEditDirectoryModal = (company) => {
     setIsViewModalOpen(false);
     setViewingCompany(null);
+    closeRouteId();
     setSelectedNotListedForAdd(null);
     setEditingDirectoryCompany(company);
     setIsAddDirectoryModalOpen(true);
@@ -506,30 +508,53 @@ export default function CompanyLogoManagement() {
     });
   }, [directoryCompanies, dirSearchTerm, dirCompanyTypeFilter]);
 
+  const buildDirectoryPayload = (companyData) => {
+    const payload = {
+      organizationName: companyData.companyName || companyData.organizationName,
+      website: companyData.companyWebsite || companyData.website,
+      companyIcon: companyData.companyIcon || companyData.logo,
+      companyType: companyData.companyType,
+      location: companyData.location,
+      industry: companyData.industry,
+      officialEmail: companyData.contactEmail || companyData.workEmail || companyData.officialEmail,
+    };
+
+    Object.keys(payload).forEach((k) => {
+      if (payload[k] === undefined || payload[k] === "") {
+        delete payload[k];
+      }
+    });
+
+    return payload;
+  };
+
   // Handler to Add New Company to Directory, Edit existing, or Add from Not Listed
   const handleSaveDirectoryCompany = async (newCompany) => {
+    const directoryPayload = buildDirectoryPayload(newCompany);
+
     // 1. If editing existing directory company
     if (editingDirectoryCompany) {
       const compId = editingDirectoryCompany._id || editingDirectoryCompany.id;
-      setDirectoryCompanies((prev) =>
-        prev.map((item) =>
-          (item._id === compId || item.id === compId)
-            ? {
-                ...item,
-                ...newCompany,
-                id: item.id || item._id,
-                totalRecruiters:
-                  item.totalRecruiters ?? newCompany.totalRecruiters ?? 1,
-                totalPost: item.totalPost ?? newCompany.totalPost ?? 1,
-                totalSelections:
-                  item.totalSelections ?? newCompany.totalSelections ?? 0,
-              }
-            : item
-        )
-      );
-      setEditingDirectoryCompany(null);
-      setIsAddDirectoryModalOpen(false);
-      return;
+      if (!compId || String(compId).length !== 24) {
+        toast.error("Cannot update: Company does not have a valid database ID.");
+        return false;
+      }
+
+      try {
+        const res = await promoteCompanyApi(compId, directoryPayload);
+        if (res.success) {
+          toast.success("Company updated successfully!");
+          setEditingDirectoryCompany(null);
+          setIsAddDirectoryModalOpen(false);
+          await loadDirectoryCompanies();
+          return true;
+        }
+        toast.error(res.message || res.error?.message || "Failed to update company");
+        return false;
+      } catch (err) {
+        toast.error(err.message || "Failed to update company");
+        return false;
+      }
     }
 
     // 2. If adding a company from Not Listed, call backend promote endpoint
@@ -541,42 +566,43 @@ export default function CompanyLogoManagement() {
       newCompany.id;
 
     if (notListedId && String(notListedId).length === 24) {
-      const promotionPayload = {
-        organizationName: newCompany.companyName,
-        website: newCompany.companyWebsite || newCompany.website,
-        companyIcon: newCompany.companyIcon || newCompany.logo,
-        companyType: newCompany.companyType,
-        location: newCompany.location,
-        industry: newCompany.industry,
-        officialEmail: newCompany.contactEmail || newCompany.workEmail,
-      };
-
-      Object.keys(promotionPayload).forEach((k) => {
-        if (promotionPayload[k] === undefined || promotionPayload[k] === "") {
-          delete promotionPayload[k];
-        }
-      });
-
       try {
-        const res = await promoteCompanyApi(notListedId, promotionPayload);
+        const res = await promoteCompanyApi(notListedId, directoryPayload);
         if (res.success) {
           toast.success("Company promoted to directory successfully!");
           setSelectedNotListedForAdd(null);
           setIsAddDirectoryModalOpen(false);
           await Promise.all([loadNotListedCompanies(), loadDirectoryCompanies()]);
-          return;
-        } else {
-          toast.error(res.message || res.error?.message || "Failed to promote company");
+          return true;
         }
+        toast.error(res.message || res.error?.message || "Failed to promote company");
+        return false;
       } catch (err) {
         toast.error(err.message || "Failed to promote company");
+        return false;
       }
     }
 
-    // Fallback refresh
-    setSelectedNotListedForAdd(null);
-    setIsAddDirectoryModalOpen(false);
-    await loadDirectoryCompanies();
+    // 3. Otherwise create a new verified directory company directly
+    try {
+      const res = await createDirectoryCompanyApi({
+        ...directoryPayload,
+        verificationStatus: "VERIFIED",
+        showInDirectory: true,
+      });
+      if (res.success) {
+        toast.success("Company added to directory successfully!");
+        setSelectedNotListedForAdd(null);
+        setIsAddDirectoryModalOpen(false);
+        await loadDirectoryCompanies();
+        return true;
+      }
+      toast.error(res.message || res.error?.message || "Failed to add company to directory");
+      return false;
+    } catch (err) {
+      toast.error(err.message || "Failed to add company to directory");
+      return false;
+    }
   };
 
   const handleExportWebsiteLogos = useCallback(() => {

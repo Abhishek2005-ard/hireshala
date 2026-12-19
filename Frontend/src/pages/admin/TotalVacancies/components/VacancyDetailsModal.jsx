@@ -1,6 +1,16 @@
 import { memo } from "react";
-import { isPremiumOpportunityRecord, resolveAdminRecruiterId, resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
-import { X } from "lucide-react";
+import { memo } from "react";
+
+import {
+  isPremiumOpportunityRecord,
+  resolveAdminRecruiterId,
+  resolveRecruiterDisplay,
+} from "../../../../utils/helper/adminMapperUtils";
+
+import { FileText, X } from "lucide-react";
+
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
+import { resolvePublicJobUrl } from "../utils/jobUrl";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 import { resolvePublicJobUrl } from "../utils/jobUrl";
 
@@ -31,7 +41,7 @@ const renderOptionalLink = (url, { allowInternalPath = false } = {}) => {
   );
 };
 
-const VacancyDetailsModal = ({ isOpen, onClose, vacancy }) => {
+const VacancyDetailsModal = ({ isOpen, onClose, vacancy, hideDescription = false }) => {
   if (!isOpen || !vacancy) return null;
 
   const jobUrl = resolvePublicJobUrl(vacancy);
@@ -190,12 +200,29 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy }) => {
               {/* Sub-sections: Description, Qualification, Skills */}
               <div className="pt-3 border-t border-[#F1F5F9] space-y-3.5 min-w-0">
                 <div className="min-w-0">
-                  <span className="block text-xs font-bold text-[#0F172A] mb-1">
+                  <span className="block text-xs font-bold text-[#0F172A] mb-1.5">
                     Job Description
                   </span>
-                  <p className="text-xs text-[#475569] leading-relaxed min-w-0 wrap-anywhere">
-                    {vacancy.description}
-                  </p>
+                  {hideDescription ? (
+                    <div className="flex items-start gap-2.5 rounded-lg border border-[#F1F5F9] bg-[#F8FAFC] px-3.5 py-2.5">
+                      <FileText
+                        className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-[#475569]">
+                          No job description available
+                        </p>
+                        <p className="text-[11px] text-[#64748B] mt-0.5">
+                          The employer has not provided a job description for this vacancy.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#475569] leading-relaxed min-w-0 wrap-anywhere">
+                      {vacancy.description}
+                    </p>
+                  )}
                 </div>
 
                 <div className="min-w-0">

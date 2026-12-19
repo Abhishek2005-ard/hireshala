@@ -110,9 +110,7 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
             recruiter.portalMode === "managed_hiring" ||
             response.data?.data?.user?.isManagedHiring ||
             detectedRole === "managed_hiring_recruiter" ||
-            detectedRole === "managed_recruiter" ||
-            recruiterEmail === "recruiter@hireshala.com" ||
-            recruiterEmail === "rishab@hireshala.com"
+            detectedRole === "managed_recruiter"
           );
 
           if (portalType === "managed" && !isManagedAccount) {

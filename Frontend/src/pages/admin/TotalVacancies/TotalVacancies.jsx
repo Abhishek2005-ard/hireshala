@@ -488,6 +488,7 @@ export default function TotalVacancies() {
         isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
         vacancy={activeVacancy}
+        hideDescription
       />
     </div>
   );

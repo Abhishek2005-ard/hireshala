@@ -157,7 +157,7 @@ const Shortlisted = () => {
       return;
     }
     try {
-      const res = await updateRecruiterApplicationStatus(candidate.applicationId, "ACCEPTED");
+      const res = await updateRecruiterApplicationStatus(candidate.applicationId, "SELECTED");
       if (!res?.success) {
         toast.error(res?.message || "Failed to select candidate");
         return;
@@ -270,7 +270,7 @@ const Shortlisted = () => {
            
             <button
               type="button"
-              onClick={() => setStatusToConfirm({ candidate, statusCode: "ACCEPTED", statusLabel: "Selected" })}
+              onClick={() => setStatusToConfirm({ candidate, statusCode: "SELECTED", statusLabel: "Selected" })}
               className="h-7 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 bg-emerald-50 rounded-md transition-all border border-emerald-200/70 inline-flex items-center gap-1 cursor-pointer"
               title="Select Candidate"
             >
