@@ -283,7 +283,7 @@ describe("PartnerCompanies list removal workflow", () => {
   });
 
   it("shows default grey company icon instead of HireShala logo when a company has no uploaded icon", async () => {
-    h.getDirectoryCompanies.mockResolvedValueOnce({
+    h.getDirectoryCompanies.mockResolvedValue({
       success: true,
       data: {
         data: {

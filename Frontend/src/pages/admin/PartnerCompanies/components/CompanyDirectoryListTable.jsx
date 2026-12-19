@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ExternalLink, Building2, Search, ChevronDown, Plus } from "lucide-react";
 import AdminDataTable from "../../../../components/admin/common/AdminDataTable";
 import ExportButton from "../../../../components/admin/common/ExportButton";
@@ -71,17 +71,10 @@ export default function CompanyDirectoryListTable({
         headerClassName: "py-3 px-3 text-center font-medium text-slate-400 whitespace-nowrap",
         cellClassName: "py-2.5 px-3 text-center whitespace-nowrap",
         render: (row) => (
-          <div className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200/90 bg-white p-1 shadow-2xs">
-            {row.companyIcon ? (
-              <img
-                src={row.companyIcon}
-                alt={row.companyName}
-                className="w-full h-full object-contain"
-              />
-            ) : (
-              <Building2 size={15} className="text-slate-400" />
-            )}
-          </div>
+          <CompanyDirectoryIcon
+            iconUrl={row.companyIcon || row.logoUrl || row.logo}
+            companyName={row.companyName}
+          />
         ),
       },
       {
