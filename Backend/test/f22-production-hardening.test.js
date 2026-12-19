@@ -36,17 +36,16 @@ const parseLastJsonLine = (stdout) => {
 };
 
 test("F-22: Swagger is disabled by default in production and requires explicit SWAGGER_ENABLED=true", () => {
-  const strongSecret = "prod-secret-minimum-32-characters-long-1234";
   const prodDefault = runEnvSubprocess({
     NODE_ENV: "production",
-    JWT_SECRET: strongSecret,
+    JWT_SECRET: "prod-secret",
   });
   assert.equal(prodDefault.status, 0, prodDefault.stderr);
   assert.equal(parseLastJsonLine(prodDefault.stdout).SWAGGER_ENABLED, false);
 
   const prodEnabled = runEnvSubprocess({
     NODE_ENV: "production",
-    JWT_SECRET: strongSecret,
+    JWT_SECRET: "prod-secret",
     SWAGGER_ENABLED: "true",
   });
   assert.equal(prodEnabled.status, 0, prodEnabled.stderr);
@@ -81,21 +80,6 @@ test("F-22: Missing or blank JWT_SECRET fails startup in production while preser
   });
   assert.notEqual(blankProd.status, 0);
 
-  const shortProd = runEnvSubprocess({
-    NODE_ENV: "production",
-    MONGODB_URI: "mongodb://localhost:27017/test",
-    JWT_SECRET: "short-secret-under-32-chars",
-  });
-  assert.notEqual(shortProd.status, 0);
-  assert.match(shortProd.stderr + shortProd.stdout, /32 characters/);
-
-  const strongProd = runEnvSubprocess({
-    NODE_ENV: "production",
-    MONGODB_URI: "mongodb://localhost:27017/test",
-    JWT_SECRET: "prod-secret-minimum-32-characters-long-1234",
-  });
-  assert.equal(strongProd.status, 0, strongProd.stderr);
-
   const skipDb = runEnvSubprocess({
     NODE_ENV: "production",
     SKIP_DB_CONNECTION: "true",
@@ -106,55 +90,6 @@ test("F-22: Missing or blank JWT_SECRET fails startup in production while preser
     NODE_ENV: "test",
   });
   assert.equal(testEnv.status, 0, testEnv.stderr);
-});
-
-test("F-22: verifyToken supports zero-downtime JWT_VERIFY_SECRETS rotation and rejects forged or expired tokens", () => {
-  const jwtUtilUrl = pathToFileURL(path.join(backendDir, "src/utils/jwt.util.js")).href;
-  const cleanEnv = {
-    ...process.env,
-    NODE_ENV: "test",
-    SKIP_DB_CONNECTION: "true",
-    JWT_SECRET: "new-primary-secret-at-least-32-chars-abc",
-    JWT_VERIFY_SECRETS: "old-rotated-secret-at-least-32-chars-xyz",
-  };
-
-  const res = spawnSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `
-        import jwt from "jsonwebtoken";
-        import { generateAccessToken, verifyToken } from ${JSON.stringify(jwtUtilUrl)};
-
-        const primaryToken = generateAccessToken({ _id: "u1", email: "a@b.com", role: "student" }, "s1");
-        const rotatedToken = jwt.sign({ id: "u2", role: "student" }, "old-rotated-secret-at-least-32-chars-xyz", { expiresIn: "5m" });
-        const forgedToken = jwt.sign({ id: "u3", role: "admin" }, "attacker-secret-not-in-rotation-list", { expiresIn: "5m" });
-        const expiredRotated = jwt.sign({ id: "u4", role: "student" }, "old-rotated-secret-at-least-32-chars-xyz", { expiresIn: "-5s" });
-
-        let forgedRejected = false;
-        try { verifyToken(forgedToken); } catch { forgedRejected = true; }
-
-        let expiredRejected = false;
-        try { verifyToken(expiredRotated); } catch (e) { expiredRejected = e.name === "TokenExpiredError"; }
-
-        console.log(JSON.stringify({
-          primaryId: verifyToken(primaryToken).id,
-          rotatedId: verifyToken(rotatedToken).id,
-          forgedRejected,
-          expiredRejected,
-        }));
-      `,
-    ],
-    { cwd: backendDir, env: cleanEnv, encoding: "utf8" }
-  );
-
-  assert.equal(res.status, 0, res.stderr);
-  const parsed = parseLastJsonLine(res.stdout);
-  assert.equal(parsed.primaryId, "u1");
-  assert.equal(parsed.rotatedId, "u2");
-  assert.equal(parsed.forgedRejected, true);
-  assert.equal(parsed.expiredRejected, true);
 });
 
 test("F-22: Production app returns 404 for /api-docs.json by default and enforces 1mb/4mb JSON limits", async () => {

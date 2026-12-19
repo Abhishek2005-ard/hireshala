@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import logger from "./logger.config.js";
 
 dotenv.config({ quiet: true });
-
+ 
 const toArray = (value, fallback = []) => {
   if (!value) return fallback;
 
@@ -26,7 +26,6 @@ const env = {
   SKIP_DB_CONNECTION: process.env.SKIP_DB_CONNECTION === "true",
 
   JWT_SECRET: process.env.JWT_SECRET,
-  JWT_VERIFY_SECRETS: toArray(process.env.JWT_VERIFY_SECRETS, []),
   JWT_ACCESS_EXPIRY: process.env.JWT_ACCESS_EXPIRY || "15m",
   JWT_REFRESH_EXPIRY: process.env.JWT_REFRESH_EXPIRY || "7d",
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
@@ -69,21 +68,21 @@ const env = {
 
 env.IS_CLOUDINARY_CONFIGURED = Boolean(
   env.CLOUDINARY_CLOUD_NAME &&
-  env.CLOUDINARY_API_KEY &&
-  env.CLOUDINARY_API_SECRET
+    env.CLOUDINARY_API_KEY &&
+    env.CLOUDINARY_API_SECRET
 );
 
 env.IS_MAILER_CONFIGURED = Boolean(
   env.SMTP_HOST &&
-  env.SMTP_USER &&
-  env.SMTP_PASS &&
-  env.MAIL_FROM_ADDRESS
+    env.SMTP_USER &&
+    env.SMTP_PASS &&
+    env.MAIL_FROM_ADDRESS
 );
 
 env.IS_WHATSAPP_CONFIGURED = Boolean(
   env.WHATSAPP_ENABLED &&
-  env.WHATSAPP_PHONE_NUMBER_ID &&
-  env.WHATSAPP_ACCESS_TOKEN
+    env.WHATSAPP_PHONE_NUMBER_ID &&
+    env.WHATSAPP_ACCESS_TOKEN
 );
 
 if (!env.MONGODB_URI && !env.SKIP_DB_CONNECTION) {
@@ -102,14 +101,6 @@ if (!trimmedJwtSecret) {
     throw new Error("JWT_SECRET must be defined and non-empty in production.");
   }
   logger.warn("JWT_SECRET is not defined. Auth-protected flows will not work until it is set.");
-} else if (trimmedJwtSecret.length < 32) {
-  if (isStrictProdStartup) {
-    logger.error("Fatal: JWT_SECRET must be at least 32 characters in production.");
-    throw new Error("JWT_SECRET must be at least 32 characters (256-bit) in production.");
-  }
-  if (!env.SKIP_DB_CONNECTION && process.env.NODE_ENV !== "test") {
-    logger.warn("JWT_SECRET is shorter than 32 characters; use a 256-bit+ secret in production.");
-  }
 }
 
 export default env;
