@@ -122,8 +122,13 @@ export default function RecruiterLogin() {
 
         toast.success("Login successful! Welcome back.");
 
+        const isFirstTimeRecruiter = Boolean(
+          !isManagedHiring && result.data?.isFirstLogin
+        );
         const defaultDest = isManagedHiring
           ? "/premium-hr-recruiter/dashboard"
+          : isFirstTimeRecruiter
+          ? "/recruiter/info"
           : "/recruiter/dashboard";
         const rawFrom =
           location.state?.from?.pathname ||
@@ -131,7 +136,7 @@ export default function RecruiterLogin() {
 
         let targetDest = defaultDest;
 
-        if (rawFrom) {
+        if (!isFirstTimeRecruiter && rawFrom) {
           if (isManagedHiring) {
             if (rawFrom.startsWith("/recruiter-manage-hiring")) {
               targetDest = rawFrom.replace(/^\/recruiter-manage-hiring/, "/premium-hr-recruiter");
