@@ -173,6 +173,66 @@ export const candidateStudentsExportQuerySchema = z
   })
   .strict();
 
+export const updateStudentParamsSchema = z
+  .object({
+    id: z.string().trim().min(1, "Student identifier is required").max(64),
+  })
+  .strict();
+
+const scalarOrNullString = (max = 200) =>
+  z.union([z.string().trim().max(max), z.null()]).optional();
+
+export const updateStudentBodySchema = z
+  .object({
+    firstName: z.string().trim().max(100).optional(),
+    lastName: z.string().trim().max(100).optional(),
+    name: z.string().trim().max(200).optional(),
+    email: z.string().trim().email("Valid email is required").max(254).optional(),
+    gender: z.string().trim().max(50).optional(),
+    dob: scalarOrNullString(40),
+    dateOfBirth: scalarOrNullString(40),
+    mobileNo: scalarOrNullString(20),
+    contactNumber: scalarOrNullString(20),
+    phone: scalarOrNullString(20),
+    birthplaceState: z.string().trim().max(100).optional(),
+    currentCity: z.string().trim().max(100).optional(),
+    currentState: z.string().trim().max(100).optional(),
+    address: z.string().trim().max(500).optional(),
+    collegeName: z.string().trim().max(200).optional(),
+    collegeState: z.string().trim().max(100).optional(),
+    degree: z.string().trim().max(120).optional(),
+    passingYear: z.union([z.number().int().min(1950).max(2100), z.string().trim().max(10), z.null()]).optional(),
+    tenthPercentage: z.string().trim().max(50).optional(),
+    twelfthPercentage: z.string().trim().max(50).optional(),
+    workingExperience: scalarOrNullString(100),
+    totalExperience: scalarOrNullString(100),
+    totalExp: z.union([z.number().min(0).max(80), z.string().trim().max(100), z.null()]).optional(),
+    internshipExp: z.union([z.boolean(), z.string().trim().max(20)]).optional(),
+    fullTimeExp: z.union([z.boolean(), z.string().trim().max(20)]).optional(),
+    experience: z
+      .object({
+        workingExperience: scalarOrNullString(100),
+        totalExperience: scalarOrNullString(100),
+        hasInternshipExperience: z.union([z.boolean(), z.string().trim().max(20)]).optional(),
+        hasFullTimeExperience: z.union([z.boolean(), z.string().trim().max(20)]).optional(),
+      })
+      .strict()
+      .optional(),
+    whichRoleLookingFor: z.union([z.array(z.string().trim().max(100)), z.string().trim().max(500)]).optional(),
+    opportunities: z.union([z.array(z.string().trim().max(100)), z.string().trim().max(500)]).optional(),
+    workMode: z.string().trim().max(60).optional(),
+    availability: z.string().trim().max(60).optional(),
+    openToWork: z.union([z.boolean(), z.string().trim().max(20)]).optional(),
+    resumeUrl: z.string().trim().max(1000).optional(),
+    resume: z
+      .object({
+        url: z.string().trim().max(1000).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
 export const validateCandidateStatsQuery = parseRequestPart(
   candidateStatsQuerySchema,
   "query",
@@ -186,4 +246,14 @@ export const validateCandidateStudentsQuery = parseRequestPart(
 export const validateCandidateStudentsExportQuery = parseRequestPart(
   candidateStudentsExportQuerySchema,
   "query",
+);
+
+export const validateUpdateStudentParams = parseRequestPart(
+  updateStudentParamsSchema,
+  "params",
+);
+
+export const validateUpdateStudentBody = parseRequestPart(
+  updateStudentBodySchema,
+  "body",
 );

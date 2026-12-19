@@ -13,7 +13,7 @@ const toArray = (value, fallback = []) => {
 };
 
 const env = {
-  NODE_ENV: process.env.NODE_ENV || "development",
+  NODE_ENV: process.env.NODE_ENV || "production",
   APP_NAME: process.env.APP_NAME || "HireShala API",
   PORT: process.env.PORT || 5000,
   API_BASE_URL: process.env.API_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 5000}`,

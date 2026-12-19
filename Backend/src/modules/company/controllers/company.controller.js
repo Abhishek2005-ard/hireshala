@@ -244,6 +244,8 @@ export const getAllCompanyLogosController = asyncHandler(async (req, res) => {
 export const getHomepageLogosController = asyncHandler(async (req, res) => {
   const companies = await getHomepageLogosService();
 
+  res.set("Cache-Control", "no-store");
+
   return res
     .status(200)
     .json(
@@ -327,6 +329,7 @@ export const updateCompanyDirectoryVisibilityController = asyncHandler(
 
 export const getWebsiteLogosController = asyncHandler(async (req, res) => {
   const companies = await getWebsiteLogosService();
+  res.set("Cache-Control", "no-store");
   return res.status(200).json(
     new ApiResponse(200, companies, "Website logos fetched successfully.")
   );

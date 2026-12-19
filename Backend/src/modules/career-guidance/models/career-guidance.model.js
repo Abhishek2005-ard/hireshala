@@ -131,6 +131,10 @@ const careerGuidanceSchema = new mongoose.Schema(
   }
 );
 
+careerGuidanceSchema.index({ paymentStatus: 1, createdAt: -1 });
+careerGuidanceSchema.index({ bookingStatus: 1 });
+careerGuidanceSchema.index({ "tickets._id": 1 });
+
 export default mongoose.model(
   "CareerGuidance",
   careerGuidanceSchema

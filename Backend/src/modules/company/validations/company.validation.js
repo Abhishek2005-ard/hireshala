@@ -16,6 +16,8 @@ const objectIdSchema = z
     "Invalid Company Id",
   );
 
+const HEADQUARTERS_LOCATION_REGEX = /^(?=.*[a-zA-Z])[a-zA-Z0-9\s,.\-/]+$/;
+
 // Converts empty string to undefined.
 // Useful for optional form fields.
 const emptyStringToUndefined = (value) => {
@@ -117,7 +119,15 @@ const companyBaseSchema = z
 
     headquartersLocation: z.preprocess(
       emptyStringToUndefined,
-      z.string().trim().max(200).optional(),
+      z
+        .string()
+        .trim()
+        .max(200)
+        .regex(
+          HEADQUARTERS_LOCATION_REGEX,
+          "Please enter a valid headquarters location containing at least one alphabetic character.",
+        )
+        .optional(),
     ),
 
     fullAddress: z.preprocess(

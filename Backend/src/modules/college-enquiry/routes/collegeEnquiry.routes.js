@@ -7,6 +7,7 @@ import {
 import { validateCreateCollegeEnquiry, validateUpdateCollegeEnquiry } from "../validations/collegeEnquiry.validation.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../middlewares/admin.middleware.js";
+import { publicEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = Router();
 
@@ -131,7 +132,7 @@ const router = Router();
  *       400:
  *         description: Validation failed
  */
-router.post("/", validateCreateCollegeEnquiry, createCollegeEnquiryController);
+router.post("/", publicEnquiryRateLimiter, validateCreateCollegeEnquiry, createCollegeEnquiryController);
 
 // admin fetching enquiry lists of colleges and TPO/placement teams.
 /**

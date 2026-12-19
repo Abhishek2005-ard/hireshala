@@ -13,10 +13,7 @@ import RecruiterAccessAction, {
 
 const clientsByUserId = new Map();
 
-const extractStreamToken = (req) => {
-  if (typeof req.query?.token === "string" && req.query.token.trim()) {
-    return req.query.token.trim();
-  }
+export const extractStreamToken = (req) => {
   if (req.cookies?.accessToken) {
     return req.cookies.accessToken;
   }

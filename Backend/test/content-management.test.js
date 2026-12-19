@@ -21,6 +21,10 @@ const {
   validatePricingParams,
   validateUpdatePricing,
 } = await import("../src/modules/admin/content-management/validations/content-management.validation.js");
+const {
+  getAllPricingModelsController,
+  getPricingModelByIdController,
+} = await import("../src/modules/admin/content-management/controllers/content-management.controller.js");
 
 /* =========================================================================
    MODEL TESTS
@@ -152,4 +156,117 @@ test("Update Pricing validation accepts valid fields", () => {
   assert.ok(nextCalled);
   assert.equal(req.validatedBody.price, 500);
   assert.equal(req.validatedBody.isActive, false);
+});
+
+/* =========================================================================
+   CONTROLLER TESTS (.lean() PricingModel endpoints)
+   ========================================================================= */
+
+test("getAllPricingModelsController queries sorted lean pricing models and returns 200 ApiResponse", async (t) => {
+  const origFind = PricingModel.find;
+  t.after(() => {
+    PricingModel.find = origFind;
+  });
+
+  const rows = [
+    { _id: "p1", key: "FREE_JOB_POST", price: 0, isActive: true },
+    { _id: "p2", key: "PAID_JOB_POST", price: 999, isActive: true },
+  ];
+  let sortArg = null;
+  let leanCalled = false;
+
+  PricingModel.find = () => ({
+    sort: (arg) => {
+      sortArg = arg;
+      return {
+        lean: async () => {
+          leanCalled = true;
+          return rows;
+        },
+      };
+    },
+  });
+
+  const res = {
+    statusCode: 0,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+
+  await new Promise((resolve, reject) => {
+    getAllPricingModelsController({}, res, (err) => (err ? reject(err) : resolve()));
+    setImmediate(resolve);
+  });
+
+  assert.deepEqual(sortArg, { createdAt: 1 });
+  assert.equal(leanCalled, true);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.success, true);
+  assert.deepEqual(res.body.data, rows);
+});
+
+test("getPricingModelByIdController queries lean document by id and forwards 404 when missing", async (t) => {
+  const origFindById = PricingModel.findById;
+  t.after(() => {
+    PricingModel.findById = origFindById;
+  });
+
+  const doc = { _id: "p2", key: "PAID_JOB_POST", price: 999, isActive: true };
+  let capturedId = null;
+  let leanCalled = false;
+
+  PricingModel.findById = (id) => {
+    capturedId = id;
+    return {
+      lean: async () => {
+        leanCalled = true;
+        return id === "p2" ? doc : null;
+      },
+    };
+  };
+
+  const res = {
+    statusCode: 0,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+
+  await new Promise((resolve, reject) => {
+    getPricingModelByIdController(
+      { validatedParams: { pricingId: "p2" } },
+      res,
+      (err) => (err ? reject(err) : resolve()),
+    );
+    setImmediate(resolve);
+  });
+
+  assert.equal(capturedId, "p2");
+  assert.equal(leanCalled, true);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.success, true);
+  assert.deepEqual(res.body.data, doc);
+
+  const missingErr = await new Promise((resolve) => {
+    getPricingModelByIdController(
+      { validatedParams: { pricingId: "missing-id" } },
+      res,
+      (err) => resolve(err),
+    );
+  });
+  assert.ok(missingErr);
+  assert.equal(missingErr.statusCode, 404);
 });

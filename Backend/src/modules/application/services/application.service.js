@@ -20,6 +20,61 @@ import applicationSubmittedTemplate from "../../../templates/emails/application-
 import paymentRepository from "../../payment/repositories/payment.repository.js";
 import { PAYMENT_MODULES } from "../../payment/models/payment.model.js";
 
+const formatApplicationStatus = (value) => {
+  if (!value) return "N/A";
+  if (value === "ONHOLD") return "On Hold";
+  return value
+    .split("_")
+    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+    .join(" ");
+};
+
+const sendApplicationStatusUpdateEmailSafely = async ({
+  application,
+  previousApplication,
+}) => {
+  try {
+    const userId = application.candidateId?._id || application.candidateId;
+    const [user, candidate] = await Promise.all([
+      User.findById(userId).select("email"),
+      findCandidateByUserId(userId),
+    ]);
+
+    if (!user?.email) {
+      logger.warn("Skipped application status email: student email not found", {
+        applicationId: String(application._id),
+        userId: String(userId),
+      });
+      return;
+    }
+
+    const opportunity =
+      previousApplication.jobId || previousApplication.internshipId;
+    const company = opportunity?.companyId;
+    const latestStatusChange =
+      application.statusHistory?.[application.statusHistory.length - 1];
+
+    await emailService.sendApplicationStatusUpdatedEmail({
+      to: user.email,
+      studentName: [candidate?.firstName, candidate?.lastName]
+        .filter((part) => typeof part === "string" && part.trim())
+        .map((part) => part.trim())
+        .join(" "),
+      opportunityTitle: opportunity?.title,
+      companyName:
+        company?.organizationName || company?.name || opportunity?.companyName,
+      applicationId: application.applicationCode || String(application._id),
+      previousStatus: formatApplicationStatus(previousApplication.status),
+      newStatus: formatApplicationStatus(application.status),
+      updatedOn: latestStatusChange?.changedAt || application.updatedAt,
+    });
+  } catch (error) {
+    logger.error("Failed to send application status update email", {
+      applicationId: String(application?._id || ""),
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
 
 
 async function resolveOpenOpportunity(data) {
@@ -538,6 +593,8 @@ const updateApplicationStatus = async (
         throw new ApiError(400, "Invalid status value");
     }
 
+    const previousApplication =
+      await applicationRepository.getApplicationById(applicationId);
     const application = await applicationRepository.updateApplicationStatus(
       applicationId,
       status,
@@ -545,6 +602,13 @@ const updateApplicationStatus = async (
       joiningDate,
       workMode,
     );
+    if (previousApplication?.status !== application.status) {
+      await sendApplicationStatusUpdateEmailSafely({
+        application,
+        previousApplication,
+      });
+    }
+
     const notification = {
       [Status.SHORTLISTED]: {
         title: "Application Shortlisted",

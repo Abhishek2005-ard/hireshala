@@ -109,27 +109,31 @@ const updateBookingStatus = async (
 
 
 const getDashboardStatistics = async () => {
-  const totalConsultations = await CareerGuidance.countDocuments();
-
-  const successfulPayments = await CareerGuidance.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.SUCCESS,
-  });
-
-  const pendingPayments = await CareerGuidance.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.PENDING,
-  });
-
-  const pending = await CareerGuidance.countDocuments({
-    bookingStatus: BOOKING_STATUSES.PENDING,
-  });
-
-  const onHold = await CareerGuidance.countDocuments({
-    bookingStatus: BOOKING_STATUSES.ON_HOLD,
-  });
-
-  const completed = await CareerGuidance.countDocuments({
-    bookingStatus: BOOKING_STATUSES.COMPLETED,
-  });
+  const [
+    totalConsultations,
+    successfulPayments,
+    pendingPayments,
+    pending,
+    onHold,
+    completed,
+  ] = await Promise.all([
+    CareerGuidance.countDocuments(),
+    CareerGuidance.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    }),
+    CareerGuidance.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.PENDING,
+    }),
+    CareerGuidance.countDocuments({
+      bookingStatus: BOOKING_STATUSES.PENDING,
+    }),
+    CareerGuidance.countDocuments({
+      bookingStatus: BOOKING_STATUSES.ON_HOLD,
+    }),
+    CareerGuidance.countDocuments({
+      bookingStatus: BOOKING_STATUSES.COMPLETED,
+    }),
+  ]);
 
   return {
     totalConsultations,

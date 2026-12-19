@@ -264,6 +264,9 @@ const pickAllowedInternshipFields = (source = {}) =>
     ),
   );
 
+const isPremiumPlanValue = (val) =>
+  typeof val === "string" && val.toUpperCase() === "PREMIUM";
+
 async function resolveInternshipStatus(
   internshipData,
   recruiter,
@@ -277,6 +280,15 @@ async function resolveInternshipStatus(
     : INTERNSHIP_STATUS.UNDER_REVIEW;
 
   if (isStarterPlan) {
+    if (!isAdminManaged && internshipData.status !== INTERNSHIP_STATUS.DRAFT) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertStarterServiceAvailable } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      await assertStarterServiceAvailable(PricingModel);
+    }
     return internshipData.status === INTERNSHIP_STATUS.DRAFT
       ? INTERNSHIP_STATUS.DRAFT
       : INTERNSHIP_STATUS.PENDING_PAYMENT;
@@ -440,10 +452,11 @@ export const getRecruiterInternshipByIdService = async (
 
 export const updateInternshipService = async (
   internshipId,
-  internshipData,
+  rawInternshipData,
   userId,
 ) => {
   try {
+    const internshipData = pickAllowedInternshipFields(rawInternshipData);
     const recruiter = await findRecruiterByUserId(userId);
 
     const internship = await findInternshipById(internshipId);
@@ -502,6 +515,20 @@ export const updateInternshipService = async (
       throw new ApiError(
         403,
         "Only admin can set this status.",
+        CODES.STATUS_NOT_ALLOWED,
+      );
+    }
+
+    if (
+      newStatus === INTERNSHIP_STATUS.UNDER_REVIEW &&
+      !internship.isPaid &&
+      (internship.status === INTERNSHIP_STATUS.PENDING_PAYMENT ||
+        isPremiumPlanValue(fields.postingPlan ?? internship.postingPlan) ||
+        isPremiumPlanValue(fields.plan ?? internship.plan))
+    ) {
+      throw new ApiError(
+        403,
+        "Pending payment or unpaid premium internships cannot transition to under review without verified payment.",
         CODES.STATUS_NOT_ALLOWED,
       );
     }
@@ -571,9 +598,6 @@ export const updateInternshipService = async (
         internship.isActive = false;
       }
     }
-
-    const isPremiumPlanValue = (val) =>
-      typeof val === "string" && val.toUpperCase() === "PREMIUM";
 
     const isPublishingFreeDraft =
       !isAdminManaged &&

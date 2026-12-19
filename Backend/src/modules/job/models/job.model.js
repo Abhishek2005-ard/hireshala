@@ -45,14 +45,12 @@ const jobSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",
       required: [true, "Company id is required"],
-      index: true,
     },
 
     recruiterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Recruiter",
       required: [true, "Recruiter id is required"],
-      index: true,
     },
 
     jobId: {
@@ -242,7 +240,6 @@ const jobSchema = new mongoose.Schema(
       type: String,
       enum: Object.values(JOB_STATUS),
       default: JOB_STATUS.DRAFT,
-      index: true,
     },
     deletionReason: {
       type: String,
@@ -347,6 +344,9 @@ jobSchema.index({
 });
 
 jobSchema.index({ workMode: 1, status: 1, createdAt: -1 });
+jobSchema.index({ status: 1, applicationEndDate: 1, createdAt: -1, _id: -1 });
+jobSchema.index({ recruiterId: 1, status: 1, createdAt: -1 });
+jobSchema.index({ companyId: 1, status: 1, createdAt: -1 });
 
 jobSchema.virtual("isExpired").get(function () {
   return this.status === JOB_STATUS.EXPIRED || isDeadlinePassed(this.applicationEndDate);

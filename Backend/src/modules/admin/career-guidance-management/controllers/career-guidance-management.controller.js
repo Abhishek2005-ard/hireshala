@@ -32,7 +32,7 @@ export const getGuidanceRequestByIdController = asyncHandler(async (req, res) =>
 });
 
 export const createGuidanceRequestController = asyncHandler(async (req, res) => {
-  const request = await createGuidanceRequestService(req.body);
+  const request = await createGuidanceRequestService(req.validatedBody || req.body);
   res.status(201).json(new ApiResponse(201, request, "Guidance request created successfully"));
 });
 

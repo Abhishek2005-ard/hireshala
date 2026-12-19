@@ -34,6 +34,7 @@ import {
 
 import { validate } from "../../../middlewares/validate.middleware.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { signupRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 import { requireRecruiter } from "../permissions/recruiter.permissions.js";
 import {
   validateCreateCompany,
@@ -246,6 +247,7 @@ const router = Router();
 
 router.post(
   "/signup",
+  signupRateLimiter,
   validate(recruiterSignupSchema),
   signupRecruiter
 );

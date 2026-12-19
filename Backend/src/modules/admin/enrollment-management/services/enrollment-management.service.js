@@ -13,7 +13,9 @@ import {
   findEnrollmentByIdWithDetails,
 } from "../repositories/enrollment-management.repository.js";
 import Refund from "../models/refund.model.js";
-import InternshipEnrollment from "../models/internship-enrollment.model.js";
+import InternshipEnrollment, {
+  parseValidDurationDays,
+} from "../models/internship-enrollment.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import User from "../../../auth/models/user.model.js";
 import Payment, {
@@ -25,6 +27,7 @@ import { ensureEnrollmentAtomic } from "../../../premium/services/internshipProg
 import PricingModel, { PRICING_KEYS } from "../../content-management/models/pricing-model.model.js";
 import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 import logger from "../../../../config/logger.config.js";
+import formatInternshipEnrollmentId from "../utils/internshipEnrollmentId.util.js";
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
@@ -686,7 +689,6 @@ export const deleteLaunchpadOfflinePayment = async (
 // internship
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const INTERNSHIP_CYCLE_DAYS = 30;
 const IST_TIMEZONE = "Asia/Kolkata";
 const istDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: IST_TIMEZONE,
@@ -730,24 +732,32 @@ export const formatTimeCycleLabel = (remainingDays) =>
   remainingDays === 1 ? "1 Day" : `${remainingDays} Days`;
 
 /**
- * Computes 30-day internship countdown from a successful payment timestamp
- * using Asia/Kolkata (IST) calendar dates without clamping overdue values.
+ * Computes remaining internship time-cycle countdown from the enrollment start
+ * timestamp and saved duration snapshot using Asia/Kolkata (IST) calendar dates.
+ * Never returns negative remaining days or invents a fallback duration.
  */
 export const calculateInternshipTimeCycle = (
-  paymentTimestamp,
-  referenceNow = new Date()
+  enrollmentTimestamp,
+  referenceNow = new Date(),
+  durationDays = null
 ) => {
-  const paidDay = toISTDayNumber(paymentTimestamp);
-  const currentDay = toISTDayNumber(referenceNow);
-  if (paidDay === null || currentDay === null) {
+  const parsedDuration = parseValidDurationDays(durationDays);
+  if (parsedDuration === null) {
     return null;
   }
 
-  const elapsedDays = currentDay - paidDay;
-  const remainingDays = INTERNSHIP_CYCLE_DAYS - elapsedDays;
+  const startDay = toISTDayNumber(enrollmentTimestamp);
+  const currentDay = toISTDayNumber(referenceNow);
+  if (startDay === null || currentDay === null) {
+    return null;
+  }
+
+  const elapsedDays = Math.max(0, currentDay - startDay);
+  const remainingDays = Math.max(0, parsedDuration - elapsedDays);
   return {
     elapsedDays,
     remainingDays,
+    enrolledDurationDays: parsedDuration,
     timeCycle: formatTimeCycleLabel(remainingDays),
   };
 };
@@ -788,6 +798,47 @@ const buildInternshipPaymentMap = async (candidateIds) => {
   return paymentMap;
 };
 
+const resolveTimeCycleFields = (enrollment, paymentTimestamp, referenceNow) => {
+  const enrolledDurationDays = parseValidDurationDays(
+    enrollment?.enrolledDurationDays
+  );
+
+  if (enrolledDurationDays !== null) {
+    const startTimestamp =
+      paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
+    const computedCycle = startTimestamp
+      ? calculateInternshipTimeCycle(
+          startTimestamp,
+          referenceNow,
+          enrolledDurationDays
+        )
+      : null;
+
+    return {
+      enrolledDurationDays,
+      remainingDays: computedCycle ? computedCycle.remainingDays : null,
+      timeCycle: computedCycle ? computedCycle.timeCycle : "Not recorded",
+    };
+  }
+
+  // Legacy records created before duration snapshots: preserve explicit positive seeded values,
+  // and never substitute a hardcoded duration or live Pricing Management timeline.
+  const legacyDays = parseValidDurationDays(enrollment?.timeCycle);
+  if (legacyDays !== null) {
+    return {
+      enrolledDurationDays: null,
+      remainingDays: legacyDays,
+      timeCycle: formatTimeCycleLabel(legacyDays),
+    };
+  }
+
+  return {
+    enrolledDurationDays: null,
+    remainingDays: null,
+    timeCycle: "Not recorded",
+  };
+};
+
 const formatEnrollmentFields = (
   enrollment,
   payment = null,
@@ -814,30 +865,19 @@ const formatEnrollmentFields = (
   else if (displayStatus === "COMPLETED") displayStatus = "Completed";
 
   const paymentTimestamp = getSuccessfulPaymentTimestamp(payment);
-  const computedCycle = paymentTimestamp
-    ? calculateInternshipTimeCycle(paymentTimestamp, referenceNow)
-    : null;
-
-  let remainingDays;
-  let timeCycle;
-  if (computedCycle) {
-    remainingDays = computedCycle.remainingDays;
-    timeCycle = computedCycle.timeCycle;
-  } else {
-    const fallbackDays = Number.isFinite(Number(enrollment?.timeCycle))
-      ? Number(enrollment.timeCycle)
-      : 0;
-    remainingDays = fallbackDays;
-    timeCycle = `${fallbackDays.toString().padStart(2, "0")} Days`;
-  }
+  const { enrolledDurationDays, remainingDays, timeCycle } =
+    resolveTimeCycleFields(enrollment, paymentTimestamp, referenceNow);
 
   const feePaid = payment?.amount != null ? `₹${payment.amount.toLocaleString("en-IN")}` : null;
   const internshipProfile =
     enrollment.applicationId?.internshipProgramSelection?.internshipProgram ||
     enrollment.internshipId?.title ||
     "Internship Program";
+  const enrollmentDateSource =
+    parseValidDate(enrollment?.createdAt) ?? paymentTimestamp;
 
   return {
+    enrollmentId: formatInternshipEnrollmentId(enrollment),
     name,
     email,
     phone,
@@ -847,6 +887,7 @@ const formatEnrollmentFields = (
     rawStatus: enrollment.status || "PENDING",
     timeCycle,
     remainingDays,
+    enrolledDurationDays,
     paymentDate: paymentTimestamp ? paymentTimestamp.toISOString() : null,
     feePaid,
     internshipProfile,
@@ -857,11 +898,12 @@ const formatEnrollmentFields = (
     branch: candidate?.academics?.higherEducation?.stream || null,
     degree: candidate?.academics?.higherEducation?.degree || null,
     yearOfPassing: candidate?.academics?.higherEducation?.passingYear || null,
-    enrollmentDate: enrollment.createdAt
-      ? new Date(enrollment.createdAt).toLocaleDateString("en-GB", {
+    enrollmentDate: enrollmentDateSource
+      ? enrollmentDateSource.toLocaleDateString("en-GB", {
           day: "2-digit",
           month: "short",
           year: "numeric",
+          timeZone: IST_TIMEZONE,
         })
       : null,
     applicationId: enrollment.applicationId?._id || enrollment.applicationId || null,
@@ -956,51 +998,94 @@ export const exportEnrollmentsCsvService = async ({ search, status, startDate, e
   return parser.parse(flatData);
 };
 
+const isDuplicateWriteError = (writeErr) =>
+  writeErr?.code === 11000 || writeErr?.err?.code === 11000;
+
+const isOnlyDuplicateKeyError = (err) => {
+  if (Array.isArray(err?.writeErrors) && err.writeErrors.length > 0) {
+    return err.writeErrors.every(isDuplicateWriteError);
+  }
+  return err?.code === 11000;
+};
+
 export const syncRefundRequests = async () => {
   const eligibleEnrollments = await InternshipEnrollment.find({
     timeCycle: { $gte: 30 },
-  }).populate("candidateId");
+  })
+    .select("_id candidateId")
+    .populate("candidateId", "_id userId")
+    .lean();
 
-  for (const enrollment of eligibleEnrollments) {
-    if (!enrollment.candidateId) continue;
+  if (!eligibleEnrollments.length) return;
 
-    const existingRefund = await Refund.findOne({ enrollmentId: enrollment._id });
-    if (existingRefund) continue;
+  const validEnrollments = eligibleEnrollments.filter(
+    (enrollment) => enrollment.candidateId && enrollment.candidateId.userId
+  );
+  if (!validEnrollments.length) return;
 
-    const candidateUserId = enrollment.candidateId.userId;
-    if (!candidateUserId) continue;
+  const enrollmentIds = validEnrollments.map((e) => e._id);
+  const candidateUserIds = [
+    ...new Set(validEnrollments.map((e) => String(e.candidateId.userId))),
+  ];
 
-    const payment = await Payment.findOne({
-      userId: candidateUserId,
+  const [existingRefunds, payments] = await Promise.all([
+    Refund.find({ enrollmentId: { $in: enrollmentIds } })
+      .select("enrollmentId")
+      .lean(),
+    Payment.find({
+      userId: { $in: candidateUserIds },
       moduleType: "InternshipProgram",
       paymentStatus: "SUCCESS",
-    });
+    })
+      .select("userId amount razorpayOrderId")
+      .lean(),
+  ]);
 
-    if (!payment || !payment.razorpayOrderId) {
-      continue;
+  const existingEnrollmentIds = new Set(
+    existingRefunds.map((refund) => String(refund.enrollmentId))
+  );
+
+  const paymentByUserId = new Map();
+  for (const payment of payments) {
+    const uid = String(payment.userId);
+    if (!paymentByUserId.has(uid) && payment.razorpayOrderId) {
+      paymentByUserId.set(uid, payment);
     }
+  }
 
-    const amount = payment.amount;
-    const orderId = payment.razorpayOrderId;
-    const count = await Refund.countDocuments();
-    const requestId = `REF${String(count + 10001)}_${Date.now().toString().slice(-4)}`;
+  const now = new Date();
+  const docsToInsert = [];
 
-    try {
-      await Refund.create({
-        requestId,
-        candidateId: enrollment.candidateId._id,
-        enrollmentId: enrollment._id,
-        orderId,
-        programName: "Premium Internship Program",
-        amount,
-        reason: "30 days cycle completed",
-        status: "PENDING",
-        requestedOn: new Date(),
-      });
-    } catch (err) {
-      if (err.code !== 11000) {
-        console.error("Error creating refund request during sync:", err);
-      }
+  for (const enrollment of validEnrollments) {
+    const enrollmentIdStr = String(enrollment._id);
+    if (existingEnrollmentIds.has(enrollmentIdStr)) continue;
+
+    const payment = paymentByUserId.get(String(enrollment.candidateId.userId));
+    if (!payment) continue;
+
+    existingEnrollmentIds.add(enrollmentIdStr);
+    docsToInsert.push({
+      // Deterministic per-enrollment idempotency key prevents cross-call requestId collisions.
+      requestId: `REF-${enrollmentIdStr.toUpperCase()}`,
+      candidateId: enrollment.candidateId._id,
+      enrollmentId: enrollment._id,
+      orderId: payment.razorpayOrderId,
+      programName: "Premium Internship Program",
+      amount: payment.amount,
+      reason: "30 days cycle completed",
+      status: "PENDING",
+      requestedOn: now,
+    });
+  }
+
+  if (!docsToInsert.length) return;
+
+  try {
+    await Refund.insertMany(docsToInsert, { ordered: false });
+  } catch (err) {
+    if (!isOnlyDuplicateKeyError(err)) {
+      console.error("Error creating refund request during sync:", err);
+      throw err;
     }
   }
 };
@@ -1402,7 +1487,8 @@ export const reconcileEnrollmentsService = async ({
       } else {
         const result = await ensureEnrollmentAtomic(
           candidateId,
-          applicationId
+          applicationId,
+          { capturePricingSnapshot: false }
         );
 
         if (result.linkStatus === "CREATED") {

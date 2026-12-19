@@ -275,9 +275,17 @@ const mapOpportunityToVacancy = (doc, isInternship, applicationCountMap) => {
     ? applicationCountMap.get(id)
     : Number(doc.applicationCount) || 0;
   const relFields = buildRecruiterCompanyFields(doc, location);
+  const publicIdentifier = doc.slug || id;
+  const publicJobPath = isPremium
+    ? `/premium-opportunities/${isInternship ? "internship" : "job"}/${publicIdentifier}`
+    : isInternship
+      ? `/internships/${publicIdentifier}`
+      : `/jobs/${publicIdentifier}`;
 
   return {
     id,
+    slug: doc.slug || undefined,
+    isManaged: isPremium,
     opportunityKind: isInternship ? "INTERNSHIP" : "JOB",
     jobId: isInternship
       ? doc.internshipId || `INT-${id.slice(-6).toUpperCase()}`
@@ -293,7 +301,7 @@ const mapOpportunityToVacancy = (doc, isInternship, applicationCountMap) => {
     closingDate: closingTimestamp ? formatDisplayDate(closingTimestamp) : "Open",
     location,
     workMode: formatWorkMode(doc.workMode),
-    jobUrl: relFields.companyWebsite,
+    jobUrl: publicJobPath,
     description: doc.aboutTheRole || doc.aboutRole || "—",
     qualification: isInternship
       ? firstNonEmptyText(doc.preferredQualification, doc.eligibility, doc.requirements)
@@ -327,12 +335,30 @@ const fetchApplicationCountMap = async (jobIds, internshipIds) => {
   return map;
 };
 
+const VACANCY_COMPANY_SELECT =
+  "organizationName companyType industry officialEmail contactNumber website linkedin instagram yearFounded headquartersLocation location fullAddress";
+const VACANCY_RECRUITER_SELECT =
+  "isManagedHiringHr isAdminManaged managedHiringHrId companyName firstName lastName governmentIdType idProofType idNumber employeeId personalEmail companyEmail contactNumber contactNo whatsappNumber whatsappNo designation workLocation location website linkedinUrl";
+const VACANCY_JOB_SELECT =
+  "_id slug jobId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode eligibility requirements skills contactEmail package applicationEndDate aboutTheRole preferredQualifications companyId recruiterId";
+const VACANCY_INTERNSHIP_SELECT =
+  "_id slug internshipId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode eligibility requirements skills contactEmail stipend internshipType applicationDeadline aboutRole preferredQualification companyId recruiterId";
+
+const withOptionalSelect = (query, fields) =>
+  query && typeof query.select === "function" ? query.select(fields) : query;
+
 export const getVacanciesList = async (now = new Date()) => {
   const [jobs, internships] = await Promise.all([
-    Job.find(buildJobVacancyMatch(now)).populate("companyId").populate("recruiterId").lean(),
-    Internship.find(buildInternshipVacancyMatch(now))
-      .populate("companyId")
-      .populate("recruiterId")
+    withOptionalSelect(Job.find(buildJobVacancyMatch(now)), VACANCY_JOB_SELECT)
+      .populate("companyId", VACANCY_COMPANY_SELECT)
+      .populate("recruiterId", VACANCY_RECRUITER_SELECT)
+      .lean(),
+    withOptionalSelect(
+      Internship.find(buildInternshipVacancyMatch(now)),
+      VACANCY_INTERNSHIP_SELECT
+    )
+      .populate("companyId", VACANCY_COMPANY_SELECT)
+      .populate("recruiterId", VACANCY_RECRUITER_SELECT)
       .lean(),
   ]);
 

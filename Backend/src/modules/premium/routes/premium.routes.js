@@ -26,6 +26,7 @@ import {
 import {
   createHelpEnquirySchema,
 } from "../validations/launchpadHelpEnquiry.validation.js";
+import { publicEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = express.Router();
 
@@ -111,6 +112,7 @@ router.get(
 
 router.post(
   "/need-help",
+  publicEnquiryRateLimiter,
   validate(createNeedHelpSchema),
   premiumController.createNeedHelpRequest,
 );
@@ -241,6 +243,7 @@ router.post(
 router.post(
   "/application",
   authMiddleware,
+  validate(premiumApplicationSchema),
   premiumController.updatePremiumApplication
 );
 
@@ -720,6 +723,7 @@ router.patch(
 router.post(
   "/internship-program/help-enquiries",
   //authMiddleware,
+  publicEnquiryRateLimiter,
   validate(internshipProgramQuerySchema),
   createInternshipProgramQuery,
 );
@@ -855,6 +859,7 @@ router.post(
 router.post(
   "/corporate-launchpad/help-enquiries",
   authMiddleware,
+  publicEnquiryRateLimiter,
   validate(createHelpEnquirySchema),
   createHelpEnquiryController,
 );

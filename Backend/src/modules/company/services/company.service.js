@@ -7,6 +7,12 @@ import Company, { COMPANY_VERIFICATION_STATUS } from "../models/company.model.js
 import { validateWebsiteLogoPayload } from "../utils/websiteLogo.validation.js";
 import { calculateCompanyCompletion } from "../../recruiter/helper/profileCompletion.helper.js";
 import { escapeRegExp } from "../../../utils/regex.util.js";
+import {
+  CACHE_KEYS,
+  CACHE_TTLS,
+  getOrLoadCached,
+  invalidateCompanyLogoCaches,
+} from "../../../utils/responseCache.util.js";
 
 import {
   /* ------------------------------------------------------------------------ */
@@ -526,12 +532,14 @@ export const findExistingCompanyByName = async (name) => {
   const verified = await Company.findOne({
     organizationName,
     verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+    isWebsiteLogo: { $ne: true },
   });
   if (verified) return verified;
 
   return await Company.findOne({
     organizationName,
     verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+    isWebsiteLogo: { $ne: true },
   });
 };
 
@@ -765,9 +773,11 @@ export const uploadCompanyLogoService = async (
 
     validateCompanyOwner(company, recruiterId);
 
-    return await updateCompany(companyId, {
+    const updated = await updateCompany(companyId, {
       logo: logoUrl,
     });
+    await invalidateCompanyLogoCaches();
+    return updated;
   } catch (error) {
     logger.error("Failed to upload company logo", {
       message: error.message,
@@ -869,17 +879,25 @@ export const promoteCompanyService = async (companyId, promotionData = {}, admin
       throw new ApiError(400, "Company name is required for promotion");
     }
 
-    // Check duplicate verified company with identical normalized name (excluding this company._id)
+    // Check duplicate verified directory company with identical normalized name (excluding this company._id)
     const normalizedTarget = normalizeCompanyName(targetName);
     const escaped = escapeRegExp(normalizedTarget.slice(0, 200));
-    const duplicateVerified = await Company.findOne({
-      _id: { $ne: company._id },
-      organizationName: { $regex: new RegExp(`^${escaped}$`, "i") },
-      verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
-    });
+    const isSameVerifiedName =
+      company.verificationStatus === COMPANY_VERIFICATION_STATUS.VERIFIED &&
+      normalizeCompanyName(company.organizationName || "") === normalizedTarget;
 
-    if (duplicateVerified) {
-      throw new ApiError(409, "A verified company with this name already exists in the directory.");
+    if (!isSameVerifiedName) {
+      const duplicateVerified = await Company.findOne({
+        _id: { $ne: company._id },
+        organizationName: { $regex: new RegExp(`^${escaped}$`, "i") },
+        verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+        isWebsiteLogo: { $ne: true },
+        showInDirectory: { $ne: false },
+      });
+
+      if (duplicateVerified) {
+        throw new ApiError(409, "A verified company with this name already exists in the directory.");
+      }
     }
 
     const targetEmail = (
@@ -1018,6 +1036,7 @@ export const deleteCompanyService = async (companyId, userOrRole) => {
     // 2. Delete the company document with compensation rollback on failure
     try {
       await deleteCompany(company._id);
+    await invalidateCompanyLogoCaches();
     } catch (deleteError) {
       logger.error("Company deletion failed after unlinking recruiters, attempting compensation rollback", {
         companyId: company._id,
@@ -1097,7 +1116,11 @@ export const getAllCompanyLogosService = async () => {
  */
 export const getHomepageLogosService = async () => {
   try {
-    return await getHomepageLogos();
+    return await getOrLoadCached(
+      CACHE_KEYS.COMPANY_HOMEPAGE_LOGOS,
+      () => getHomepageLogos(),
+      { ttlSeconds: CACHE_TTLS.HOMEPAGE_LOGOS_SECONDS }
+    );
   } catch (error) {
     logger.error("Failed to fetch homepage company logos", {
       message: error.message,
@@ -1122,6 +1145,7 @@ export const updateCompanyHomepageVisibilityService = async (
       companyId,
       showOnWebsite,
     );
+    await invalidateCompanyLogoCaches();
 
     return updatedCompany;
   } catch (error) {
@@ -1187,7 +1211,11 @@ export const updateCompanyDirectoryVisibilityService = async (
  */
 export const getWebsiteLogosService = async () => {
   try {
-    return await getAdminWebsiteLogos();
+    return await getOrLoadCached(
+      CACHE_KEYS.COMPANY_WEBSITE_LOGOS,
+      () => getAdminWebsiteLogos(),
+      { ttlSeconds: CACHE_TTLS.WEBSITE_LOGOS_SECONDS }
+    );
   } catch (error) {
     logger.error("Failed to fetch admin website logos", { message: error.message });
     throw error;
@@ -1203,7 +1231,9 @@ export const createWebsiteLogoService = async (data, adminId) => {
     if (!data.name && !data.organizationName) {
       throw new ApiError(400, "Company name is required.");
     }
-    return await createWebsiteLogoRepo(data, adminId);
+    const created = await createWebsiteLogoRepo(data, adminId);
+    await invalidateCompanyLogoCaches();
+    return created;
   } catch (error) {
     logger.error("Failed to create website logo", { message: error.message });
     throw error;
@@ -1223,6 +1253,7 @@ export const updateWebsiteLogoService = async (id, data) => {
     if (!updated) {
       throw new ApiError(404, "Website logo record not found.");
     }
+    await invalidateCompanyLogoCaches();
     return updated;
   } catch (error) {
     logger.error("Failed to update website logo", { id, message: error.message });
@@ -1242,6 +1273,7 @@ export const deleteWebsiteLogoService = async (id) => {
     if (!deleted) {
       throw new ApiError(404, "Website logo record not found.");
     }
+    await invalidateCompanyLogoCaches();
     return deleted;
   } catch (error) {
     logger.error("Failed to delete website logo", { id, message: error.message });
@@ -1261,6 +1293,7 @@ export const updateWebsiteLogoVisibilityService = async (id, showOnWebsite) => {
     if (!updated) {
       throw new ApiError(404, "Website logo record not found.");
     }
+    await invalidateCompanyLogoCaches();
     return updated;
   } catch (error) {
     logger.error("Failed to update website logo visibility", { id, showOnWebsite, message: error.message });
@@ -1466,6 +1499,7 @@ export const createAdminCompanyService = async (companyData, adminId) => {
        */
       verificationStatus: initialVerificationStatus,
     });
+    await invalidateCompanyLogoCaches();
 
     return formatCompanyDetails(created);
   } catch (error) {

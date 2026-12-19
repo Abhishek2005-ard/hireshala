@@ -88,34 +88,38 @@ const findSuccessfulPaymentsByUserAndModules = async ({
 };
 
 const getDashboardStatistics = async () => {
-  const totalPayments = await Payment.countDocuments();
-
-  const successfulPayments = await Payment.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.SUCCESS,
-  });
-
-  const pendingPayments = await Payment.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.PENDING,
-  });
-
-  const failedPayments = await Payment.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.FAILED,
-  });
-
-  const totalRevenueResult = await Payment.aggregate([
-    {
-      $match: {
-        paymentStatus: PAYMENT_STATUSES.SUCCESS,
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        totalRevenue: {
-          $sum: "$amount",
+  const [
+    totalPayments,
+    successfulPayments,
+    pendingPayments,
+    failedPayments,
+    totalRevenueResult,
+  ] = await Promise.all([
+    Payment.countDocuments(),
+    Payment.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    }),
+    Payment.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.PENDING,
+    }),
+    Payment.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.FAILED,
+    }),
+    Payment.aggregate([
+      {
+        $match: {
+          paymentStatus: PAYMENT_STATUSES.SUCCESS,
         },
       },
-    },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: {
+            $sum: "$amount",
+          },
+        },
+      },
+    ]),
   ]);
 
   const totalRevenue =

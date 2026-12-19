@@ -2,6 +2,7 @@
 import { Router } from "express";
 import candidateController from "../controllers/candidate.controller.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { requireCandidate } from "../../application/permissions/application.permissions.js";
 import { validate } from "../../../middlewares/validate.middleware.js";
 import {
   candidateSignupSchema,
@@ -93,7 +94,7 @@ router.post(
  *         description: Profile fetched successfully
  */
 // Get profile
-router.get("/profile", authMiddleware, candidateController.getProfile);
+router.get("/profile", authMiddleware, requireCandidate, candidateController.getProfile);
 /**
  * @swagger
  * /api/v1/candidate/profile/personal:
@@ -136,7 +137,7 @@ router.get("/profile", authMiddleware, candidateController.getProfile);
 router.patch(
   "/profile/personal",
   authMiddleware,
-
+  requireCandidate,
   validate(personalUpdateSchema),
   (req, res, next) => {
     req.params.section = "personal";
@@ -173,6 +174,7 @@ router.patch(
 router.patch(
   "/profile/academics",
   authMiddleware,
+  requireCandidate,
   validate(academicsUpdateSchema),
   (req, res, next) => {
     req.params.section = "academics";
@@ -212,6 +214,7 @@ router.patch(
 router.patch(
   "/profile/experience",
   authMiddleware,
+  requireCandidate,
   validate(experienceUpdateSchema),
   (req, res, next) => {
     req.params.section = "experience";
@@ -308,6 +311,7 @@ router.patch(
 router.patch(
   "/profile/preferences",
   authMiddleware,
+  requireCandidate,
   validate(preferencesUpdateSchema),
   (req, res, next) => {
     req.params.section = "preferences";
@@ -354,6 +358,7 @@ router.patch(
 router.patch(
   "/profile/skills",
   authMiddleware,
+  requireCandidate,
   validate(skillsUpdateSchema),
   candidateController.updateSkills,
 );
@@ -389,12 +394,9 @@ router.patch(
 // Resume
 const optionalResumeUpload = (req, res, next) => {
   if (req.is("multipart/form-data")) {
-    return uploadRateLimiter(req, res, (err) => {
-      if (err) return next(err);
-      return uploadSingle("resume")(req, res, (uploadErr) => {
-        if (uploadErr) return next(uploadErr);
-        return rejectNoSqlOperators(req, res, next);
-      });
+    return uploadSingle("resume")(req, res, (uploadErr) => {
+      if (uploadErr) return next(uploadErr);
+      return rejectNoSqlOperators(req, res, next);
     });
   }
   next();
@@ -403,12 +405,15 @@ const optionalResumeUpload = (req, res, next) => {
 router.get(
   "/profile/resume",
   authMiddleware,
+  requireCandidate,
   candidateController.getResume,
 );
 
 router.post(
   "/profile/resume",
   authMiddleware,
+  requireCandidate,
+  uploadRateLimiter,
   optionalResumeUpload,
   candidateController.updateResume,
 );
@@ -432,6 +437,7 @@ router.post(
 router.delete(
   "/profile/resume",
   authMiddleware,
+  requireCandidate,
   candidateController.deleteResume,
 );
 /**

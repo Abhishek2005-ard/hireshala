@@ -11,14 +11,23 @@ export const ACCESS_MODULES = [
   ["recruiter-account-status", "Recruiter Account Status"],
   ["internship-posted-list", "Internship Posted List"],
   ["job-posted-list", "Job Posted List"],
+  ["under-review", "Under Review"],
+  ["premium-opportunities", "Premium Opportunities"],
   ["premium-internship-program", "Premium Internship Program"],
+  ["corporate-launchpad-enquiry", "Corporate Launchpad Enquiries"],
+  ["student-contact-us-enquiry", "Student Contact Us Enquiry"],
+  ["tpo-college-list", "TPO / College List"],
   ["enroll-internship-program", "Enroll Internship Program"],
   ["corporate-launchpad-program", "Corporate Launchpad Program"],
   ["enroll-launchpad-program", "Enroll Launchpad Program"],
+  ["internship-profiles", "Internship Profiles"],
+  ["launchpad-profiles", "Corporate Launchpad Profiles"],
   ["student-account-status", "Account Status (Student)"],
   ["selected-students", "Selected Students"],
   ["payment-management", "Payment Management"],
   ["recruiter-account-management", "Recruiter Account Management"],
+  ["managed-hiring-enquiry", "Managed Hiring Enquiry"],
+  ["recruiter-plan-management", "Recruiter Plan Management"],
   ["roles-and-permissions", "Roles and Permission"],
   ["settings", "Settings"],
   ["audit-logs", "Audit Logs"],
@@ -350,6 +359,7 @@ export const editSubAdmin = async (id, payload, actorId) => {
   if (!profile)
     throw new ApiError(404, "Sub-admin not found");
   assertNotSelf(profile, actorId);
+  await assertCanGrantAccess(actorId, profile.permissions || [], Boolean(profile.canExportCsv));
   const nextRole = payload.roleId ? await ensureRole(payload.roleId) : null;
 
   // Work out the permissions this account will end up with before writing
@@ -425,6 +435,7 @@ export const removeSubAdmin = async (id, actorId) => {
   const profile = await repository.findProfileById(id);
   if (!profile) throw new ApiError(404, "Sub-admin not found");
   assertNotSelf(profile, actorId);
+  await assertCanGrantAccess(actorId, profile.permissions || [], Boolean(profile.canExportCsv));
 
   const userId = profile.user?._id || profile.user;
   if (userId) await revokeUserSessions(userId);

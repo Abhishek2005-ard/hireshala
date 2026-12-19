@@ -39,6 +39,8 @@ import {
     otpRateLimiter,
     otpVerifyRateLimiter,
     refreshTokenRateLimiter,
+    googleLoginRateLimiter,
+    credentialMutationRateLimiter,
 } from "../../../middlewares/rateLimiter.middleware.js";
 import {
     changeEmailSchema
@@ -636,6 +638,7 @@ router.patch(
 router.patch(
     "/change-password",
     authMiddleware,
+    credentialMutationRateLimiter,
     validate(changePasswordSchema),
     changePasswordController
 );
@@ -684,6 +687,7 @@ router.patch(
 router.patch(
     "/change-email",
     authMiddleware,
+    credentialMutationRateLimiter,
     validate(changeEmailSchema),
     changeEmailController
 );
@@ -742,6 +746,7 @@ router.patch(
 
 router.post(
     "/google",
+    googleLoginRateLimiter,
     validate(googleLoginSchema),
     googleLoginController
 );
