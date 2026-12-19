@@ -7,6 +7,8 @@ import env from "./env.config.js";
 const jwtConfig = {
   secret: env.JWT_SECRET,
 
+  verifySecrets: Array.isArray(env.JWT_VERIFY_SECRETS) ? env.JWT_VERIFY_SECRETS : [],
+
   accessTokenExpiry: env.JWT_ACCESS_EXPIRY || "15m",
 
   refreshTokenExpiry: env.JWT_REFRESH_EXPIRY || "7d",

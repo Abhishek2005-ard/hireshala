@@ -34,8 +34,36 @@ export const generateRefreshToken = (user, sessionId) => {
   );
 };
 
-// Verify Token
+// Verify Token (supports zero-downtime secret rotation via JWT_VERIFY_SECRETS)
 
 export const verifyToken = (token) => {
-  return jwt.verify(token, jwtConfig.secret);
+  try {
+    return jwt.verify(token, jwtConfig.secret);
+  } catch (primaryErr) {
+    const fallbacks = Array.isArray(jwtConfig.verifySecrets) ? jwtConfig.verifySecrets : [];
+    const shouldTryFallback =
+      fallbacks.length > 0 &&
+      primaryErr?.name === "JsonWebTokenError" &&
+      primaryErr?.message === "invalid signature";
+
+    if (!shouldTryFallback) {
+      throw primaryErr;
+    }
+
+    for (const fallbackSecret of fallbacks) {
+      if (!fallbackSecret || fallbackSecret === jwtConfig.secret) continue;
+      try {
+        return jwt.verify(token, fallbackSecret);
+      } catch (fallbackErr) {
+        if (
+          fallbackErr?.name !== "JsonWebTokenError" ||
+          fallbackErr?.message !== "invalid signature"
+        ) {
+          throw fallbackErr;
+        }
+      }
+    }
+
+    throw primaryErr;
+  }
 };
