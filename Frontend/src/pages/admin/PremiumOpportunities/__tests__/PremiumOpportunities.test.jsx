@@ -36,7 +36,7 @@ describe("PremiumOpportunities", () => {
               profile: "Frontend Engineer",
               type: "Job",
               recruiterName: "Asha",
-              recruiterId: "REC-1",
+              recruiterId: "HR-101",
               mobile: "9876543210",
               email: "asha@acme.com",
               postedDate: "Nov 2026",
@@ -54,6 +54,7 @@ describe("PremiumOpportunities", () => {
     render(<PremiumOpportunities />);
 
     expect(await screen.findByText("Frontend Engineer")).toBeDefined();
+    expect(screen.getAllByText("HR-0101").length).toBeGreaterThan(0);
     expect(screen.getAllByText("3").length).toBeGreaterThan(0);
     expect(screen.getByText("42")).toBeDefined();
     expect(screen.getByText(/3 records shown/)).toBeDefined();

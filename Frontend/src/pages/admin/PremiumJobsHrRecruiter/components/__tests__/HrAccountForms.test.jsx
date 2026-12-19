@@ -245,6 +245,18 @@ describe("EditHrModal", () => {
     portalExpiry: "2027-01-01",
   };
 
+  it("does not allow HR ID to be edited and preserves the fetched ID", () => {
+    const onSave = vi.fn();
+    render(<EditHrModal isOpen={true} onClose={vi.fn()} onSave={onSave} hr={baseHr} />);
+
+    expect(screen.queryByLabelText("HR ID")).toBeNull();
+    expect(screen.queryByPlaceholderText("HR-1025")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].hrId).toBe("HR-1025");
+  });
+
   it("restricts mobile to 10 digits and jobPostingLimit to 4 whole-number digits", () => {
     const onSave = vi.fn();
     const onClose = vi.fn();
