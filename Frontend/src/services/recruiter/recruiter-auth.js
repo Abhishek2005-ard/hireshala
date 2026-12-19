@@ -46,6 +46,7 @@ const denyRecruiterLogin = (message) => {
 // Login
 async function recruiterLogin({ email, password, portalType = "recruiter" }) {
   try {
+    let recruiterProfileCompleted = false;
     const response = await loginWithCredentials({ email, password });
 
     if (response.data?.data?.accessToken) {
@@ -83,6 +84,7 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
         if (profileResponse.data?.data) {
           const recruiter = profileResponse.data.data;
           recruiter.role = recruiter.role || detectedRole || "recruiter";
+          recruiterProfileCompleted = Boolean(recruiter.profileCompleted);
 
           // Store verified user data in memory and legacy storage
           tokenStorage.setVerifiedUser(recruiter);
@@ -155,7 +157,14 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
       }
     }
 
-    return ApiResponseMessage.success(response.data);
+    const isFirstLogin = Boolean(
+      response.data?.data?.user?.isFirstLogin && !recruiterProfileCompleted
+    );
+
+    return ApiResponseMessage.success({
+      ...response.data,
+      isFirstLogin,
+    });
   } catch (err) {
     return ApiResponseMessage.err(err);
   }

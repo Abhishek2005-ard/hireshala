@@ -38,6 +38,7 @@ import {
   updateJob,
 } from "../../../services/recruiter/recruiter-job";
 import usePostingQuota from "../../../hooks/usePostingQuota";
+import useProgramPricing from "../../../hooks/useProgramPricing";
 import {
   EXPERIENCE_LEVEL_OPTIONS,
   JOB_CATEGORY_OPTIONS,
@@ -190,6 +191,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   // Page & API States
   const postingQuota = usePostingQuota();
+  const { freeJobPost, paidJobPost } = useProgramPricing();
   const [editingJobId, setEditingJobId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
@@ -626,12 +628,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const publishFreeJob = async () => {
+    const isFreeServiceOff = postingQuota.planType !== "Custom" && freeJobPost?.isActive === false;
     const isFreeExhausted =
       postingQuota.isQuotaDisabled ||
+      isFreeServiceOff ||
       (postingQuota.total > 0 && postingQuota.used >= postingQuota.total);
     if (isFreeExhausted) {
       toast.error(
-        postingQuota.disabledNote ||
+        (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ||
+          postingQuota.disabledNote ||
           "Monthly free posting limit reached. Please choose the Starter plan."
       );
       setIsSubmitting(false);
@@ -651,6 +656,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const publishPremiumJob = async () => {
+    if (paidJobPost?.isActive === false) {
+      toast.error(
+        paidJobPost.disabledDescription ||
+          "Starter job posting is currently unavailable."
+      );
+      setIsSubmitting(false);
+      return;
+    }
     const payload = buildJobPayload("PENDING_PAYMENT", "premium");
     const res = await saveJobOpportunity(editingJobId, payload);
 

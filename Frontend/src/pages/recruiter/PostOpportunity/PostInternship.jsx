@@ -42,6 +42,7 @@ import {
 } from '../../../services/recruiter/recruiter-internship';
 import toast from 'react-hot-toast';
 import usePostingQuota from '../../../hooks/usePostingQuota';
+import useProgramPricing from '../../../hooks/useProgramPricing';
 import {
   DEPARTMENT_OPTIONS,
   DURATION_OPTIONS,
@@ -245,6 +246,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     editItem?._id || editItem?.id || editIdFromQuery || null
   );
   const postingQuota = usePostingQuota();
+  const { freeJobPost, paidJobPost } = useProgramPricing();
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
@@ -601,12 +603,15 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishFreeInternship = async () => {
+    const isFreeServiceOff = postingQuota.planType !== "Custom" && freeJobPost?.isActive === false;
     const isFreeExhausted =
       postingQuota.isQuotaDisabled ||
+      isFreeServiceOff ||
       (postingQuota.total > 0 && postingQuota.used >= postingQuota.total);
     if (isFreeExhausted) {
       toast.error(
-        postingQuota.disabledNote ||
+        (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ||
+          postingQuota.disabledNote ||
           'Monthly free posting limit reached. Please choose the Starter plan.'
       );
       setSubmitting(false);
@@ -630,6 +635,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishPremiumInternship = async () => {
+    if (paidJobPost?.isActive === false) {
+      toast.error(
+        paidJobPost.disabledDescription ||
+          'Starter job posting is currently unavailable.'
+      );
+      setSubmitting(false);
+      return;
+    }
     const payload = buildPayload(
       { formData, workMode, department, skills, perks },
       'PENDING_PAYMENT',

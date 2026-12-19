@@ -13,6 +13,7 @@ import EditRecruiterProfileModal from './modals/EditRecruiterProfileModal';
 import EditCompanyDetailsModal from './modals/EditCompanyDetailsModal';
 import CustomCreditPlanModal from './modals/CustomCreditPlanModal';
 import { updateAdminRecruiterPlan } from '../../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../../hooks/useProgramPricing';
 import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
 
 const NOT_PROVIDED = 'Not provided';
@@ -374,6 +375,7 @@ export default function RecruiterAccountDetails({
 
       const savedPlan = res.data?.data || res.data;
       setPlanOverride({ recruiterId: recruiter.id, plan: savedPlan });
+      announceProgramPricingChange();
       toast.success(
         savedPlan?.planType === 'Custom'
           ? 'Custom Credit Plan saved'
