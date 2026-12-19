@@ -214,6 +214,15 @@ async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
   jobData.paymentId = null;
 
   if (isStarterPlan) {
+    if (!isAdminManaged && jobData.status !== JOB_STATUS.DRAFT) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertStarterServiceAvailable } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      await assertStarterServiceAvailable(PricingModel);
+    }
     jobData.postingPlan = "PREMIUM";
     jobData.plan = "PREMIUM";
     jobData.status =
