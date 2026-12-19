@@ -279,7 +279,10 @@ export const changeEmailController = async (req, res, next) => {
 export const googleLoginController = asyncHandler(async (req, res) => {
   const { token } = req.body;
 
-  const result = await googleLoginService(token);
+  const result = await googleLoginService(token, {
+    ipAddress: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
 
   res.cookie(
     "accessToken",
