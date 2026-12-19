@@ -44,13 +44,17 @@ const getPublicRedirectPath = (activeRole, targetType) => {
 };
 
 // Helper Guard to redirect logged-in users away from landing pages directly to their portal
-const PublicRouteGuard = ({ element, targetType = "dashboard" }) => {
+const PublicRouteGuard = ({ element, targetType = "dashboard", allowAdmin = false }) => {
   const token = tokenStorage.getToken();
   if (!token || !isTokenValid(token)) {
     return element;
   }
 
   const activeRole = String(getUserRole() || "").toLowerCase();
+  if (allowAdmin && (activeRole === "admin" || normalizeRole(activeRole) === "subadmin")) {
+    return element;
+  }
+
   const redirectPath = getPublicRedirectPath(activeRole, targetType);
   return redirectPath ? <Navigate to={redirectPath} replace /> : element;
 };
@@ -145,7 +149,7 @@ const PublicRoute = () => {
           />
           <Route
             path="/internships/:slug"
-            element={<PublicRouteGuard element={<InternshipDetails />} targetType="internships" />}
+            element={<PublicRouteGuard element={<InternshipDetails />} targetType="internships" allowAdmin />}
           />
           <Route
             path="/premium-opportunities"
@@ -181,7 +185,7 @@ const PublicRoute = () => {
           />
           <Route
             path="/jobs/:slug"
-            element={<PublicRouteGuard element={<JobDetails />} targetType="jobs" />}
+            element={<PublicRouteGuard element={<JobDetails />} targetType="jobs" allowAdmin />}
           />
           <Route
             path="/colleges&tpos"
