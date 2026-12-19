@@ -51,12 +51,17 @@ export const buildLaunchpadFees = ({ payment, enrollment }) => {
  */
 export const buildLaunchpadStatus = ({ payment, application, enrollment }) => {
   const registered = Boolean(payment || enrollment);
-  const rejected = application?.reviewStatus === "REJECTED";
+  const rejected =
+    application?.reviewStatus === "REJECTED" || enrollment?.status === "REJECTED";
   const approved =
     application?.reviewStatus === "ACCEPTED" ||
     enrollment?.status === "ONGOING" ||
     enrollment?.status === "COMPLETED";
   const completed = enrollment?.status === "COMPLETED";
+  const rawReason = rejected
+    ? enrollment?.rejectionReason || application?.rejectionReason
+    : "";
+  const rejectionReason = typeof rawReason === "string" ? rawReason.trim() : "";
 
   // Same wording the admin sees in the enrollments table.
   let status = { code: "PENDING", label: "Not Approved" };
@@ -110,6 +115,7 @@ export const buildLaunchpadStatus = ({ payment, application, enrollment }) => {
     selectedCandidateType:
       application?.selectedCandidateType || payment?.selectedCandidateType || null,
     status,
+    rejectionReason: rejectionReason || null,
     fees: buildLaunchpadFees({ payment, enrollment }),
     history,
   };
