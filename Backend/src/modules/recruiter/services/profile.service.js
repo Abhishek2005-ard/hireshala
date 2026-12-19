@@ -41,11 +41,13 @@ export const getRecruiterProfile = async (userId) => {
 
   const recruiterObj = sanitizeRecruiterGovernmentId(recruiter);
   delete recruiterObj.recruiterUniqueId;
+  const uniqueId =
+    recruiter.recruiterUniqueId ||
+    buildPrefixedId(recruiter._id, "HSR");
   return {
     ...recruiterObj,
-    uniqueId:
-      recruiter.recruiterUniqueId ||
-      buildPrefixedId(recruiter._id, "HSR"),
+    recruiterId: recruiter.managedHiringHrId || uniqueId,
+    uniqueId,
     profileCompletion: eligibility.recruiterCompletion,
     companyCompletion: eligibility.companyCompletion,
     canPostOpportunities: eligibility.canPost,
