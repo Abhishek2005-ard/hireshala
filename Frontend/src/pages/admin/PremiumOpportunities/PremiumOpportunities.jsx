@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import { resolveAdminRecruiterId } from "../../../utils/helper/adminMapperUtils";
 import OpportunityTabs from "./components/OpportunityTabs";
 import OpportunityKpiCards from "./components/OpportunityKpiCards";
 import OpportunityFilters from "./components/OpportunityFilters";
@@ -130,7 +131,7 @@ export default function PremiumOpportunities() {
       op.profile,
       op.type,
       op.recruiterName,
-      op.recruiterId,
+      resolveAdminRecruiterId(op, { managed: true, fallback: "" }),
       op.mobile,
       op.email,
       op.postedDate,
