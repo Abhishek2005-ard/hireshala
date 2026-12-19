@@ -19,6 +19,7 @@ import {
   updateAdminRecruiterCompany,
 } from '../../../services/admin/admin-recruiters';
 import { updateAdminRecruiterPlan } from '../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../hooks/useProgramPricing';
 import {
   mapBackendRecruiters,
   mergeRecruiterDetails,
@@ -316,6 +317,7 @@ export default function RecruiterAccountStatus() {
       current && current.id === recruiterId ? mergeRecruiterPlan(current, savedPlan) : current
     );
 
+    announceProgramPricingChange();
     toast.success(
       savedPlan?.planType === 'Custom'
         ? 'Custom Credit Plan saved'
