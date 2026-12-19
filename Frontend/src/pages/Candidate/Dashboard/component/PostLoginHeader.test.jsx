@@ -6,12 +6,6 @@ import PostLoginHeader from "./PostLoginHeader";
 
 /* ───────────── Mocks ───────────── */
 
-vi.mock("../../../../components/Common_ui/SearchBar/SearchBar", () => ({
-  default: ({ value, onChange, placeholder }) => (
-    <input data-testid="search" value={value} onChange={onChange} placeholder={placeholder} />
-  ),
-}));
-
 vi.mock("../../Notifications/components/NotificationDrawer", () => ({
   default: ({ isOpen, onClose }) =>
     isOpen ? (
@@ -145,28 +139,10 @@ describe("PostLoginHeader", () => {
     window.removeEventListener("toggle-sidebar", handler);
   });
 
-  /* ── Search bar ── */
-
-  it("only shows the search bar on the applications page", async () => {
-    const { unmount } = await renderHeader();
-    expect(screen.queryByTestId("search")).not.toBeInTheDocument();
-    unmount();
-
+  it("does not render a search bar in the global header on the applications page", async () => {
     await renderHeader({}, "/student/applications");
-    expect(screen.getByTestId("search")).toBeInTheDocument();
-  });
-
-  it("reads, updates and clears the search query in the URL", async () => {
-    const user = userEvent.setup();
-    await renderHeader({}, "/student/applications?search=abc");
-    const search = screen.getByTestId("search");
-    expect(search).toHaveValue("abc");
-
-    await user.type(search, "x");
-    expect(screen.getByTestId("loc")).toHaveTextContent("?search=abcx");
-
-    await user.clear(search);
-    expect(screen.getByTestId("loc").textContent).toBe("");
+    expect(screen.queryByPlaceholderText("Search by role, locations, company..."))
+      .not.toBeInTheDocument();
   });
 
   /* ── Profile identity ── */
