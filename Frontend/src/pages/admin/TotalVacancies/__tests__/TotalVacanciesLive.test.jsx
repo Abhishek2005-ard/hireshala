@@ -144,7 +144,7 @@ describe("TotalVacancies live integration", () => {
     expect(await screen.findByText("JOB-LIVE-101")).toBeInTheDocument();
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
     expect(screen.getByText("HSR439011")).toBeInTheDocument();
-    expect(screen.getByText("HSMR439022")).toBeInTheDocument();
+    expect(screen.getByText("HR-9022")).toBeInTheDocument();
     expect(screen.queryByText("507f1f77bcf86cd799439011")).not.toBeInTheDocument();
     expect(screen.queryByText("Tech Mahindra")).not.toBeInTheDocument();
     expect(screen.queryByText("Infosys")).not.toBeInTheDocument();
@@ -155,6 +155,7 @@ describe("TotalVacancies live integration", () => {
 
     expect(screen.queryByText("JOB-LIVE-101")).not.toBeInTheDocument();
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
+    expect(screen.getByText("HR-9022")).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Job ID, company, recruiter..."), {
       target: { value: "HSMR439022" },
@@ -166,7 +167,9 @@ describe("TotalVacancies live integration", () => {
     expect(
       screen.getByText("1. Basic Vacancy Information")
     ).toBeInTheDocument();
-    expect(screen.getAllByText("HSMR439022").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("HR-9022").length).toBeGreaterThan(1);
+    expect(screen.queryByText("1986")).not.toBeInTheDocument();
+    expect(screen.queryByText("+91 98765 21001")).not.toBeInTheDocument();
   });
 
   it("shows empty zero counts when backend returns no active vacancies", async () => {

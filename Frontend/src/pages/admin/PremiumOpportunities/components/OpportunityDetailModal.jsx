@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { X } from "lucide-react";
+import { resolveAdminRecruiterId } from "../../../../utils/helper/adminMapperUtils";
 
 const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
   if (!isOpen || !opportunity) return null;
@@ -92,7 +93,9 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
               </div>
               <div>
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Recruiter ID</span>
-                <p className="text-xs font-bold text-[#0F172A]">{opportunity.recruiterId}</p>
+                <p className="text-xs font-bold text-[#0F172A]">
+                  {resolveAdminRecruiterId(opportunity, { managed: true, fallback: "—" })}
+                </p>
               </div>
               <div>
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Mobile Number</span>

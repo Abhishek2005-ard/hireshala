@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
+import { isPremiumOpportunityRecord, resolveAdminRecruiterId, resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
 import { X } from "lucide-react";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 import { resolvePublicJobUrl } from "../utils/jobUrl";
@@ -233,7 +233,11 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy }) => {
                   <span className="block text-[11px] font-medium text-[#64748B] mb-1">
                     Recruiter ID
                   </span>
-                  <p className="text-xs font-bold text-[#0F172A]">{resolveRecruiterDisplay(vacancy)}</p>
+                  <p className="text-xs font-bold text-[#0F172A]">
+                    {isPremiumOpportunityRecord(vacancy)
+                      ? resolveAdminRecruiterId(vacancy, { managed: true, fallback: "—" })
+                      : resolveRecruiterDisplay(vacancy)}
+                  </p>
                 </div>
                 <div>
                   <span className="block text-[11px] font-medium text-[#64748B] mb-1">
