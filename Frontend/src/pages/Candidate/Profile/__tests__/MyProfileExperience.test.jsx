@@ -34,6 +34,15 @@ vi.mock("react-hot-toast", () => ({
 import MyProfile from "../MyProfile";
 import WorkExperience from "../../Onboarding/steps/WorkExperience";
 
+const createExperience = (years) => ({
+  workingExperience: years,
+  totalExperience: years,
+  hasInternshipExperience: false,
+  internshipExperiences: [],
+  hasFullTimeExperience: false,
+  fullTimeExperiences: [],
+});
+
 describe("Student Profile & WorkExperience synchronization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -53,14 +62,7 @@ describe("Student Profile & WorkExperience synchronization", () => {
           lastName: "Patel",
           email: "riya@example.com",
           personal: {},
-          experience: {
-            workingExperience: "2 years",
-            totalExperience: "2 years",
-            hasInternshipExperience: false,
-            internshipExperiences: [],
-            hasFullTimeExperience: false,
-            fullTimeExperiences: [],
-          },
+          experience: createExperience("2 years"),
         },
       },
     });
@@ -195,14 +197,7 @@ describe("Student Profile & WorkExperience synchronization", () => {
       success: true,
       data: {
         data: {
-          experience: {
-            workingExperience: "1 year",
-            totalExperience: "1 year",
-            hasInternshipExperience: false,
-            internshipExperiences: [],
-            hasFullTimeExperience: false,
-            fullTimeExperiences: [],
-          },
+          experience: createExperience("1 year"),
         },
       },
     });
