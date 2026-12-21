@@ -10,8 +10,7 @@ const BackgroundDesign = () => {
       <img
         src={bgImage}
         alt="Background Artwork"
-        className="w-full h-full object-cover object-center opacity-90"
-      />
+        className="w-full h-full object-cover object-center opacity-90" loading="lazy" decoding="async" />
     </div>
   );
 };
