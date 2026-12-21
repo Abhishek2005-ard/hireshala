@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { isRequestCanceled } from "../utils/error/errorHandler";
-import { useMountedRef } from "./useMountedRef";
+import { useState, useEffect, useCallback } from "react";
+import { useAbortableRequest } from "./useAbortableRequest";
 
 /**
  * Custom hook to manage unread notification count with live event sync
@@ -9,34 +8,25 @@ import { useMountedRef } from "./useMountedRef";
  */
 export function useUnreadNotificationCount(fetchUnreadApiFn) {
   const [unreadCount, setUnreadCount] = useState(0);
-  const mountedRef = useMountedRef();
-  const controllerRef = useRef(null);
-  const requestIdRef = useRef(0);
+  const { start, abort } = useAbortableRequest();
 
   const fetchUnread = useCallback(async () => {
     if (typeof fetchUnreadApiFn !== "function") return;
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    const requestId = ++requestIdRef.current;
+    const req = start();
 
     try {
-      const res = await fetchUnreadApiFn({ signal: controller.signal });
-      if (!mountedRef.current || controller.signal.aborted || requestId !== requestIdRef.current) {
-        return;
-      }
+      const res = await fetchUnreadApiFn({ signal: req.signal });
+      if (!req.isCurrent()) return;
       if (res?.success) {
         const payload = res.data?.data || res.data || {};
         const rawCount = payload.count ?? payload.unreadCount ?? 0;
         setUnreadCount(Number(rawCount));
       }
     } catch (err) {
-      if (isRequestCanceled(err) || controller.signal.aborted || !mountedRef.current) {
-        return;
-      }
+      if (req.shouldIgnoreError(err)) return;
       console.error("Failed to fetch unread notification count:", err);
     }
-  }, [fetchUnreadApiFn]);
+  }, [fetchUnreadApiFn, start]);
 
   useEffect(() => {
     fetchUnread();
@@ -47,10 +37,10 @@ export function useUnreadNotificationCount(fetchUnreadApiFn) {
 
     window.addEventListener("notification-updated", handleUpdate);
     return () => {
-      controllerRef.current?.abort();
+      abort();
       window.removeEventListener("notification-updated", handleUpdate);
     };
-  }, [fetchUnread]);
+  }, [fetchUnread, abort]);
 
   return unreadCount;
 }

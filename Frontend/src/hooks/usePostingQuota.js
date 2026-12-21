@@ -1,11 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   getRecruiterQuota,
   getRecruiterPlans,
 } from "../services/recruiter/recruiter-profile";
 import * as programPricingHook from "./useProgramPricing";
-import { isRequestCanceled } from "../utils/error/errorHandler";
-import { useMountedRef } from "./useMountedRef";
+import { useAbortableRequest } from "./useAbortableRequest";
 
 const pickNumber = (...candidates) => {
   for (const value of candidates) {
@@ -175,25 +174,18 @@ export const usePostingQuota = () => {
     error: false,
   });
 
-  const mountedRef = useMountedRef();
-  const controllerRef = useRef(null);
-  const requestIdRef = useRef(0);
+  const { start, abort } = useAbortableRequest();
 
   const fetchQuota = useCallback(async () => {
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    const requestId = ++requestIdRef.current;
+    const req = start();
 
     try {
       const [quotaRes, plansRes] = await Promise.allSettled([
-        getRecruiterQuota({ signal: controller.signal }),
-        getRecruiterPlans({ signal: controller.signal }),
+        getRecruiterQuota({ signal: req.signal }),
+        getRecruiterPlans({ signal: req.signal }),
       ]);
 
-      if (!mountedRef.current || controller.signal.aborted || requestId !== requestIdRef.current) {
-        return;
-      }
+      if (!req.isCurrent()) return;
 
       const next = {
         total: 0,
@@ -226,13 +218,11 @@ export const usePostingQuota = () => {
 
       setQuota(next);
     } catch (err) {
-      if (isRequestCanceled(err) || controller.signal.aborted || !mountedRef.current) {
-        return;
-      }
+      if (req.shouldIgnoreError(err)) return;
       console.warn("Could not load recruiter quota from backend:", err);
       setQuota((prev) => ({ ...prev, loading: false, error: true }));
     }
-  }, []);
+  }, [start]);
 
   useEffect(() => {
     fetchQuota();
@@ -244,12 +234,12 @@ export const usePostingQuota = () => {
       unsubscribePricing = programPricingHook.subscribeToPricingUpdates(fetchQuota);
     }
     return () => {
-      controllerRef.current?.abort();
+      abort();
       if (typeof unsubscribePricing === "function") {
         unsubscribePricing();
       }
     };
-  }, [fetchQuota]);
+  }, [fetchQuota, abort]);
 
   return {
     ...quota,
