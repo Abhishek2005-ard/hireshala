@@ -16,6 +16,7 @@ vi.mock("../../../../components/admin/common", async () => {
 });
 
 import ManagedHiring from "../PremiumJobsHrRecruiter";
+import ViewHrModal from "../components/ViewHrModal";
 
 describe("PremiumJobsHrRecruiter HR export", () => {
   beforeEach(() => {
@@ -69,5 +70,32 @@ describe("PremiumJobsHrRecruiter HR export", () => {
     const [, headers, rows] = mockExportToCsv.mock.calls[0];
     expect(headers.slice(0, 2)).toEqual(["ID", "HR Name"]);
     expect(rows[0].slice(0, 2)).toEqual(["HSMR01", "Ananya Sharma"]);
+  });
+
+  it("uses the premium opportunity ID in the HR job list and details", () => {
+    render(
+      <ViewHrModal
+        isOpen
+        onClose={vi.fn()}
+        hr={{
+          name: "Ananya Sharma",
+          hrId: "HSMR01",
+          postedJobs: [
+            {
+              id: "mongo-job-id",
+              jobId: "HSPO2",
+              jobTitle: "Frontend Engineer",
+              companyName: "Acme",
+              category: "Fresher jobs",
+              jobStatus: "Active",
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(screen.getByText("HSPO2")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(screen.getAllByText("HSPO2")).toHaveLength(3);
   });
 });

@@ -38,6 +38,7 @@ describe("PremiumOpportunities", () => {
               mobile: "9876543210",
               email: "asha@acme.com",
               postedDate: "Nov 2026",
+              description: "<p>Build &amp; maintain interfaces</p><ul><li>Ship features</li></ul>",
               totalApplications: 10,
               status: "Active",
             },
@@ -179,6 +180,9 @@ describe("PremiumOpportunities", () => {
     const row = await screen.findByText("Frontend Engineer");
     fireEvent.click(row);
     expect((await screen.findAllByText("JOB-1")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Build & maintain interfaces/)).toBeDefined();
+    expect(screen.getByText(/Ship features/)).toBeDefined();
+    expect(screen.queryByText(/<\/?p>/)).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: /close/i })[0]);
     await waitFor(() => expect(screen.getAllByText("JOB-1").length).toBe(1));
   });
