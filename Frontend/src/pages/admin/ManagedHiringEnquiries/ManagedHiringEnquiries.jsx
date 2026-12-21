@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import {
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
@@ -301,7 +302,20 @@ export default function CompanyEnquiries() {
     return () => clearTimeout(timer);
   }, [filters.search]);
 
+  const mountedRef = useRef(true);
+  const enquiriesRequestIdRef = useRef(0);
+  const statsRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const fetchEnquiries = useCallback(async ({ silent = false } = {}) => {
+    const requestId = ++enquiriesRequestIdRef.current;
+
     if (!silent) {
       setIsLoading(true);
       setError("");
@@ -314,6 +328,9 @@ export default function CompanyEnquiries() {
       if (filters.status !== "All statuses") params.status = filters.status;
 
       const result = await getAllManagedHiringEnquiries(params);
+      if (!mountedRef.current || requestId !== enquiriesRequestIdRef.current) {
+        return;
+      }
 
       if (!result.success) {
         if (!silent) {
@@ -331,20 +348,28 @@ export default function CompanyEnquiries() {
       setEnquiries(records.map(mapEnquiry));
       setError("");
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== enquiriesRequestIdRef.current) {
+        return;
+      }
       if (!silent) {
         setEnquiries([]);
         setError(err?.message || "Unable to load managed hiring enquiries.");
       }
     } finally {
-      if (!silent) {
+      if (!silent && mountedRef.current && requestId === enquiriesRequestIdRef.current) {
         setIsLoading(false);
       }
     }
   }, [debouncedSearch, filters.status]);
 
   const fetchStats = useCallback(async () => {
+    const requestId = ++statsRequestIdRef.current;
+
     try {
       const result = await getAllManagedHiringEnquiries();
+      if (!mountedRef.current || requestId !== statsRequestIdRef.current) {
+        return;
+      }
 
       if (!result.success) {
         setStatsError(
@@ -359,6 +384,9 @@ export default function CompanyEnquiries() {
       setStats(buildStats(records.length, records.map(mapEnquiry)));
       setStatsError("");
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== statsRequestIdRef.current) {
+        return;
+      }
       setStatsError(
         err?.message || "Unable to load managed hiring enquiry summary."
       );

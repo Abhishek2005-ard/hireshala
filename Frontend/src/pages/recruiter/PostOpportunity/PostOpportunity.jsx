@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import VerificationPending from "./VerificationPending";
 import OpportunityModerationBanners from "../common/OpportunityModerationBanners";
 import ListingsTable from "./ListingsTable";
@@ -209,7 +210,25 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const silentInFlightRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const fetchJobs = useCallback(async ({ silent = false } = {}) => {
+    if (silent && silentInFlightRef.current) return;
+    if (silent) {
+      silentInFlightRef.current = true;
+    }
+
+    const requestId = ++requestIdRef.current;
+
     if (!silent) {
       setLoading(true);
     }
@@ -239,6 +258,9 @@ const PostOpportunity = ({ listType = "all" }) => {
       }
 
       const results = await Promise.all(promises);
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       const combinedListings = [];
       let totalCount = 0;
       let totalPagesCount = 1;
@@ -259,12 +281,20 @@ const PostOpportunity = ({ listType = "all" }) => {
       }
 
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error("Error fetching recruiter listings:", err);
       setListings([]);
       setPagination({ total: 0, totalPages: 1 });
       toast.error("Failed to load your listings. Please try again.");
     } finally {
-      setLoading(false);
+      if (silent) {
+        silentInFlightRef.current = false;
+      }
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [currentPage, statusFilter, opportunityTypeFilter, listType]);
 

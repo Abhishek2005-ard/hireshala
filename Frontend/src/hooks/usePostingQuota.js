@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   getRecruiterQuota,
   getRecruiterPlans,
 } from "../services/recruiter/recruiter-profile";
 import * as programPricingHook from "./useProgramPricing";
+import { isRequestCanceled } from "../utils/error/errorHandler";
 
 const pickNumber = (...candidates) => {
   for (const value of candidates) {
@@ -173,12 +174,25 @@ export const usePostingQuota = () => {
     error: false,
   });
 
+  const mountedRef = useRef(true);
+  const controllerRef = useRef(null);
+  const requestIdRef = useRef(0);
+
   const fetchQuota = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
+
     try {
       const [quotaRes, plansRes] = await Promise.allSettled([
-        getRecruiterQuota(),
-        getRecruiterPlans(),
+        getRecruiterQuota({ signal: controller.signal }),
+        getRecruiterPlans({ signal: controller.signal }),
       ]);
+
+      if (!mountedRef.current || controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
 
       const next = {
         total: 0,
@@ -211,20 +225,31 @@ export const usePostingQuota = () => {
 
       setQuota(next);
     } catch (err) {
+      if (isRequestCanceled(err) || controller.signal.aborted || !mountedRef.current) {
+        return;
+      }
       console.warn("Could not load recruiter quota from backend:", err);
       setQuota((prev) => ({ ...prev, loading: false, error: true }));
     }
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     fetchQuota();
+    let unsubscribePricing;
     if (
       Object.hasOwn(programPricingHook, "subscribeToPricingUpdates") &&
       typeof programPricingHook.subscribeToPricingUpdates === "function"
     ) {
-      return programPricingHook.subscribeToPricingUpdates(fetchQuota);
+      unsubscribePricing = programPricingHook.subscribeToPricingUpdates(fetchQuota);
     }
-    return undefined;
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      if (typeof unsubscribePricing === "function") {
+        unsubscribePricing();
+      }
+    };
   }, [fetchQuota]);
 
   return {

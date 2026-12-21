@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
+import { isRequestCanceled } from "../../../../utils/error/errorHandler";
 
 import {
   getRecruiterPostedJobs,
@@ -127,7 +128,23 @@ const RecruiterDashboard = () => {
   const [isModalLoading, setIsModalLoading] = useState(false);
 
   // Fetch real recruiter data
+  const mountedRef = useRef(true);
+  const controllerRef = useRef(null);
+  const requestIdRef = useRef(0);
+  const silentInFlightRef = useRef(false);
+
   const fetchDashboardData = useCallback(async (isManual = false, { silent = false } = {}) => {
+    if (silent && silentInFlightRef.current) return;
+    if (silent) {
+      silentInFlightRef.current = true;
+    } else {
+      controllerRef.current?.abort();
+    }
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
+
     try {
       if (isManual) {
         setIsRefreshing(true);
@@ -136,11 +153,14 @@ const RecruiterDashboard = () => {
       }
 
       const results = await Promise.allSettled([
-        getRecruiterPostedJobs({ limit: 20 }),
-        getRecruiterPostedInternships({ limit: 20 }),
-        getRecruiterApplicationStats(),
-        RecruiterDashboardStats(),
+        getRecruiterPostedJobs({ limit: 20 }, { signal: controller.signal }),
+        getRecruiterPostedInternships({ limit: 20 }, { signal: controller.signal }),
+        getRecruiterApplicationStats({}, { signal: controller.signal }),
+        RecruiterDashboardStats({ signal: controller.signal }),
       ]);
+      if (!mountedRef.current || controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
       const jobs = extractList(results[0], "jobs");
       const internships = extractList(results[1], "internships");
       const opportunities = [
@@ -161,6 +181,9 @@ const RecruiterDashboard = () => {
         toast.success("Dashboard data updated");
       }
     } catch (error) {
+      if (isRequestCanceled(error) || controller.signal.aborted || !mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error("Dashboard fetch error:", error);
       setOpportunities([]);
       setStats({
@@ -174,12 +197,18 @@ const RecruiterDashboard = () => {
         toast.error("Failed to refresh data");
       }
     } finally {
-      setLoading(false);
-      setIsRefreshing(false);
+      if (silent) {
+        silentInFlightRef.current = false;
+      }
+      if (mountedRef.current && !controller.signal.aborted && requestId === requestIdRef.current) {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async load
     void fetchDashboardData(false);
 
@@ -197,6 +226,8 @@ const RecruiterDashboard = () => {
     }
 
     return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
       unsubscribe();
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", handleVisibilityChange);
