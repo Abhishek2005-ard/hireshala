@@ -42,6 +42,28 @@ const createExperience = (years) => ({
   hasFullTimeExperience: false,
   fullTimeExperiences: [],
 });
+const renderExperienceReturningToProfile = () => {
+  mockUpdateCandidateExperience.mockResolvedValue({
+    success: true,
+    data: { profileCompletionPercentage: 80 },
+  });
+
+  render(
+    <MemoryRouter
+      initialEntries={[
+        { pathname: "/work-experience", state: { from: "/profile" } },
+      ]}
+    >
+      <Routes>
+        <Route path="/work-experience" element={<WorkExperience />} />
+        <Route
+          path="/student/profile"
+          element={<div>Student Profile Page</div>}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+};
 
 describe("Student Profile & WorkExperience synchronization", () => {
   beforeEach(() => {
@@ -201,21 +223,7 @@ describe("Student Profile & WorkExperience synchronization", () => {
         },
       },
     });
-    mockUpdateCandidateExperience.mockResolvedValue({
-      success: true,
-      data: { profileCompletionPercentage: 80 },
-    });
-
-    render(
-      <MemoryRouter
-        initialEntries={[{ pathname: "/work-experience", state: { from: "/profile" } }]}
-      >
-        <Routes>
-          <Route path="/work-experience" element={<WorkExperience />} />
-          <Route path="/student/profile" element={<div>Student Profile Page</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderExperienceReturningToProfile();
 
     expect(await screen.findByText("0–1 Years")).toBeInTheDocument();
 
@@ -295,21 +303,7 @@ describe("Student Profile & WorkExperience synchronization", () => {
         },
       },
     });
-    mockUpdateCandidateExperience.mockResolvedValue({
-      success: true,
-      data: { profileCompletionPercentage: 80 },
-    });
-
-    render(
-      <MemoryRouter
-        initialEntries={[{ pathname: "/work-experience", state: { from: "/profile" } }]}
-      >
-        <Routes>
-          <Route path="/work-experience" element={<WorkExperience />} />
-          <Route path="/student/profile" element={<div>Student Profile Page</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderExperienceReturningToProfile();
 
     fireEvent.click(await screen.findByTitle("Delete Experience"));
     fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
