@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { isRequestCanceled } from "../utils/error/errorHandler";
+import { useMountedRef } from "./useMountedRef";
 
 /**
  * Custom hook to manage unread notification count with live event sync
@@ -8,7 +9,7 @@ import { isRequestCanceled } from "../utils/error/errorHandler";
  */
 export function useUnreadNotificationCount(fetchUnreadApiFn) {
   const [unreadCount, setUnreadCount] = useState(0);
-  const mountedRef = useRef(true);
+  const mountedRef = useMountedRef();
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
 
@@ -38,7 +39,6 @@ export function useUnreadNotificationCount(fetchUnreadApiFn) {
   }, [fetchUnreadApiFn]);
 
   useEffect(() => {
-    mountedRef.current = true;
     fetchUnread();
 
     const handleUpdate = () => {
@@ -47,7 +47,6 @@ export function useUnreadNotificationCount(fetchUnreadApiFn) {
 
     window.addEventListener("notification-updated", handleUpdate);
     return () => {
-      mountedRef.current = false;
       controllerRef.current?.abort();
       window.removeEventListener("notification-updated", handleUpdate);
     };

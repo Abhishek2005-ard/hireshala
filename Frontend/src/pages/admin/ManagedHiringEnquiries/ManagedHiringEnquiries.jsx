@@ -4,6 +4,7 @@ import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { isRequestCanceled } from "../../../utils/error/errorHandler";
+import { useMountedRef } from "../../../hooks/useMountedRef";
 import {
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
@@ -302,16 +303,9 @@ export default function CompanyEnquiries() {
     return () => clearTimeout(timer);
   }, [filters.search]);
 
-  const mountedRef = useRef(true);
+  const mountedRef = useMountedRef();
   const enquiriesRequestIdRef = useRef(0);
   const statsRequestIdRef = useRef(0);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
 
   const fetchEnquiries = useCallback(async ({ silent = false } = {}) => {
     const requestId = ++enquiriesRequestIdRef.current;

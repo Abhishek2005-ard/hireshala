@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react"
 import { Users, BarChart3 } from "lucide-react";
 import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import { isRequestCanceled } from "../../../utils/error/errorHandler";
+import { useMountedRef } from "../../../hooks/useMountedRef";
 import UserManagementStats from "./components/UserManagementStats";
 import UserManagementFilters from "./components/UserManagementFilters";
 import UserManagementTable from "./components/UserManagementTable";
@@ -171,16 +172,9 @@ const StudentAccountStatus = () => {
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [userToActOn, setUserToActOn] = useState(null);
 
-  const mountedRef = useRef(true);
+  const mountedRef = useMountedRef();
   const statsRequestIdRef = useRef(0);
   const usersRequestIdRef = useRef(0);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
 
   // Load account stats from backend in real-time
   const fetchStats = useCallback(async (periodParam) => {

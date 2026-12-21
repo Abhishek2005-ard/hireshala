@@ -23,7 +23,8 @@ import {
   parseFieldString,
   extractModerationFields,
 } from "../Dashboard/component/dashboardHelpers";
-import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
+import { useMountedRef } from "../../../hooks/useMountedRef";
+import { useVisibilityOpportunitySync } from "../../../hooks/useVisibilityOpportunitySync";
 
 const STATUS_FILTER_MAP = {
   "Under Review": "UNDER_REVIEW",
@@ -210,16 +211,9 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
-  const mountedRef = useRef(true);
+  const mountedRef = useMountedRef();
   const requestIdRef = useRef(0);
   const silentInFlightRef = useRef(false);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
 
   const fetchJobs = useCallback(async ({ silent = false } = {}) => {
     if (silent && silentInFlightRef.current) return;
@@ -298,29 +292,7 @@ const PostOpportunity = ({ listType = "all" }) => {
     }
   }, [currentPage, statusFilter, opportunityTypeFilter, listType]);
 
-  useEffect(() => {
-    fetchJobs();
-
-    const unsubscribe = subscribeOpportunityRemoved(() => {
-      void fetchJobs({ silent: true });
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void fetchJobs({ silent: true });
-      }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    return () => {
-      unsubscribe();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-      }
-    };
-  }, [fetchJobs]);
+  useVisibilityOpportunitySync(fetchJobs);
 
   const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus) => {
     const isIntern = isInternshipItem || listType === "internships";

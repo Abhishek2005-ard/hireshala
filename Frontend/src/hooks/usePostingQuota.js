@@ -5,6 +5,7 @@ import {
 } from "../services/recruiter/recruiter-profile";
 import * as programPricingHook from "./useProgramPricing";
 import { isRequestCanceled } from "../utils/error/errorHandler";
+import { useMountedRef } from "./useMountedRef";
 
 const pickNumber = (...candidates) => {
   for (const value of candidates) {
@@ -174,7 +175,7 @@ export const usePostingQuota = () => {
     error: false,
   });
 
-  const mountedRef = useRef(true);
+  const mountedRef = useMountedRef();
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
 
@@ -234,7 +235,6 @@ export const usePostingQuota = () => {
   }, []);
 
   useEffect(() => {
-    mountedRef.current = true;
     fetchQuota();
     let unsubscribePricing;
     if (
@@ -244,7 +244,6 @@ export const usePostingQuota = () => {
       unsubscribePricing = programPricingHook.subscribeToPricingUpdates(fetchQuota);
     }
     return () => {
-      mountedRef.current = false;
       controllerRef.current?.abort();
       if (typeof unsubscribePricing === "function") {
         unsubscribePricing();

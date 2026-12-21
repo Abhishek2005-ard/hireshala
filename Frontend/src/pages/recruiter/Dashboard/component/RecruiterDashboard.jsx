@@ -26,7 +26,8 @@ import RecentOpportunities from "./RecentOpportunities";
 import ConfirmationModal from "./ConfirmationModal";
 import usePostingQuota from "../../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
-import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
+import { useMountedRef } from "../../../../hooks/useMountedRef";
+import { useVisibilityOpportunitySync } from "../../../../hooks/useVisibilityOpportunitySync";
 
 import {
   parseLocationString,
@@ -128,10 +129,14 @@ const RecruiterDashboard = () => {
   const [isModalLoading, setIsModalLoading] = useState(false);
 
   // Fetch real recruiter data
-  const mountedRef = useRef(true);
+  const mountedRef = useMountedRef();
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
   const silentInFlightRef = useRef(false);
+
+  useEffect(() => () => {
+    controllerRef.current?.abort();
+  }, []);
 
   const fetchDashboardData = useCallback(async (isManual = false, { silent = false } = {}) => {
     if (silent && silentInFlightRef.current) return;
@@ -207,33 +212,12 @@ const RecruiterDashboard = () => {
     }
   }, []);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async load
-    void fetchDashboardData(false);
+  const syncDashboard = useCallback(
+    (opts) => fetchDashboardData(false, opts),
+    [fetchDashboardData]
+  );
 
-    const unsubscribe = subscribeOpportunityRemoved(() => {
-      void fetchDashboardData(false, { silent: true });
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void fetchDashboardData(false, { silent: true });
-      }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    return () => {
-      mountedRef.current = false;
-      controllerRef.current?.abort();
-      unsubscribe();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-      }
-    };
-  }, [fetchDashboardData]);
+  useVisibilityOpportunitySync(syncDashboard);
 
   // Handlers
   const handleApplicationsClick = useCallback(
