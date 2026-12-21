@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutGrid,
@@ -21,6 +22,7 @@ import usePostingQuota from '../../../hooks/usePostingQuota';
 import { tokenStorage } from '../../../utils/helper/tokenStorage';
 
 const RecruiterSidebar = ({ closeSidebar, isCollapsed = false, onToggleCollapse }) => {
+  const scheduleTimeout = useSafeTimeout();
   const location = useLocation();
   const navigate = useNavigate();
   const quota = usePostingQuota();
@@ -33,7 +35,7 @@ const RecruiterSidebar = ({ closeSidebar, isCollapsed = false, onToggleCollapse 
     if (recruiterId) {
       void navigator.clipboard.writeText(recruiterId);
       setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 2000);
+      scheduleTimeout(() => setCopiedId(false), 2000);
     }
   };
 
