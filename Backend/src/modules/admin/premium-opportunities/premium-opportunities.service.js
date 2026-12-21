@@ -4,6 +4,7 @@ import Application from "../../application/models/application.model.js";
 import Interview from "../../interview/models/interview.model.js";
 import {
   buildPremiumOpportunityIdMap,
+  htmlToPlainText,
   isPremiumRecord,
 } from "./premium-opportunities.helpers.js";
 
@@ -193,7 +194,9 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
           ? "Not disclosed"
           : `${record.package?.minCTC || 0}${record.package?.maxCTC ? ` - ${record.package.maxCTC}` : ""}`,
       openings: record.numberOfOpenings || 0,
-      description: type === "Job" ? record.aboutTheRole || "" : record.aboutRole || "",
+      description: htmlToPlainText(
+        type === "Job" ? record.aboutTheRole || "" : record.aboutRole || ""
+      ),
     };
   });
 
