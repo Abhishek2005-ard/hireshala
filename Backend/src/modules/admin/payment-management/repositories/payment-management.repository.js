@@ -5,6 +5,7 @@ import Candidate from "../../../candidate/models/candidate.model.js";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import CareerGuidance from "../../../career-guidance/models/career-guidance.model.js";
 import LaunchpadEnrollment from "../../enrollment-management/models/launchpad-enrollment.model.js";
+import CorporateLaunchpadApplication from "../../../premium/models/corporateLaunchpadApplication.model.js";
 import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import {
@@ -322,20 +323,29 @@ const enrichPaymentCollections = async (onlinePayments = [], offlineEnrollments 
       : [],
     jobIds.length
       ? Job.find({ _id: { $in: jobIds } })
-          .select("_id recruiterId applicationEndDate")
+          .select("_id title recruiterId applicationEndDate")
           .lean()
       : [],
     internshipIds.length
       ? Internship.find({ _id: { $in: internshipIds } })
-          .select("_id recruiterId applicationDeadline")
+          .select("_id title recruiterId applicationDeadline")
           .lean()
       : [],
     onlinePayments.length && candidateRefIds.length
       ? LaunchpadEnrollment.find({ candidateId: { $in: candidateRefIds } })
-          .select("_id enrollmentId candidateId completedAt")
+          .select("_id enrollmentId candidateId applicationId completedAt")
           .lean()
       : offlineEnrollments,
   ]);
+
+  const launchpadAppIds = toIdStrings(
+    (launchpadEnrollments || []).map((e) => e.applicationId)
+  );
+  const launchpadApps = launchpadAppIds.length
+    ? await CorporateLaunchpadApplication.find({ _id: { $in: launchpadAppIds } })
+        .select("_id selectedProfile careerPreferences.preferredJobRole")
+        .lean()
+    : [];
 
   const oppRecruiterIds = toIdStrings([
     ...jobs.map((j) => j.recruiterId),
@@ -366,6 +376,7 @@ const enrichPaymentCollections = async (onlinePayments = [], offlineEnrollments 
     recruitersById: indexById([...recruitersFromUsers, ...extraRecruiters]),
     careerGuidanceById: indexById(careerGuidances),
     launchpadByCandidateId: indexById(launchpadEnrollments, "candidateId"),
+    launchpadAppsById: indexById(launchpadApps),
     opportunitiesById: indexById([...jobs, ...internships]),
   };
 
@@ -389,7 +400,7 @@ export const loadLightweightPaymentRecords = async () => {
       .select("_id moduleType enrollmentType amount paymentStatus paymentDate createdAt")
       .lean(),
     LaunchpadEnrollment.find({ "payments.0": { $exists: true } })
-      .select("_id enrollmentId candidateId completedAt createdAt payments")
+      .select("_id enrollmentId candidateId applicationId completedAt createdAt payments")
       .lean(),
   ]);
 
@@ -572,18 +583,16 @@ export const loadPaymentKpiStats = async ({ service, moduleType } = {}, now = ne
 
 /**
  * Loads lightweight SUCCESS records scoped by moduleType/paidAt directly from MongoDB
- * for collection trends and service breakdown without loading/enriching all rows.
+ * without loading or enriching User/Candidate/Recruiter/Job/Internship documents.
  */
-export const loadPaymentAnalyticsData = async (
-  { trendPeriod = "week", revenuePeriod = "year", service, moduleType } = {},
-  now = new Date()
-) => {
+export const loadConfirmedPaymentSummaries = async () => {
   if (!canUseLiveAggregation()) {
     const records = await loadLightweightPaymentRecords();
-    return {
-      trends: computeCollectionTrends(records, { period: trendPeriod, service, moduleType }, now),
-      revenueByService: computeRevenueByService(records, { period: revenuePeriod }, now),
-    };
+    return records.filter(
+      (row) =>
+        row?.rawStatus === PAYMENT_STATUSES.SUCCESS ||
+        String(row?.paymentStatus || "").toUpperCase() === PAYMENT_STATUSES.SUCCESS
+    );
   }
 
   const [onlineSuccess, offlineSuccess] = await Promise.all([
@@ -621,18 +630,34 @@ export const loadPaymentAnalyticsData = async (
     ]),
   ]);
 
-  const records = [...onlineSuccess, ...offlineSuccess].map((row) => {
+  return [...onlineSuccess, ...offlineSuccess].map((row) => {
     const paidAt = validDateOrNull(row.paidAt);
     return {
       moduleType: row.moduleType,
       serviceName: resolveServiceName(row.enrollmentType || row.moduleType),
       rawStatus: PAYMENT_STATUSES.SUCCESS,
+      paymentStatus: "Success",
       amount: Number(row.amount) || 0,
       dateRaw: toIsoDateKey(paidAt),
       paidAtIso: paidAt ? paidAt.toISOString() : null,
       paidAtMs: paidAt ? paidAt.getTime() : 0,
     };
   });
+};
+
+export const loadPaymentAnalyticsData = async (
+  { trendPeriod = "week", revenuePeriod = "year", service, moduleType } = {},
+  now = new Date()
+) => {
+  if (!canUseLiveAggregation()) {
+    const records = await loadLightweightPaymentRecords();
+    return {
+      trends: computeCollectionTrends(records, { period: trendPeriod, service, moduleType }, now),
+      revenueByService: computeRevenueByService(records, { period: revenuePeriod }, now),
+    };
+  }
+
+  const records = await loadConfirmedPaymentSummaries();
 
   return {
     trends: computeCollectionTrends(records, { period: trendPeriod, service, moduleType }, now),
@@ -801,7 +826,7 @@ export const loadPaginatedEnrichedPayments = async ({
     pageOnlineIds.length ? Payment.find({ _id: { $in: pageOnlineIds } }).lean() : [],
     pageEnrollmentIds.length
       ? LaunchpadEnrollment.find({ _id: { $in: pageEnrollmentIds } })
-          .select("_id enrollmentId candidateId completedAt createdAt payments")
+          .select("_id enrollmentId candidateId applicationId completedAt createdAt payments")
           .lean()
       : [],
   ]);
@@ -850,7 +875,7 @@ export const loadAllEnrichedPayments = async () => {
   const [onlinePayments, offlineEnrollments] = await Promise.all([
     Payment.find({}).sort({ paymentDate: -1, createdAt: -1 }).lean(),
     LaunchpadEnrollment.find({ "payments.0": { $exists: true } })
-      .select("_id enrollmentId candidateId completedAt createdAt payments")
+      .select("_id enrollmentId candidateId applicationId completedAt createdAt payments")
       .lean(),
   ]);
 
@@ -869,7 +894,7 @@ export const findEnrichedPaymentById = async (id) => {
   if (offlineMatch) {
     const [, enrollmentId, entryId] = offlineMatch;
     const enrollment = await LaunchpadEnrollment.findById(enrollmentId)
-      .select("_id enrollmentId candidateId completedAt createdAt payments")
+      .select("_id enrollmentId candidateId applicationId completedAt createdAt payments")
       .lean();
     if (!enrollment) return null;
 
