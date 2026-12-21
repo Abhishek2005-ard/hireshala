@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { buildOpportunityCsvHeaders, buildOpportunityTableColumns, exportOpportunityCsv, formatHrId, formatOpenings, lookup, pad, resolveAdminRecruiterId, resolveRecruiterDisplay, toDateOnly } from '../adminMapperUtils';
 
 describe('pad', () => {
@@ -205,6 +205,27 @@ describe('resolveRecruiterDisplay', () => {
   it('never uses employeeId as recruiter ID', () => {
     expect(resolveRecruiterDisplay({ recruiterId: 'HSR439011', employeeId: 'EMP-10' })).toBe('HSR439011');
     expect(resolveRecruiterDisplay({ employeeId: 'EMP-10' })).toBe('-');
+  });
+
+  it('matches Recruiter Accounts field precedence and formatting (HSR/HSMR, never Mongo ObjectId)', () => {
+    expect(resolveRecruiterDisplay({ recruiterCode: 'HSR7001', recruiterId: 'HSR7002' })).toBe('HSR7001');
+    expect(resolveRecruiterDisplay({ uniqueId: 'HSMR7003', isManaged: true })).toBe('HSMR7003');
+    expect(resolveRecruiterDisplay({ id: '65f1234567890abcde001090' })).toBe('-');
+    expect(resolveRecruiterDisplay({ recruiter: { _id: '65f1234567890abcde001090' } })).toBe('-');
+    expect(resolveRecruiterDisplay({ recruiterId: 'HSR7002', employeeId: 'EMP-10', idNumber: 'AADHAAR-1' })).toBe('HSR7002');
+    expect(
+      resolveRecruiterDisplay({
+        uniqueId: 'HSPJ21',
+        recruiterID: '65f1234567890abcde001090',
+        recruiterUniqueId: 'HSR39A5C9',
+      })
+    ).toBe('HSR39A5C9');
+    expect(
+      resolveRecruiterDisplay({
+        uniqueId: 'HSPJ21',
+        recruiterID: '65f1234567890abcde001090',
+      })
+    ).toBe('HSR001090');
   });
 });
 

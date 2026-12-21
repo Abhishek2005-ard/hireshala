@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import RecruiterNavbar from "../pages/recruiter/Navbar/RecruiterNavbar";
 import RecruiterSidebar from "../components/layout/Sidebar/RecruiterSidebar";
 import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
+import RouteErrorBoundary from "../components/Common_ui/RouteErrorBoundary";
 
 const SIDEBAR_COLLAPSED_KEY = "Hireshala_recruiter_sidebar_collapsed";
 
@@ -59,9 +60,15 @@ export default function RecruiterLayout() {
 
         {/* Main Content Area */}
         <main ref={mainRef} className="flex-1 w-full h-full p-4 md:p-6 overflow-y-auto">
-          <SuspenseOutlet
-            context={{ isSidebarCollapsed: isCollapsed, toggleSidebar: toggleCollapse }}
-          />
+          <RouteErrorBoundary
+            resetKey={location.pathname}
+            fullScreen={false}
+            scope="RecruiterPortal"
+          >
+            <SuspenseOutlet
+              context={{ isSidebarCollapsed: isCollapsed, toggleSidebar: toggleCollapse }}
+            />
+          </RouteErrorBoundary>
         </main>
       </div>
 
@@ -69,14 +76,13 @@ export default function RecruiterLayout() {
       {isMobileSidebarOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           {/* Backdrop */}
-          <button
-            type="button"
-            className="fixed inset-0 w-full h-full bg-black/50 transition-opacity cursor-default"
+          <div
+            role="presentation"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] transition-opacity"
             onClick={() => setIsMobileSidebarOpen(false)}
-            aria-label="Close sidebar overlay"
           />
           {/* Sidebar Drawer */}
-          <div className="relative w-[280px] h-full bg-white shadow-xl animate-in slide-in-from-left duration-300">
+          <div className="relative z-10 w-[280px] max-w-[85vw] h-full bg-white shadow-2xl flex flex-col">
             <RecruiterSidebar
               closeSidebar={() => setIsMobileSidebarOpen(false)}
               isCollapsed={false}
