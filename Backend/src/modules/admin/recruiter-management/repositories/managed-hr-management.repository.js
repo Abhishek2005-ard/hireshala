@@ -4,8 +4,8 @@ import bcrypt from "bcrypt";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import User from "../../../auth/models/user.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
-import Job from "../../../job/models/job.model.js";
-import Internship from "../../../internship/models/internship.model.js";
+import Job, { JOB_POSTED_BY_TYPES } from "../../../job/models/job.model.js";
+import Internship, { INTERNSHIP_POSTED_BY_TYPES } from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import Interview from "../../../interview/models/interview.model.js";
 import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/company.model.js";
@@ -126,6 +126,7 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
     $or: [
       { isManagedHiringHr: true },
       { isAdminManaged: true },
+      { managedHiringHrId: { $exists: true, $nin: [null, ""] } },
       { personalEmail: { $in: KNOWN_MANAGED_HIRING_EMAILS } },
     ],
   };
@@ -145,6 +146,42 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
   if (!recruiters.length) return [];
 
   const recruiterIds = recruiters.map((r) => r._id);
+
+  const premiumRecordsQuery = {
+    $or: [
+      { isManaged: true },
+      { badge: "Managed by Hireshala" },
+      {
+        postedByType: {
+          $in: [
+            JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA,
+            INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA,
+          ],
+        },
+      },
+      { postingPlan: /^PREMIUM$/i },
+      { plan: /^PREMIUM$/i },
+      { recruiterId: { $in: recruiterIds } },
+    ],
+  };
+  const [premiumJobs, premiumInternships] = await Promise.all([
+    Job.find(premiumRecordsQuery)
+      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt recruiterId")
+      .populate("recruiterId", "isManagedHiringHr isAdminManaged managedHiringHrId")
+      .lean(),
+    Internship.find(premiumRecordsQuery)
+      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt recruiterId")
+      .populate("recruiterId", "isManagedHiringHr isAdminManaged managedHiringHrId")
+      .lean(),
+  ]);
+  const premiumOpportunityIds = buildPremiumOpportunityIdMap([
+    ...premiumJobs
+      .filter(isPremiumRecord)
+      .map((record) => ({ type: "Job", record })),
+    ...premiumInternships
+      .filter(isPremiumRecord)
+      .map((record) => ({ type: "Internship", record })),
+  ]);
 
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -289,7 +326,8 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
       allTime += metrics.total;
 
       return {
-        jobId: itemIdStr,
+        id: itemIdStr,
+        jobId: premiumOpportunityIds.get(itemIdStr) || itemIdStr,
         jobTitle: item.title,
         createdAt: item.createdAt || null,
         companyName: item.companyName || "Managed Hiring",
