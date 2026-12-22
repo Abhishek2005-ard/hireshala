@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Briefcase,
@@ -20,8 +20,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import RecruiterNavbar from "../Navbar/RecruiterNavbar";
-import RichTextArea from './components/RichTextArea';
 import CustomSelect from './components/CustomSelect';
+
+const RichTextArea = lazy(() => import('./components/RichTextArea'));
 import BackButton from './components/BackButton';
 import PageHeader from './components/PageHeader';
 import PostingPlanSelector from './components/PostingPlanSelector';
@@ -50,6 +51,7 @@ import {
   safeParse,
   parseLocationString,
   cleanSingleText,
+  hasRichTextContent,
   formatDeadlineDate,
   INDIAN_CITIES,
   MAX_OPENINGS,
@@ -245,6 +247,9 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   const [editingInternshipId, setEditingInternshipId] = useState(
     editItem?._id || editItem?.id || editIdFromQuery || null
   );
+  const [isRecheckEdit, setIsRecheckEdit] = useState(false);
+  const [recheckReason, setRecheckReason] = useState('');
+  const hasUserEditedRef = useRef(false);
   const postingQuota = usePostingQuota();
   const { freeJobPost, paidJobPost } = useProgramPricing();
 
@@ -286,12 +291,29 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   });
   const [perks, setPerks] = useState(initialPerksState);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
   const [isOtherDuration, setIsOtherDuration] = useState(false);
   const [customDuration, setCustomDuration] = useState('');
 
+  const isRecheckStatus = (item) => {
+    const statusStr = String(item?.rawStatus || item?.status || '').toUpperCase().replace(/[-_]/g, ' ');
+    return ['RECHECK', 'RECHECK REQUIRED', 'RECHECK / NEED IMPROVEMENT'].includes(statusStr);
+  };
+
   const canEditListing = (item) => {
     const statusStr = String(item?.status || item?.rawStatus || "").toUpperCase().replace(/[-_]/g, " ");
-    return !statusStr || ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr);
+    return (
+      !statusStr ||
+      [
+        "DRAFT",
+        "REJECT",
+        "REJECTED",
+        "PENDING PAYMENT",
+        "RECHECK",
+        "RECHECK REQUIRED",
+        "RECHECK / NEED IMPROVEMENT",
+      ].includes(statusStr)
+    );
   };
 
   // Populate form if editing
@@ -305,7 +327,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       const initialData = getInitialFormData(sourceItem);
       if (!initialData) return;
 
+      const isRecheck = isRecheckStatus(sourceItem);
       setEditingInternshipId(initialData.editingInternshipId);
+      setIsRecheckEdit(isRecheck);
+      setRecheckReason(
+        isRecheck
+          ? sourceItem?.recheckReason || sourceItem?.rawJob?.recheckReason || sourceItem?.rejectionReason || ''
+          : ''
+      );
       setFormData(initialData.formData);
       setWorkMode(initialData.workMode);
       setDepartment(initialData.department);
@@ -322,8 +351,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       }
     };
 
+    hasUserEditedRef.current = false;
+
     if (editItem && !canEditListing(editItem)) {
-      toast.error("Only draft or rejected listings can be edited.");
+      toast.error("Only draft, rejected, or recheck listings can be edited.");
       void navigate(isManagedHiring ? `${basePath}/internships` : "/recruiter/internships", { replace: true });
       return;
     }
@@ -344,7 +375,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     if (targetId) {
       Promise.resolve(getRecruiterPostedInternshipById(targetId))
         .then((res) => {
-          if (!isActive || !res?.success) return;
+          if (!isActive || hasUserEditedRef.current || !res?.success) return;
           const fetched = res.data?.data || res.data;
           if (!fetched || typeof fetched !== 'object') return;
           if (!canEditListing(fetched)) return;
@@ -360,6 +391,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   // Handlers
   const handleInputChange = (field, value) => {
+    hasUserEditedRef.current = true;
     setFormData((prev) => {
       const nextData = { ...prev, [field]: value };
       if (field === 'stipendMin' || field === 'stipendMax') {
@@ -374,6 +406,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     Boolean(formData.stipendMin) &&
     Boolean(formData.stipendMax) &&
     Number(formData.stipendMax) < Number(formData.stipendMin);
+  const aboutRoleError =
+    showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
+      ? 'About the Internship is required.'
+      : '';
+  const rolesRespError =
+    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
+      ? 'Roles & Responsibilities is required.'
+      : '';
 
   const validateStipend = (minStr, maxStr, type) => {
     if (type !== 'Paid') {
@@ -485,11 +525,11 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error(openingsError);
       return false;
     }
-    if (!cleanSingleText(formData.aboutRole)) {
+    if (!hasRichTextContent(formData.aboutRole)) {
       toast.error('Please provide information in "About the Internship".');
       return false;
     }
-    if (!cleanSingleText(formData.rolesResp)) {
+    if (!hasRichTextContent(formData.rolesResp)) {
       toast.error('Please list "Roles & Responsibilities".');
       return false;
     }
@@ -514,7 +554,28 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowRequiredTextErrors(true);
     if (!validateInternshipForm()) return;
+    if (isRecheckEdit && editingInternshipId) {
+      if (submitting || isSavingDraft) return;
+      setSubmitting(true);
+      try {
+        const payload = formatPayload('UNDER_REVIEW');
+        const res = await saveInternshipOpportunity(editingInternshipId, payload);
+        if (res.success) {
+          toast.success('Internship updated and resubmitted for review!');
+          setIsModalOpen(true);
+        } else {
+          const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
+          toast.error(firstErr || res.message || res.error?.message || 'Failed to resubmit internship.');
+        }
+      } catch (err) {
+        toast.error('An unexpected error occurred: ' + err.message);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
       return;
@@ -704,10 +765,32 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
             showTabs={true}
           />
 
+          {/* ---------------- RECHECK BANNER ---------------- */}
+          {isRecheckEdit && (
+            <div
+              data-testid="post-internship-recheck-banner"
+              className="mb-5 rounded-xl border border-amber-300 bg-amber-50/90 px-5 py-4 text-sm text-[#92400E] shadow-2xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                  RECHECK REQUIRED
+                </span>
+                <p className="font-semibold">
+                  Admin requested improvements before approval
+                </p>
+              </div>
+              <p className="mt-1.5 text-xs sm:text-sm text-amber-900">
+                <span className="font-semibold">Reason:</span>{' '}
+                {recheckReason || 'Needs improvement before approval.'}
+              </p>
+            </div>
+          )}
+
           {/* ---------------- MAIN FORM CARD ---------------- */}
           <form
             id="post-internship-form"
             onSubmit={handleSubmit}
+            onInvalidCapture={() => setShowRequiredTextErrors(true)}
             className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 md:p-8 shadow-sm space-y-10"
           >
             {/* ================= SECTION 01: BASIC DETAILS ================= */}
@@ -955,24 +1038,40 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
               <div className="space-y-6">
                 {/* About the Internship * */}
                 <div>
-                  <RichTextArea
-                    label="About the Internship"
-                    value={formData.aboutRole}
-                    onChange={(val) => handleInputChange('aboutRole', val)}
-                    placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
-                    maxLength={2000}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="About the Internship"
+                      value={formData.aboutRole}
+                      onChange={(val) => handleInputChange('aboutRole', val)}
+                      placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
+                      maxLength={2000}
+                      required
+                      error={aboutRoleError}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Roles & Responsibilities * */}
                 <div>
-                  <RichTextArea
-                    label="Roles & Responsibilities"
-                    value={formData.rolesResp}
-                    onChange={(val) => handleInputChange('rolesResp', val)}
-                    placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
-                    maxLength={2000}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="Roles & Responsibilities"
+                      value={formData.rolesResp}
+                      onChange={(val) => handleInputChange('rolesResp', val)}
+                      placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
+                      maxLength={2000}
+                      required
+                      error={rolesRespError}
+                    />
+                  </Suspense>
                 </div>
               </div>
             </section>
@@ -1185,6 +1284,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
               isSavingDraft={isSavingDraft}
               isSubmitting={submitting}
               showSummary={false}
+              submitLabel={isRecheckEdit ? 'Update & Resubmit' : undefined}
             />
           </form>
         </main>

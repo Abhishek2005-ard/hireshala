@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Briefcase,
@@ -16,8 +16,9 @@ import {
 import toast from "react-hot-toast";
 
 import RecruiterNavbar from "../Navbar/RecruiterNavbar";
-import RichTextArea from "./components/RichTextArea";
 import CustomSelect from "./components/CustomSelect";
+
+const RichTextArea = lazy(() => import("./components/RichTextArea"));
 import BackButton from "./components/BackButton";
 import PageHeader from "./components/PageHeader";
 import PostingPlanSelector from "./components/PostingPlanSelector";
@@ -53,6 +54,7 @@ import {
   mapWorkModeToBackend,
   mapWorkModeToFrontend,
   cleanSingleText,
+  hasRichTextContent,
   cleanArrayText,
   formatDeadlineDate,
   INDIAN_CITIES,
@@ -193,6 +195,9 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const postingQuota = usePostingQuota();
   const { freeJobPost, paidJobPost } = useProgramPricing();
   const [editingJobId, setEditingJobId] = useState(null);
+  const [isRecheckEdit, setIsRecheckEdit] = useState(false);
+  const [recheckReason, setRecheckReason] = useState("");
+  const hasUserEditedRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [activeTab, setActiveTab] = useState("jobs");
@@ -201,6 +206,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -245,7 +251,21 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       const initial = getInitialJobData(sourceItem);
       if (!initial) return;
 
+      const rawStatus = String(sourceItem?.rawStatus || sourceItem?.status || "")
+        .toUpperCase()
+        .replace(/[-_]/g, " ");
+      const isRecheck =
+        rawStatus === "RECHECK" ||
+        rawStatus === "RECHECK REQUIRED" ||
+        rawStatus === "RECHECK / NEED IMPROVEMENT";
+
       setEditingJobId(initial.editingJobId);
+      setIsRecheckEdit(isRecheck);
+      setRecheckReason(
+        isRecheck
+          ? sourceItem?.recheckReason || sourceItem?.rawJob?.recheckReason || sourceItem?.rejectionReason || ""
+          : ""
+      );
       setFormData(initial.formData);
       setCtcToggle(initial.ctcToggle);
       setPostingPlan(initial.postingPlan);
@@ -266,15 +286,24 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       setSelectedBenefits(benMap);
     };
 
+    hasUserEditedRef.current = false;
     const editItem = location.state?.editItem;
     const editIdFromQuery = new URLSearchParams(location.search || "").get("edit");
     const targetEditId = editItem?._id || editItem?.id || editIdFromQuery;
 
     if (editItem) {
       const statusStr = String(editItem.status || editItem.rawStatus || "").toUpperCase().replace(/[-_]/g, " ");
-      const isAllowedToEdit = ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr);
+      const isAllowedToEdit = [
+        "DRAFT",
+        "REJECT",
+        "REJECTED",
+        "PENDING PAYMENT",
+        "RECHECK",
+        "RECHECK REQUIRED",
+        "RECHECK / NEED IMPROVEMENT",
+      ].includes(statusStr);
       if (statusStr && !isAllowedToEdit) {
-        toast.error("Only draft or rejected listings can be edited.");
+        toast.error("Only draft, rejected, or recheck listings can be edited.");
         void navigate(isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs", { replace: true });
         return;
       }
@@ -292,11 +321,22 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     if (targetEditId) {
       Promise.resolve(getRecruiterPostedJobById(targetEditId))
         .then((res) => {
-          if (!isActive || !res?.success) return;
+          if (!isActive || hasUserEditedRef.current || !res?.success) return;
           const fetchedJob = res.data?.data || res.data;
           if (!fetchedJob || typeof fetchedJob !== "object") return;
           const statusStr = String(fetchedJob.status || "").toUpperCase().replace(/[-_]/g, " ");
-          if (statusStr && !["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr)) {
+          if (
+            statusStr &&
+            ![
+              "DRAFT",
+              "REJECT",
+              "REJECTED",
+              "PENDING PAYMENT",
+              "RECHECK",
+              "RECHECK REQUIRED",
+              "RECHECK / NEED IMPROVEMENT",
+            ].includes(statusStr)
+          ) {
             return;
           }
           applyJobData(fetchedJob);
@@ -315,9 +355,18 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     Boolean(formData.ctcMin) &&
     Boolean(formData.ctcMax) &&
     Number(formData.ctcMax) <= Number(formData.ctcMin);
+  const aboutRoleError =
+    showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
+      ? "About the Role is required."
+      : "";
+  const rolesRespError =
+    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
+      ? "Roles and Responsibility is required."
+      : "";
 
   // Input Handlers
   const handleInputChange = (field, value) => {
+    hasUserEditedRef.current = true;
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -327,6 +376,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const handleBenefitToggle = (key) => {
+    hasUserEditedRef.current = true;
     setSelectedBenefits((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
@@ -334,12 +384,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const addSkill = (skill) => {
     const sanitized = skill.replace(/\d/g, "").trim();
     if (sanitized && !skills.includes(sanitized)) {
+      hasUserEditedRef.current = true;
       setSkills([...skills, sanitized]);
       setSkillInput("");
     }
   };
 
   const removeSkill = (skillToRemove) => {
+    hasUserEditedRef.current = true;
     setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
   };
 
@@ -347,11 +399,13 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const addHighlight = (highlight) => {
     const trimmed = highlight.trim();
     if (trimmed && !hiringHighlights.includes(trimmed)) {
+      hasUserEditedRef.current = true;
       setHiringHighlights([...hiringHighlights, trimmed]);
     }
   };
 
   const removeHighlight = (highlightToRemove) => {
+    hasUserEditedRef.current = true;
     setHiringHighlights(hiringHighlights.filter((h) => h !== highlightToRemove));
   };
 
@@ -514,11 +568,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Maximum CTC must be greater than Minimum CTC.");
       return false;
     }
-    if (!cleanSingleText(formData.aboutRole)) {
+    if (!hasRichTextContent(formData.aboutRole)) {
       toast.error("Please provide information in 'About the Role'.");
       return false;
     }
-    if (!cleanSingleText(formData.rolesResp)) {
+    if (!hasRichTextContent(formData.rolesResp)) {
       toast.error("Please list 'Roles & Responsibilities'.");
       return false;
     }
@@ -539,7 +593,28 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowRequiredTextErrors(true);
     if (!validateJobForm()) return;
+    if (isRecheckEdit && editingJobId) {
+      if (isSubmitting || isSavingDraft) return;
+      setIsSubmitting(true);
+      try {
+        const payload = buildJobPayload("UNDER_REVIEW", postingPlan);
+        const res = await saveJobOpportunity(editingJobId, payload);
+        if (res.success) {
+          toast.success("Job updated and resubmitted for review!");
+          setIsModalOpen(true);
+        } else {
+          const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
+          toast.error(firstErr || res.message || res.error?.message || "Failed to resubmit job.");
+        }
+      } catch (err) {
+        toast.error("An unexpected error occurred: " + err.message);
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
       return;
@@ -721,9 +796,30 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
           />
 
           {/* ---------------- MAIN FORM CARD ---------------- */}
+          {isRecheckEdit && (
+            <div
+              data-testid="post-job-recheck-banner"
+              className="mb-5 rounded-xl border border-amber-300 bg-amber-50/90 px-5 py-4 text-sm text-[#92400E] shadow-2xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                  RECHECK REQUIRED
+                </span>
+                <p className="font-semibold">
+                  Admin requested improvements before approval
+                </p>
+              </div>
+              <p className="mt-1.5 text-xs sm:text-sm text-amber-900">
+                <span className="font-semibold">Reason:</span>{" "}
+                {recheckReason || "Needs improvement before approval."}
+              </p>
+            </div>
+          )}
+
           <form
             id="post-job-form"
             onSubmit={handleSubmit}
+            onInvalidCapture={() => setShowRequiredTextErrors(true)}
             className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 md:p-8 shadow-sm space-y-10"
           >
             {/* ================= SECTION 01: BASIC DETAILS ================= */}
@@ -974,24 +1070,40 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               <div className="space-y-6">
                 {/* About the Role * */}
                 <div>
-                  <RichTextArea
-                    label="About the Role"
-                    value={formData.aboutRole}
-                    onChange={(val) => handleInputChange("aboutRole", val)}
-                    placeholder="Describe the job role, the team, project scope, and company vision..."
-                    maxLength={4000}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="About the Role"
+                      value={formData.aboutRole}
+                      onChange={(val) => handleInputChange("aboutRole", val)}
+                      placeholder="Describe the job role, the team, project scope, and company vision..."
+                      maxLength={4000}
+                      required
+                      error={aboutRoleError}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Roles and Responsibility * */}
                 <div>
-                  <RichTextArea
-                    label="Roles and Responsibility"
-                    value={formData.rolesResp}
-                    onChange={(val) => handleInputChange("rolesResp", val)}
-                    placeholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
-                    maxLength={4000}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="Roles and Responsibility"
+                      value={formData.rolesResp}
+                      onChange={(val) => handleInputChange("rolesResp", val)}
+                      placeholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
+                      maxLength={4000}
+                      required
+                      error={rolesRespError}
+                    />
+                  </Suspense>
                 </div>
               </div>
             </section>
@@ -1210,6 +1322,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               isSavingDraft={isSavingDraft}
               isSubmitting={isSubmitting}
               showSummary={false}
+              submitLabel={isRecheckEdit ? "Update & Resubmit" : undefined}
             />
           </form>
         </main>

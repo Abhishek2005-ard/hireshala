@@ -3,6 +3,8 @@ import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
+import { useMountedRef } from "../../../hooks/useMountedRef";
 import {
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
@@ -11,6 +13,7 @@ import {
 import {
   CANDIDATE_TYPE_LABELS,
   EXPERIENCE_LABELS,
+  HIRING_MODEL_LABELS,
   HIRING_TYPE_LABELS,
   STATUS_LABELS,
   TIMELINE_LABELS,
@@ -78,9 +81,10 @@ const toArray = (value) => {
   return value ? [value] : [];
 };
 
-const labelFor = (value, labels, fallback = "—") => {
+const labelFor = (value, labels, fallback = "—", formatUnknown = true) => {
   if (!value) return fallback;
-  return labels[value] || String(value).replaceAll("_", " ");
+  if (labels && labels[value]) return labels[value];
+  return formatUnknown ? String(value).replaceAll("_", " ") : String(value);
 };
 
 const toDateParts = (value) => {
@@ -103,6 +107,9 @@ const mapEnquiry = (raw = {}) => {
   const candidateTypeEnums = toArray(hiring.candidateType);
   const { isoDate, enquiryDate } = toDateParts(raw.createdAt);
   const status = raw.status || "NEW";
+  const formattedLocations = jobLocationEnums.map((location) =>
+    labelFor(location, WORK_LOCATION_LABELS, "—", false)
+  );
 
   return {
     id: raw._id || raw.id,
@@ -124,19 +131,18 @@ const mapEnquiry = (raw = {}) => {
       hiringTypeEnums
         .map((type) => labelFor(type, HIRING_TYPE_LABELS))
         .join(", ") || "—",
+    hiringModelEnum: hiring.hiringModel || "",
+    hiringModel: labelFor(hiring.hiringModel, HIRING_MODEL_LABELS),
     jobRole: hiring.jobRole || "—",
     openings: hiring.numberOfOpenings ?? "—",
     jobLocationEnums,
-    jobLocations: jobLocationEnums.map((location) =>
-      labelFor(location, WORK_LOCATION_LABELS)
-    ),
-    jobLocation:
-      jobLocationEnums
-        .map((location) => labelFor(location, WORK_LOCATION_LABELS))
-        .join(", ") || "—",
+    jobLocations: formattedLocations,
+    jobLocation: formattedLocations.join(", ") || "—",
     experienceRequired: labelFor(
       hiring.experienceRequired,
-      EXPERIENCE_LABELS
+      EXPERIENCE_LABELS,
+      "—",
+      false
     ),
     salaryRange: hiring.salaryRange || "—",
     timeline: labelFor(
@@ -270,6 +276,23 @@ export default function CompanyEnquiries() {
     [filters]
   );
 
+  const jobLocationOptions = useMemo(() => {
+    const baseOptions = Object.entries(WORK_LOCATION_LABELS);
+    const seen = new Set(Object.keys(WORK_LOCATION_LABELS));
+    const customOptions = [];
+
+    for (const item of enquiries) {
+      for (const location of item.jobLocationEnums || []) {
+        if (location && !seen.has(location)) {
+          seen.add(location);
+          customOptions.push([location, location]);
+        }
+      }
+    }
+
+    return [...baseOptions, ...customOptions];
+  }, [enquiries]);
+
   const clientFilteredEnquiries = useMemo(() => {
     if (!usingClientFilters) return enquiries;
     return enquiries.filter((item) => matchesClientFilters(item, filters));
@@ -301,7 +324,13 @@ export default function CompanyEnquiries() {
     return () => clearTimeout(timer);
   }, [filters.search]);
 
+  const mountedRef = useMountedRef();
+  const enquiriesRequestIdRef = useRef(0);
+  const statsRequestIdRef = useRef(0);
+
   const fetchEnquiries = useCallback(async ({ silent = false } = {}) => {
+    const requestId = ++enquiriesRequestIdRef.current;
+
     if (!silent) {
       setIsLoading(true);
       setError("");
@@ -314,6 +343,9 @@ export default function CompanyEnquiries() {
       if (filters.status !== "All statuses") params.status = filters.status;
 
       const result = await getAllManagedHiringEnquiries(params);
+      if (!mountedRef.current || requestId !== enquiriesRequestIdRef.current) {
+        return;
+      }
 
       if (!result.success) {
         if (!silent) {
@@ -331,20 +363,28 @@ export default function CompanyEnquiries() {
       setEnquiries(records.map(mapEnquiry));
       setError("");
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== enquiriesRequestIdRef.current) {
+        return;
+      }
       if (!silent) {
         setEnquiries([]);
         setError(err?.message || "Unable to load managed hiring enquiries.");
       }
     } finally {
-      if (!silent) {
+      if (!silent && mountedRef.current && requestId === enquiriesRequestIdRef.current) {
         setIsLoading(false);
       }
     }
   }, [debouncedSearch, filters.status]);
 
   const fetchStats = useCallback(async () => {
+    const requestId = ++statsRequestIdRef.current;
+
     try {
       const result = await getAllManagedHiringEnquiries();
+      if (!mountedRef.current || requestId !== statsRequestIdRef.current) {
+        return;
+      }
 
       if (!result.success) {
         setStatsError(
@@ -359,6 +399,9 @@ export default function CompanyEnquiries() {
       setStats(buildStats(records.length, records.map(mapEnquiry)));
       setStatsError("");
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== statsRequestIdRef.current) {
+        return;
+      }
       setStatsError(
         err?.message || "Unable to load managed hiring enquiry summary."
       );
@@ -611,6 +654,7 @@ export default function CompanyEnquiries() {
         "Country",
         "Enquiry Date",
         "Hiring Type",
+        "Hiring Model",
         "Candidate Type",
         "Job Role",
         "No. of Openings",
@@ -634,6 +678,7 @@ export default function CompanyEnquiries() {
         enquiry.country,
         enquiry.enquiryDate,
         enquiry.hiringType,
+        enquiry.hiringModel || "—",
         enquiry.candidateType,
         enquiry.jobRole,
         enquiry.openings,
@@ -677,6 +722,7 @@ export default function CompanyEnquiries() {
         filters={filters}
         onChangeFilter={handleFilterChange}
         onResetFilters={handleResetFilters}
+        jobLocationOptions={jobLocationOptions}
       />
 
       {/* TABLE SECTION */}

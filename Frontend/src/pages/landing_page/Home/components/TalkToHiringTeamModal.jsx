@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { X, Loader2, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { submitManagedHiring } from "../../../../services/recruiter/managedHiring";
+import { HIRING_MODEL_OPTIONS } from "../../../../constants/managedHiring";
 import Select from "../../../../components/Common_ui/Select/Select";
 import MultiSelect from "../../../../components/Common_ui/Select/MultiSelect";
 
@@ -19,9 +20,10 @@ const INITIAL_FORM = {
   country: "",
   jobRole: "",
   hiringType: [],
+  hiringModel: "",
   candidateType: [],
   numberOfOpenings: "",
-  jobLocation: [],
+  jobLocation: "",
   experienceRequired: "",
   salaryRange: "",
   hiringTimeline: "",
@@ -160,16 +162,16 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     const openingsStr = String(f.numberOfOpenings || "").trim();
     if (!openingsStr) errs.numberOfOpenings = "Number of Openings is required";
 
-    if (isMultiEmpty(f.jobLocation)) errs.jobLocation = "Please select at least one location type";
+    if (!String(f.jobLocation || "").trim()) errs.jobLocation = "Job Location is required";
     if (!f.salaryRange.trim()) errs.salaryRange = "Salary / Stipend Range is required";
     if (!f.hiringTimeline) errs.hiringTimeline = "Please select expected hiring timeline";
+    if (!f.hiringModel) errs.hiringModel = "Please select a hiring model";
 
     if (!f.jobDetails.trim()) {
-  errs.jobDetails = "Hiring Requirement / Job Details are required";
-} else if (f.jobDetails.trim().length < 20) {
-  errs.jobDetails =
-    "Job details must be at least 20 characters";
-}
+      errs.jobDetails = "Hiring Requirement / Job Details are required";
+    } else if (f.jobDetails.trim().length < 20) {
+      errs.jobDetails = "Job details must be at least 20 characters";
+    }
 
     setErrors(errs);
     return errs;
@@ -206,12 +208,11 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
           ? formData.candidateType.join(", ")
           : (formData.candidateType || ""),
         numberOfOpenings: Number(formData.numberOfOpenings) || 1,
-        jobLocation: Array.isArray(formData.jobLocation)
-          ? formData.jobLocation.join(", ")
-          : (formData.jobLocation || ""),
-        experienceRequired: formData.experienceRequired || "Fresher (0 Years)",
+        jobLocation: String(formData.jobLocation || "").trim(),
+        experienceRequired: (formData.experienceRequired || "").trim(),
         salaryRange: (formData.salaryRange || "").trim(),
         expectedHiringTimeline: formData.hiringTimeline || "Within 30 Days",
+        hiringModel: formData.hiringModel || "",
         hiringRequirement: (formData.jobDetails || "").trim(),
       };
 
@@ -313,7 +314,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                 <InputField
                   label="Contact Person Name"
                   name="contactPerson"
-                  placeholder="Enter full name"
+                  placeholder="Enter contact person name"
                   required
                   value={formData.contactPerson}
                   error={errors.contactPerson}
@@ -397,14 +398,15 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                   onChange={handleChange}
                   className="sm:col-span-2"
                 />
-                <MultiSelect
-                  label="Hiring Type"
-                  placeholder="Select hiring type"
+                <Select
+                  label="Hiring Model"
+                  name="hiringModel"
                   required
-                  options={["Full-time", "Internship", "Contract", "Part-time"]}
-                  selectedValues={formData.hiringType}
-                  error={errors.hiringType}
-                  onToggle={(opt) => handleChipToggle("hiringType", opt)}
+                  options={HIRING_MODEL_OPTIONS}
+                  value={formData.hiringModel}
+                  error={errors.hiringModel}
+                  onChange={(val) => handleChange({ target: { name: "hiringModel", value: val } })}
+                  placeholder="Select hiring model"
                   searchable={false}
                   className="sm:col-span-2"
                 />
@@ -417,25 +419,23 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                   error={errors.numberOfOpenings}
                   onChange={handleChange}
                 />
-                <MultiSelect
+                <InputField
                   label="Job Location"
-                  placeholder="Select job location"
+                  name="jobLocation"
+                  placeholder="e.g. Pune/hybrid"
                   required
-                  options={["On-site", "Remote", "Hybrid"]}
-                  selectedValues={formData.jobLocation}
+                  value={formData.jobLocation}
                   error={errors.jobLocation}
-                  onToggle={(opt) => handleChipToggle("jobLocation", opt)}
-                  searchable={false}
+                  onChange={handleChange}
                 />
-                <Select
+                <InputField
                   label="Experience Required"
                   name="experienceRequired"
-                  options={["Fresher (0 Years)", "1-2 Years", "2-5 Years", "5+ Years"]}
+                  placeholder="e.g. 2–5 years"
                   value={formData.experienceRequired}
                   error={errors.experienceRequired}
-                  onChange={(val) => handleChange({ target: { name: "experienceRequired", value: val } })}
-                  placeholder="Select experience required"
-                  searchable={false}
+                  onChange={handleChange}
+                  maxLength={100}
                 />
                 <InputField
                   label="Salary / Stipend Range"
@@ -445,6 +445,16 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                   value={formData.salaryRange}
                   error={errors.salaryRange}
                   onChange={handleChange}
+                />
+                <MultiSelect
+                  label="Hiring Type"
+                  placeholder="Select hiring type"
+                  required
+                  options={["Full-time", "Internship", "Contract", "Part-time"]}
+                  selectedValues={formData.hiringType}
+                  error={errors.hiringType}
+                  onToggle={(opt) => handleChipToggle("hiringType", opt)}
+                  searchable={false}
                 />
                 <MultiSelect
                   label="Candidate Type"
@@ -466,6 +476,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                   onChange={(val) => handleChange({ target: { name: "hiringTimeline", value: val } })}
                   placeholder="Select expected hiring timeline"
                   searchable={false}
+                  className="sm:col-span-2"
                 />
 
                 {/* Textarea */}
