@@ -490,52 +490,31 @@ describe("premium hr recruiter PostOpportunity", () => {
     expect(getJobs).toHaveBeenCalledWith({ page: 1, limit: 50 });
     expect(getInternships).toHaveBeenCalledWith({ page: 1, limit: 50 });
 
-    const table = within(screen.getByRole("table"));
+    const filterCases = [
+      ["Filter by opportunity type", "Internships", ["UI/UX Intern"], ["Senior Frontend Engineer"]],
+      ["Filter by opportunity type", "Jobs", ["Senior Frontend Engineer"], ["UI/UX Intern"]],
+      ["Filter by status", "Active", ["Senior Frontend Engineer"], ["Draft Backend Engineer"]],
+      ["Filter by status", "Closed", [], ["Senior Frontend Engineer"]],
+    ];
 
-    // Select "Internships" from dropdown -> no status="Internships" API call
-    fireEvent.change(screen.getByLabelText("Filter by opportunity type"), {
-      target: { value: "Internships" },
-    });
-    await waitFor(() => {
-      const currentTable = within(screen.getByRole("table"));
-      expect(currentTable.queryByText("Senior Frontend Engineer")).not.toBeInTheDocument();
-      expect(currentTable.getByText("UI/UX Intern")).toBeInTheDocument();
-    });
+    for (const [label, value, expectedVisible, expectedHidden] of filterCases) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      await waitFor(() => {
+        const currentTable = within(screen.getByRole("table"));
+        expectedVisible.forEach((text) =>
+          expect(currentTable.getByText(text)).toBeInTheDocument()
+        );
+        expectedHidden.forEach((text) =>
+          expect(currentTable.queryByText(text)).not.toBeInTheDocument()
+        );
+      });
+    }
 
-    // Select "Jobs" from dropdown -> no status="Jobs" API call
-    fireEvent.change(screen.getByLabelText("Filter by opportunity type"), {
-      target: { value: "Jobs" },
+    const invalidStatus = expect.objectContaining({
+      status: expect.stringMatching(/Internships|Jobs|Active/i),
     });
-    await waitFor(() => {
-      const currentTable = within(screen.getByRole("table"));
-      expect(currentTable.getByText("Senior Frontend Engineer")).toBeInTheDocument();
-      expect(currentTable.queryByText("UI/UX Intern")).not.toBeInTheDocument();
+    [getJobs, getInternships].forEach((mockFn) => {
+      expect(mockFn).not.toHaveBeenCalledWith(invalidStatus);
     });
-
-    // Select "Active" and "Closed" from dropdown -> maps to PUBLISHED/CLOSED, never raw "Active"
-    fireEvent.change(screen.getByLabelText("Filter by status"), {
-      target: { value: "Active" },
-    });
-    await waitFor(() => {
-      const currentTable = within(screen.getByRole("table"));
-      expect(currentTable.getByText("Senior Frontend Engineer")).toBeInTheDocument();
-      expect(currentTable.queryByText("Draft Backend Engineer")).not.toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByLabelText("Filter by status"), {
-      target: { value: "Closed" },
-    });
-    await waitFor(() => {
-      expect(
-        within(screen.getByRole("table")).queryByText("Senior Frontend Engineer")
-      ).not.toBeInTheDocument();
-    });
-
-    expect(getJobs).not.toHaveBeenCalledWith(
-      expect.objectContaining({ status: expect.stringMatching(/Internships|Jobs|Active/i) })
-    );
-    expect(getInternships).not.toHaveBeenCalledWith(
-      expect.objectContaining({ status: expect.stringMatching(/Internships|Jobs|Active/i) })
-    );
   });
 });
