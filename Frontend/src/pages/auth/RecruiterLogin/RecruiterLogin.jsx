@@ -122,8 +122,14 @@ export default function RecruiterLogin() {
 
         toast.success("Login successful! Welcome back.");
 
+        const requiresOnboarding = Boolean(
+          !isManagedHiring &&
+            (result.data?.isFirstLogin || result.data?.needsProfileCompletion)
+        );
         const defaultDest = isManagedHiring
           ? "/premium-hr-recruiter/dashboard"
+          : requiresOnboarding
+          ? result.data?.nextOnboardingPath || "/recruiter/info"
           : "/recruiter/dashboard";
         const rawFrom =
           location.state?.from?.pathname ||
@@ -131,7 +137,7 @@ export default function RecruiterLogin() {
 
         let targetDest = defaultDest;
 
-        if (rawFrom) {
+        if (!requiresOnboarding && rawFrom) {
           if (isManagedHiring) {
             if (rawFrom.startsWith("/recruiter-manage-hiring")) {
               targetDest = rawFrom.replace(/^\/recruiter-manage-hiring/, "/premium-hr-recruiter");

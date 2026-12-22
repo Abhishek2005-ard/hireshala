@@ -1,8 +1,56 @@
-import { memo } from "react";
-import { X } from "lucide-react";
+import { memo, useState } from "react";
+import { Trash2, X } from "lucide-react";
+import DeletePostModal from "../../../../components/admin/common/DeletePostModal";
+import { resolveAdminRecruiterId } from "../../../../utils/helper/adminMapperUtils";
 
-const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
+const formatDescription = (description) => {
+  if (!description) return "—";
+
+  return String(description)
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(?:p|div|li|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(x[\da-f]+|\d+);/gi, (entity, code) => {
+      const codePoint = code[0].toLowerCase() === "x"
+        ? Number.parseInt(code.slice(1), 16)
+        : Number.parseInt(code, 10);
+      return codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
+        ? String.fromCodePoint(codePoint)
+        : entity;
+    })
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+};
+
+const OpportunityDetailModal = ({ isOpen, onClose, opportunity, onDeletePost }) => {
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   if (!isOpen || !opportunity) return null;
+
+  const canDelete = Boolean(onDeletePost) && String(opportunity.status || "").toLowerCase() !== "deleted";
+
+  const handleConfirmDelete = async (reason) => {
+    if (!onDeletePost || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const ok = await onDeletePost(opportunity, reason);
+      if (ok) {
+        setIsDeleteModalOpen(false);
+        onClose?.();
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto font-['Inter',sans-serif]">
@@ -73,9 +121,9 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
               </div>
               <div className="sm:col-span-3 min-w-0">
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Job Description</span>
-                <p className="text-xs text-[#475569] leading-relaxed wrap-anywhere">
-                  {opportunity.description || "—"}
-                </p>
+                <div className="text-xs text-[#475569] leading-relaxed wrap-anywhere whitespace-pre-line">
+                  {formatDescription(opportunity.description)}
+                </div>
               </div>
             </div>
           </div>
@@ -92,7 +140,9 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
               </div>
               <div>
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Recruiter ID</span>
-                <p className="text-xs font-bold text-[#0F172A]">{opportunity.recruiterId}</p>
+                <p className="text-xs font-bold text-[#0F172A]">
+                  {resolveAdminRecruiterId(opportunity, { managed: true, fallback: "—" })}
+                </p>
               </div>
               <div>
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Mobile Number</span>
@@ -136,7 +186,19 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-100 flex items-center justify-end bg-white shrink-0">
+        <div className="px-6 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3 bg-white shrink-0">
+          <div>
+            {canDelete ? (
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Post</span>
+              </button>
+            ) : null}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -146,6 +208,14 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity }) => {
           </button>
         </div>
       </div>
+
+      <DeletePostModal
+        isOpen={isDeleteModalOpen}
+        confirmMessage={`Are you sure you want to delete this ${String(opportunity.type || "opportunity").toLowerCase()} post?`}
+        isSubmitting={isDeleting}
+        onClose={() => !isDeleting && setIsDeleteModalOpen(false)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 };

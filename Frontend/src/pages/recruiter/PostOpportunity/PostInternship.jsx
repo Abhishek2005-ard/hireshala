@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Briefcase,
@@ -20,8 +20,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import RecruiterNavbar from "../Navbar/RecruiterNavbar";
-import RichTextArea from './components/RichTextArea';
 import CustomSelect from './components/CustomSelect';
+
+const RichTextArea = lazy(() => import('./components/RichTextArea'));
 import BackButton from './components/BackButton';
 import PageHeader from './components/PageHeader';
 import PostingPlanSelector from './components/PostingPlanSelector';
@@ -42,6 +43,7 @@ import {
 } from '../../../services/recruiter/recruiter-internship';
 import toast from 'react-hot-toast';
 import usePostingQuota from '../../../hooks/usePostingQuota';
+import useProgramPricing from '../../../hooks/useProgramPricing';
 import {
   DEPARTMENT_OPTIONS,
   DURATION_OPTIONS,
@@ -49,6 +51,7 @@ import {
   safeParse,
   parseLocationString,
   cleanSingleText,
+  hasRichTextContent,
   formatDeadlineDate,
   INDIAN_CITIES,
   MAX_OPENINGS,
@@ -245,6 +248,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     editItem?._id || editItem?.id || editIdFromQuery || null
   );
   const postingQuota = usePostingQuota();
+  const { freeJobPost, paidJobPost } = useProgramPricing();
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
@@ -284,6 +288,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   });
   const [perks, setPerks] = useState(initialPerksState);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
   const [isOtherDuration, setIsOtherDuration] = useState(false);
   const [customDuration, setCustomDuration] = useState('');
 
@@ -372,6 +377,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     Boolean(formData.stipendMin) &&
     Boolean(formData.stipendMax) &&
     Number(formData.stipendMax) < Number(formData.stipendMin);
+  const aboutRoleError =
+    showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
+      ? 'About the Internship is required.'
+      : '';
+  const rolesRespError =
+    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
+      ? 'Roles & Responsibilities is required.'
+      : '';
 
   const validateStipend = (minStr, maxStr, type) => {
     if (type !== 'Paid') {
@@ -483,11 +496,11 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error(openingsError);
       return false;
     }
-    if (!cleanSingleText(formData.aboutRole)) {
+    if (!hasRichTextContent(formData.aboutRole)) {
       toast.error('Please provide information in "About the Internship".');
       return false;
     }
-    if (!cleanSingleText(formData.rolesResp)) {
+    if (!hasRichTextContent(formData.rolesResp)) {
       toast.error('Please list "Roles & Responsibilities".');
       return false;
     }
@@ -512,6 +525,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowRequiredTextErrors(true);
     if (!validateInternshipForm()) return;
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
@@ -601,12 +615,15 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishFreeInternship = async () => {
+    const isFreeServiceOff = postingQuota.planType !== "Custom" && freeJobPost?.isActive === false;
     const isFreeExhausted =
       postingQuota.isQuotaDisabled ||
+      isFreeServiceOff ||
       (postingQuota.total > 0 && postingQuota.used >= postingQuota.total);
     if (isFreeExhausted) {
       toast.error(
-        postingQuota.disabledNote ||
+        (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ||
+          postingQuota.disabledNote ||
           'Monthly free posting limit reached. Please choose the Starter plan.'
       );
       setSubmitting(false);
@@ -630,6 +647,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishPremiumInternship = async () => {
+    if (paidJobPost?.isActive === false) {
+      toast.error(
+        paidJobPost.disabledDescription ||
+          'Starter job posting is currently unavailable.'
+      );
+      setSubmitting(false);
+      return;
+    }
     const payload = buildPayload(
       { formData, workMode, department, skills, perks },
       'PENDING_PAYMENT',
@@ -695,6 +720,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
           <form
             id="post-internship-form"
             onSubmit={handleSubmit}
+            onInvalidCapture={() => setShowRequiredTextErrors(true)}
             className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 md:p-8 shadow-sm space-y-10"
           >
             {/* ================= SECTION 01: BASIC DETAILS ================= */}
@@ -942,24 +968,40 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
               <div className="space-y-6">
                 {/* About the Internship * */}
                 <div>
-                  <RichTextArea
-                    label="About the Internship"
-                    value={formData.aboutRole}
-                    onChange={(val) => handleInputChange('aboutRole', val)}
-                    placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
-                    maxLength={2000}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="About the Internship"
+                      value={formData.aboutRole}
+                      onChange={(val) => handleInputChange('aboutRole', val)}
+                      placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
+                      maxLength={2000}
+                      required
+                      error={aboutRoleError}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Roles & Responsibilities * */}
                 <div>
-                  <RichTextArea
-                    label="Roles & Responsibilities"
-                    value={formData.rolesResp}
-                    onChange={(val) => handleInputChange('rolesResp', val)}
-                    placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
-                    maxLength={2000}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="Roles & Responsibilities"
+                      value={formData.rolesResp}
+                      onChange={(val) => handleInputChange('rolesResp', val)}
+                      placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
+                      maxLength={2000}
+                      required
+                      error={rolesRespError}
+                    />
+                  </Suspense>
                 </div>
               </div>
             </section>

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Building2 } from "lucide-react";
 import HireshalaLogo from "../../../../../assets/images/logo/correct_hireshala_logo.svg";
+import HireshalaLogo from "../../../../../assets/webp/correct_hireshala_logo.webp";
 import swiggyLogo from "../../../../../assets/images/logo/swiggy_correct_logo.svg";
 import paytmLogo from "../../../../../assets/images/logo/paytm.svg";
-import tcsLogo from "../../../../../assets/images/logo/tcs_correct_logo.svg";
+import tcsLogo from "../../../../../assets/webp/tcs_correct_logo.webp";
 import zomatoLogo from "../../../../../assets/images/logo/zoomato.svg";
 import microsoftLogo from "../../../../../assets/icons/Company/microsoft.svg";
 import googleLogo from "../../../../../assets/images/logo/google-icon-logo-svgrepo-com 1.svg";
@@ -89,6 +90,15 @@ export default function LogoAvatar({
           onError={() => setFailedLogo(logoSrc)}
         />
       )}
+      <img loading="lazy" decoding="async"
+        src={finalSrc}
+        alt={`${item?.company || "Company"} logo`}
+        className="w-full h-full object-contain rounded-xl"
+        onError={(e) => {
+          e.currentTarget.onerror = null;
+          e.currentTarget.src = HireshalaLogo;
+        }}
+      />
     </div>
   );
 }
