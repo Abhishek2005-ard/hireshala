@@ -706,6 +706,10 @@ Private tokens
 
 Use `.env.example` for documenting required environment variables.
 
+### Backend MongoDB for local development
+
+Copy `Backend/.env.example` to `Backend/.env` before starting the backend. Local development uses `mongodb://127.0.0.1:27017/hireshala` when `MONGODB_URI` is not set, so a local MongoDB service must be running. Production deployments must provide their own `MONGODB_URI`.
+
 ---
 
 # 🧹 After Pull Request Is Merged

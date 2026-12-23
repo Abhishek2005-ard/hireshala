@@ -1,7 +1,16 @@
 import dotenv from "dotenv";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import logger from "./logger.config.js";
 
-dotenv.config({ quiet: true });
+const backendEnvPath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../.env"
+);
+dotenv.config({
+  path: [backendEnvPath, resolve(process.cwd(), ".env")],
+  quiet: true,
+});
  
 const toArray = (value, fallback = []) => {
   if (!value) return fallback;
@@ -12,7 +21,15 @@ const toArray = (value, fallback = []) => {
     .filter(Boolean);
 };
 
-const nodeEnv = process.env.NODE_ENV || "production";
+const LOCAL_MONGODB_URI = "mongodb://127.0.0.1:27017/hireshala";
+
+export const resolveMongoUri = (configuredUri, nodeEnv) => {
+  const uri = typeof configuredUri === "string" ? configuredUri.trim() : "";
+  if (uri) return uri;
+  return nodeEnv === "development" ? LOCAL_MONGODB_URI : undefined;
+};
+
+const nodeEnv = process.env.NODE_ENV || "development";
 const isProduction = nodeEnv === "production";
 
 const env = {
@@ -22,7 +39,7 @@ const env = {
   API_BASE_URL: process.env.API_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 5000}`,
   FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
 
-  MONGODB_URI: process.env.MONGODB_URI,
+  MONGODB_URI: resolveMongoUri(process.env.MONGODB_URI, nodeEnv),
   SKIP_DB_CONNECTION: process.env.SKIP_DB_CONNECTION === "true",
 
   JWT_SECRET: process.env.JWT_SECRET,

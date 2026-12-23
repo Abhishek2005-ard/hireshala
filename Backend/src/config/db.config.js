@@ -8,6 +8,12 @@ import { saveAdmin } from "../modules/admin/settings/helpers/seed-admin.helper.j
 mongoose.set("strictQuery", true);
 
 const connectDB = async () => {
+  if (typeof env.MONGODB_URI !== "string" || !env.MONGODB_URI.trim()) {
+    throw new Error(
+      "MONGODB_URI is required to connect to MongoDB. Set it in Backend/.env or the deployment environment."
+    );
+  }
+
   try {
     const connection = await mongoose.connect(env.MONGODB_URI, {
       serverSelectionTimeoutMS: 30000,
