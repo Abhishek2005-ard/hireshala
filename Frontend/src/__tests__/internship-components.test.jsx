@@ -408,6 +408,7 @@ describe("EnrollmentModal", () => {
           email: "aarav@example.com",
           profile: "Cloud Engineering",
           candidateType: "Fresher",
+          agreed: true,
         });
       });
     });

@@ -92,7 +92,8 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
   const fullName =
     form.fullName ?? (storedCandidate.fullName || profileFullName);
   const mobile =
-    form.mobile ?? profile.personal?.contactNumber ?? profile.contactNumber ?? "";
+    form.mobile ??
+    normalizeMobile(profile.personal?.contactNumber ?? profile.contactNumber);
   const email = form.email ?? (storedCandidate.email || profile.email);
 
   const formattedPrice =
@@ -146,6 +147,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         email: cleanEmail,
         profile: form.profile,
         candidateType: form.candidateType,
+        agreed: form.agreed,
       });
       const order = paymentResp?.data?.data || paymentResp?.data;
 
@@ -216,6 +218,14 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
       if (handleProfileGateError(error)) {
         return;
       }
+      if ([400, 422].includes(Number(error?.response?.status))) {
+        toast.error(
+          error?.response?.data?.message ||
+            error?.message ||
+            "Please check your internship enrollment details."
+        );
+        return;
+      }
       console.error("Internship program payment error:", error);
       setShowPaymentConfirm(true);
     }
@@ -269,6 +279,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
           email: String(email || "").trim(),
           profile: form.profile,
           candidateType: form.candidateType,
+          agreed: form.agreed,
         }),
       verifyOrder: verifyAndRedirect,
       setShowPaymentConfirm,
@@ -335,6 +346,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             onChange={handleChange}
             required
             aria-invalid={Boolean(errors.fullName)}
+            maxLength={120}
             placeholder="Enter your full name"
             className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100"
           />
@@ -351,13 +363,14 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             </span>
             <input
               id="mobile"
+              type="tel"
               name="mobile"
               value={mobile}
               onChange={handleChange}
               required
               aria-invalid={Boolean(errors.mobile)}
               inputMode="numeric"
-              maxLength={12}
+              maxLength={10}
               placeholder="10-digit mobile number"
               className="flex-1 min-w-0 px-4 text-sm outline-none"
             />
@@ -377,6 +390,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             onChange={handleChange}
             required
             aria-invalid={Boolean(errors.email)}
+            maxLength={254}
             placeholder="you@example.com"
             className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100"
           />

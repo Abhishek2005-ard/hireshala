@@ -20,6 +20,7 @@ describe("internshipProgramPayment service", () => {
       email: "aarav@example.com",
       profile: "Cloud Engineering",
       candidateType: "Student",
+      agreed: true,
     };
 
     await createInternshipProgramPaymentOrder(details);
